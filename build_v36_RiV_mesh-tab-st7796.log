@@ -1,0 +1,38 @@
+﻿Processing RiV_mesh-tab-st7796 (board: esp32s3box; platform: 
+https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+PROGNAME: firmware-RiV_mesh-tab-st7796-2.8.2.9f4d047
+ESP32_FS_IMAGE_NAME: littlefs-RiV_mesh-tab-st7796-2.8.2.9f4d047
+MUI-EXTRAS: all patch anchors found
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_mesh-tab-st7796/LovyanGFX/src/lgfx/v1/touch/Touch_FT5x06.cpp
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/esp32s3box.html
+PLATFORM: Espressif 32 (55.3.312) > Espressif ESP32-S3-Box
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 16MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 3.3.12 
+ - framework-arduinoespressif32-libs @ 5.5.5+sha.b774170ff46 
+ - framework-espidf @ 3.50505.0 (5.5.5) 
+ - tool-cmake @ 4.0.3 
+ - tool-cppcheck @ 2.20.1 
+ - tool-esp-rom-elfs @ 2026.5.28 
+ - tool-esptoolpy @ 5.4.0 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-ninja @ 1.13.1 
+ - tool-openocd-esp32 @ 2.1200.20260703 (12.0) 
+ - tool-scons @ 4.41101.0 (4.11.1) 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+[ComponentManager] BT/BLE protection enabled
+[ComponentManager] Protected BT library: bt
+[ComponentManager] Protected BT library: nimble-arduino
+[ComponentManager] Processed 15 ignored libraries
+[ComponentManager] Session completed with 4 changes
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+[nanopb] No generation needed.
+[nanopb] No generation needed.
+Found 110 compatible libraries
+Scanning dependencies...

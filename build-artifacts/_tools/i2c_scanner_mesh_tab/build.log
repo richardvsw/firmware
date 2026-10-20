@@ -1,0 +1,70 @@
+﻿Processing i2c_scan (platform: https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip; board: esp32s3box; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/esp32s3box.html
+PLATFORM: Espressif 32 (55.3.312) > Espressif ESP32-S3-Box
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 16MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 3.3.12 
+ - framework-arduinoespressif32-libs @ 5.5.5+sha.b774170ff46 
+ - tool-esptoolpy @ 5.4.0 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 44 compatible libraries
+Scanning dependencies...
+Dependency Graph
+|-- Wire @ 3.3.12
+Building in release mode
+Compiling .pio\build\i2c_scan\src\main.cpp.o
+Linking .pio\build\i2c_scan\firmware.elf
+Memory Type Usage Summary
+┌─────────────────────┬──────────────┬──────────┬────────────────┬───────────────┐
+│ Memory Type/Section │ Used [bytes] │ Used [%] │ Remain [bytes] │ Total [bytes] │
+├─────────────────────┼──────────────┼──────────┼────────────────┼───────────────┤
+│ Flash Code          │       176296 │          │                │               │
+│    .text            │       176296 │          │                │               │
+│ DIRAM               │        74347 │    21.75 │         267413 │        341760 │
+│    .text            │        50335 │    14.73 │                │               │
+│    .data            │        15076 │     4.41 │                │               │
+│    .bss             │         8936 │     2.61 │                │               │
+│ Flash Data          │        72740 │          │                │               │
+│    .rodata          │        67572 │          │                │               │
+│    .eh_frame        │         4912 │          │                │               │
+│    .appdesc         │          256 │          │                │               │
+│ IRAM                │        16384 │    100.0 │              0 │         16384 │
+│    .text            │        15356 │    93.73 │                │               │
+│    .vectors         │         1028 │     6.27 │                │               │
+└─────────────────────┴──────────────┴──────────┴────────────────┴───────────────┘
+pio.exe : Total image size: 330831 bytes (.bin may be padded larger)
+At line:1 char:1
++ & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run 2>&1 | Out- ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Total image siz... padded larger):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Note: The reported total sizes may be smaller than those in the technical reference manual due to reserved memory and 
+application configuration. The total flash size available for the application is not included by default, as it cannot 
+be reliably determined due to the presence of other data like the bootloader, partition table, and application 
+partition size.
+Retrieving maximum program size .pio\build\i2c_scan\firmware.elf
+Checking size .pio\build\i2c_scan\firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [=         ]   7.3% (used 24012 bytes from 327680 bytes)
+Flash: [==        ]  24.8% (used 325663 bytes from 1310720 bytes)
+Building .pio\build\i2c_scan\firmware.bin
+esptool v5.4.0
+Creating ESP32-S3 image...
+Merged 3 ELF sections.
+Successfully created ESP32-S3 image.
+Creating binary "firmware.factory.bin" with:
+    Offset   | File
+ -  0x0000   | bootloader.bin
+ -  0x8000   | partitions.bin
+ -  0xe000   | boot_app0.bin
+ -  0x10000  | firmware.bin
+Successfully created combined binary image.
+========================= [SUCCESS] Took 13.40 seconds =========================

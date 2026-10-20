@@ -1,0 +1,1189 @@
+Processing RiV_meshnode-s3-joystick (board: RiV_meshnode-s3; platform: 
+https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip; framework: arduino)
+--------------------------------------------------------------------------------
+Library Manager: Installing https://github.com/meshtastic/esp8266-oled-ssd1306/archive/bb93fd40685f22e850330ea162f1dd154a4e0685.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: ESP8266 and ESP32 OLED driver for SSD1306 displays@4.4.1 has been installed!
+Library Manager: Installing https://github.com/meshtastic/OneButton/archive/fa352d668c53f290cfa480a5f79ad422cd828c70.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: OneButton@2.6.1 has been installed!
+Library Manager: Installing https://github.com/meshtastic/arduino-fsm/archive/7db3702bf0cfe97b783d6c72595e3f38e0b19159.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: arduino-fsm@2.2.0 has been installed!
+Library Manager: Installing https://github.com/meshtastic/TinyGPSPlus/archive/71a82db35f3b973440044c476d4bcdc673b104f4.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: TinyGPSPlus@1.0.3 has been installed!
+Library Manager: Installing https://github.com/meshtastic/ArduinoThread/archive/b841b0415721f1341ea41cccfb4adccfaf951567.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: ArduinoThread@0.0.0+20261019190000 has been installed!
+Library Manager: Installing https://github.com/nanopb/nanopb/archive/0.4.92.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Nanopb@0.4.92 has been installed!
+Library Manager: Installing https://github.com/Erriez/ErriezCRC32/archive/refs/tags/1.0.1.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: ErriezCRC32@1.0.1 has been installed!
+Library Manager: Installing https://github.com/end2endzone/NonBlockingRTTTL/archive/refs/tags/1.4.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: NonBlockingRTTTL@1.4.0 has been installed!
+Library Manager: Installing https://github.com/thingsboard/pubsubclient/archive/refs/tags/v2.12.1.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: TBPubSubClient@2.12.1 has been installed!
+Library Manager: Installing https://github.com/arduino-libraries/NTPClient/archive/refs/tags/3.2.1.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: NTPClient@3.2.1 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_BusIO/archive/refs/tags/1.17.4.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit BusIO@1.17.4 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_Sensor/archive/refs/tags/1.1.15.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit Unified Sensor@1.1.15 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit-GFX-Library/archive/refs/tags/1.12.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit GFX Library@1.12.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_NeoPixel/archive/1.15.5.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit NeoPixel@1.15.5 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_SSD1306/archive/2.5.17.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit SSD1306@2.5.17 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_BMP280_Library/archive/refs/tags/3.0.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit BMP280 Library@3.0.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit-BMP085-Library/archive/refs/tags/1.2.4.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit BMP085 Library@1.2.4 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_BME280_Library/archive/refs/tags/2.3.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit BME280 Library@2.3.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_DPS310/archive/refs/tags/1.1.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit DPS310@1.1.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_SH110x/archive/2.1.15.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit SH110X@2.1.15 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_MCP9808_Library/archive/refs/tags/2.0.2.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit MCP9808 Library@2.0.2 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_INA260/archive/refs/tags/1.5.3.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit INA260 Library@1.5.3 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_INA219/archive/refs/tags/1.2.3.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit INA219@1.2.3 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_MPU6050/archive/refs/tags/2.2.9.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit MPU6050@2.2.9 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_LIS3DH/archive/refs/tags/1.3.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit LIS3DH@1.3.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_AHTX0/archive/refs/tags/2.0.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit AHTX0@2.0.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_LSM6DS/archive/refs/tags/4.7.4.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit LSM6DS@4.7.4 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_TSL2591_Library/archive/refs/tags/1.4.5.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit TSL2591 Library@1.4.5 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/EmotiBit/EmotiBit_MLX90632/archive/refs/tags/v1.0.8.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: EmotiBit MLX90632@1.0.8 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit-MLX90614-Library/archive/refs/tags/2.1.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit MLX90614 Library@2.1.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/RobTillaart/INA3221_RT/archive/refs/tags/0.4.2.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: INA3221@0.4.2 has been installed!
+Library Manager: Installing https://github.com/mprograms/QMC5883LCompass/archive/refs/tags/v1.2.3.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: QMC5883LCompass@1.2.3 has been installed!
+Library Manager: Installing https://github.com/DFRobot/DFRobot_RTU/archive/refs/tags/V1.0.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: DFRobot_RTU@1.0.6 has been installed!
+Library Manager: Installing https://github.com/DFRobot/DFRobot_RainfallSensor/archive/38fea5e02b40a5430be6dab39a99a6f6347d667e.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: DFRobot_RainfallSensor@1.0.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/sparkfun/SparkFun_AS3935_Lightning_Detector_Arduino_Library/archive/refs/tags/v1.4.9.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: SparkFun AS3935 Lightning Detector Arduino Library@1.4.9 has been installed!
+Library Manager: Installing https://github.com/RobTillaart/INA226/archive/refs/tags/0.6.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: INA226@0.6.6 has been installed!
+Library Manager: Installing https://github.com/sparkfun/SparkFun_MAX3010x_Sensor_Library/archive/refs/tags/v1.1.2.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: SparkFun MAX3010x Pulse and Proximity Sensor Library@1.1.2 has been installed!
+Library Manager: Installing https://github.com/sparkfun/SparkFun_ICM-20948_ArduinoLibrary/archive/refs/tags/v1.3.2.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: SparkFun 9DoF IMU Breakout - ICM 20948 - Arduino Library@1.3.2 has been installed!
+Library Manager: Installing https://github.com/tdk-invn-oss/motion.arduino.ICM42670P/archive/refs/tags/1.0.8.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: ICM42670P@1.0.8 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_LTR390/archive/refs/tags/1.1.2.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit LTR390 Library@1.1.2 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_PCT2075/archive/1.3.1.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit PCT2075@1.0.1 has been installed!
+Library Manager: Installing https://github.com/DFRobot/DFRobot_BMM150/archive/refs/tags/V1.0.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: DFRobot_BMM150@1.0.0 has been installed!
+Library Manager: Installing https://github.com/sparkfun/SparkFun_MMC5983MA_Magnetometer_Arduino_Library/archive/v1.1.5.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: SparkFun MMC5983MA Magnetometer Arduino Library@1.1.5 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_TSL2561/archive/refs/tags/1.1.3.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit TSL2561@1.1.3 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/wollewald/BH1750_WE/archive/refs/tags/1.1.10.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: BH1750_WE@1.1.10 has been installed!
+Library Manager: Installing https://github.com/meshtastic/Fusion/archive/2051197a15b965260678e722ad62e63072e3254f.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Fusion@1.2.12 has been installed!
+Library Manager: Installing https://github.com/Sensirion/arduino-core/archive/refs/tags/0.7.3.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Sensirion Core@0.7.3 has been installed!
+Library Manager: Installing https://github.com/Sensirion/arduino-i2c-scd4x/archive/refs/tags/1.1.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Sensirion I2C SCD4x@1.1.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/Sensirion/arduino-i2c-sfa3x/archive/refs/tags/1.0.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Sensirion I2C SFA3x@1.0.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/Sensirion/arduino-i2c-scd30/archive/1.1.1.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Sensirion I2C SCD30@1.1.1 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/Sensirion/arduino-sht/archive/refs/tags/v1.2.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: arduino-sht@1.2.6 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_SPA06_003/archive/refs/tags/1.0.2.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit SPA06_003@1.0.2 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/meshtastic/Seeed_PM2_5_sensor_HM3301/archive/2704ca254c7e2136c52ac23198dd05f5ba1e2f04.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Grove - Laser PM2.5 Sensor HM3301@1.0.3 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_BMP3XX/archive/refs/tags/2.1.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit BMP3XX Library@2.1.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_MAX1704X/archive/refs/tags/1.0.3.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit MAX1704X@1.0.3 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_LPS2X/archive/refs/tags/2.0.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit LPS2X@2.0.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_VEML7700/archive/refs/tags/2.1.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit VEML7700 Library@2.1.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/sparkfun/SparkFun_Qwiic_Scale_NAU7802_Arduino_Library/archive/refs/tags/v1.0.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: SparkFun Qwiic Scale NAU7802 Arduino Library@1.0.6 has been installed!
+Library Manager: Installing closedcube/ClosedCube OPT3001 @ 1.1.2
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70%
+Library Manager: ClosedCube OPT3001@1.1.2 has been installed!
+Library Manager: Installing https://github.com/meshtastic/DFRobot_LarkWeatherStation/archive/4de3a9cadef0f6a5220a8a906cf9775b02b0040d.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: DFRobot_LarkWeatherStation@1.0.0 has been installed!
+Library Manager: Installing https://github.com/adafruit/Adafruit_ADS1X15/archive/refs/tags/2.6.2.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit ADS1X15@2.6.2 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_DS248x/archive/refs/tags/1.2.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit DS248x@1.2.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/adafruit/Adafruit_BME680/archive/refs/tags/2.0.6.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit BME680 Library@2.0.6 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/jgromes/RadioLib/archive/510e00cfb05bbc3c2b7b524262785454944adb6e.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: RadioLib@7.7.1 has been installed!
+Library Manager: Installing https://github.com/meshtastic/esp32_https_server/archive/0c71f380390ad483ff134ad938e07f6cf1226c5b.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: esp32_https_server@1.0.0 has been installed!
+Library Manager: Installing https://github.com/mverch67/libpax/archive/6f52ee989301cdabaeef00bcbf93bff55708ce2f.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: libpax@1.1.0 has been installed!
+Library Manager: Installing lewisxhe/XPowersLib @ 0.3.3
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: XPowersLib@0.3.3 has been installed!
+Library Manager: Installing https://github.com/meshtastic/Crypto/archive/1c817c2f27aa4593e07d0f7e13b3dbf8d980bcae.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Crypto@0.0.0+20261019190019 has been installed!
+Library Manager: Installing https://github.com/meshtastic/ESP32_Codec2/archive/633326c78ac251c059ab3a8c430fcdf25b41672f.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: ESP32 Codec2@1.0.1 has been installed!
+Library Manager: Installing https://github.com/meshtastic/device-ui/archive/57c7bc682a288ec67d29cfc0018fee71d84e03bd.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: meshtastic-device-ui@1.0.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/meshtastic/ArduinoThread/archive/7c3ee9e1951551b949763b1f5280f8db1fa4068d.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: ArduinoThread@0.0.0+20261019190022 has been installed!
+Library Manager: Installing https://github.com/lvgl/lvgl/archive/refs/tags/v9.3.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: lvgl@9.3.0 has been installed!
+Library Manager: Installing https://github.com/mverch67/SdFat/archive/152a52251fc5e1d581303b42378ea712ab229246.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: SdFat@2.3.0 has been installed!
+Library Manager: Installing https://github.com/mverch67/libdeflate/archive/7291dd18ed11df673cce8e33b7f432a1273f1945.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: libdeflate@1.23.0 has been installed!
+Library Manager: Installing https://github.com/nanopb/nanopb/archive/refs/tags/nanopb-0.4.9.1.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Nanopb@0.4.9+1 has been installed!
+Library Manager: Installing https://github.com/mverch67/PNGdec/archive/d88b6fe2ec8d49c2b097a529b34d1d615ca5cf1b.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: PNGdec@1.1.6 has been installed!
+Library Manager: Installing lovyan03/LovyanGFX @ 1.2.21
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: LovyanGFX@1.2.21 has been installed!
+Library Manager: Installing lewisxhe/SensorLib @ 0.4.1
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: SensorLib@0.4.1 has been installed!
+Library Manager: Installing https://github.com/meshtastic/PCF8xRTC/archive/efe1d9c92f79d8413f8ac4e9bdce0c48410600de.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: PCF8xRTC@1.0.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing adafruit/Adafruit BusIO @ ^1.17.0
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: Adafruit BusIO@1.17.4 has been installed!
+Verbose mode can be enabled via `-v, --verbose` option
+warning: in the working copy of 'variants/esp32s3/diy/RiV_meshnode_s3_joystick/EncoderInputDriver.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_advanced.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_sd.cpp.in', CRLF will be replaced by LF the next time Git touches it
+PROGNAME: firmware-RiV_meshnode-s3-joystick-2.8.2.35d1e7a
+ESP32_FS_IMAGE_NAME: littlefs-RiV_meshnode-s3-joystick-2.8.2.35d1e7a
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick/meshtastic-device-ui/source/input/EncoderInputDriver.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick/lvgl/src/widgets/dropdown/lv_dropdown.c (rotary, keys, release) for clean encoder navigation
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick/meshtastic-device-ui/source/graphics/TFT/TFTView_320x240.cpp: encoder focus + editing mode for on-screen keyboard
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick/meshtastic-device-ui/generated/ui_240x320/screens.c: region list
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick/meshtastic-device-ui/generated/ui_320x240/screens.c: region list
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\lvgl\src\font\lv_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\lvgl\src\font\lv_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\lvgl\src\font\lv_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\lvgl\src\font\lv_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\lvgl\src\widgets\keyboard\lv_keyboard.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\graphics\view\TFT\Themes.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_320x240\screens.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\generated\ui_240x320\screens.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\graphics\driver\DisplayDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\lvgl\src\libs\tjpgd\lv_tjpgd.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+MUI-EXTRAS: all patch anchors found
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/RiV_meshnode-s3.html
+PLATFORM: Espressif 32 (55.3.312) > MeshNode S3 (N16R8)
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 16MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 3.3.12 
+ - framework-arduinoespressif32-libs @ 5.5.5+sha.b774170ff46 
+ - framework-espidf @ 3.50505.0 (5.5.5) 
+ - tool-cmake @ 4.0.3 
+ - tool-cppcheck @ 2.20.1 
+ - tool-esp-rom-elfs @ 2026.5.28 
+ - tool-esptoolpy @ 5.4.0 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-ninja @ 1.13.1 
+ - tool-openocd-esp32 @ 2.1200.20260703 (12.0) 
+ - tool-scons @ 4.41101.0 (4.11.1) 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+*** Reinstall Arduino framework ***
+Tool Manager: Installing https://github.com/espressif/arduino-esp32/releases/download/3.3.12/esp32-core-3.3.12.tar.xz
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Tool Manager: framework-arduinoespressif32@3.3.12 has been installed!
+Tool Manager: Installing https://github.com/espressif/arduino-esp32/releases/download/3.3.12/esp32-core-3.3.12-libs.tar.xz
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Tool Manager: framework-arduinoespressif32-libs@5.5.5+sha.b774170ff46 has been installed!
+*** Compile Arduino IDF libs for RiV_meshnode-s3-joystick ***
+*** "custom_component" is used to deselect managed idf components ***
+[ComponentManager] Created backup of build file
+[ComponentManager] Removed component: espressif/esp_hosted
+[ComponentManager] Removed component: espressif/esp_wifi_remote
+[ComponentManager] Removed component: espressif/esp_modem
+[ComponentManager] Removed component: espressif/esp-dsp
+[ComponentManager] Component not found: espressif/esp32-camera
+[ComponentManager] Removed component: espressif/libsodium
+[ComponentManager] Removed component: espressif/esp-modbus
+[ComponentManager] Removed component: espressif/qrcode
+[ComponentManager] Removed component: espressif/esp_insights
+[ComponentManager] Removed component: espressif/esp_diag_data_store
+[ComponentManager] Removed component: espressif/esp_diagnostics
+[ComponentManager] Removed component: espressif/esp_rainmaker
+[ComponentManager] Removed component: espressif/rmaker_common
+[ComponentManager] Removed component: chmorgan/esp-libhelix-mp3
+[ComponentManager] Component not found: espressif/esp-tflite-micro
+[ComponentManager] Removed component: espressif/esp-sr
+[ComponentManager] Component not found: espressif/esp_matter
+[ComponentManager] Removed component: espressif/esp-zboss-lib
+[ComponentManager] Removed component: espressif/esp-zigbee-lib
+[ComponentManager] Component not found: espressif/mqtt
+[ComponentManager] BT/BLE protection enabled
+[ComponentManager] Protected BT library: nimble-arduino
+[ComponentManager] Protected BT library: bt
+[ComponentManager] Ignored library: mqtt (1 entries)
+[ComponentManager] Ignored library: openthread (2 entries)
+[ComponentManager] Updated build file (3 total removals)
+[ComponentManager] Processed 16 ignored libraries
+[ComponentManager] Session completed with 28 changes
+*** Add "custom_sdkconfig" settings to IDF sdkconfig.defaults ***
+Info: Unified frequency mode (>= 80MHz): 80MHz for both Flash and PSRAM
+Replace: # CONFIG_BOOTLOADER_LOG_LEVEL_NONE is not set with: CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+Replace: CONFIG_ESPTOOLPY_FLASHMODE_QIO=y with: CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+Replace: # CONFIG_ESPTOOLPY_FLASHMODE_QOUT is not set with: # CONFIG_ESPTOOLPY_FLASHMODE_QOUT is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHMODE_DIO is not set with: # CONFIG_ESPTOOLPY_FLASHMODE_DIO is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHMODE_DOUT is not set with: # CONFIG_ESPTOOLPY_FLASHMODE_DOUT is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHFREQ_120M is not set with: # CONFIG_ESPTOOLPY_FLASHFREQ_120M is not set
+Replace: CONFIG_ESPTOOLPY_FLASHFREQ_80M=y with: CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+Replace: # CONFIG_ESPTOOLPY_FLASHFREQ_40M is not set with: # CONFIG_ESPTOOLPY_FLASHFREQ_40M is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHFREQ_20M is not set with: # CONFIG_ESPTOOLPY_FLASHFREQ_20M is not set
+Replace: CONFIG_ESPTOOLPY_FLASHFREQ="80m" with: CONFIG_ESPTOOLPY_FLASHFREQ="80m"
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_4MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_4MB is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_8MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_8MB is not set
+Replace: CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y with: CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_32MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_32MB is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_64MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_64MB is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_128MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_128MB is not set
+Replace: CONFIG_ESPTOOLPY_FLASHSIZE="16MB" with: CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+Replace: # CONFIG_ARDUHAL_LOG_COLORS is not set with: CONFIG_ARDUHAL_LOG_COLORS=y
+Replace: # CONFIG_ARDUINO_SELECTIVE_COMPILATION is not set with: CONFIG_ARDUINO_SELECTIVE_COMPILATION=y
+Replace: CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_ENABLE=y with: CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_ENABLE=n
+Replace: # CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_DISABLE is not set with: CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_DISABLE=y
+Replace: CONFIG_COMPILER_CXX_EXCEPTIONS=y with: CONFIG_COMPILER_CXX_EXCEPTIONS=n
+Replace: # CONFIG_COMPILER_STACK_CHECK_MODE_NONE is not set with: CONFIG_COMPILER_STACK_CHECK_MODE_NONE=y
+Replace: CONFIG_COMPILER_STACK_CHECK_MODE_NORM=y with: CONFIG_COMPILER_STACK_CHECK_MODE_NORM=n
+Replace: # CONFIG_COMPILER_DISABLE_GCC12_WARNINGS is not set with: CONFIG_COMPILER_DISABLE_GCC12_WARNINGS=y
+Replace: # CONFIG_COMPILER_DISABLE_GCC13_WARNINGS is not set with: CONFIG_COMPILER_DISABLE_GCC13_WARNINGS=y
+Replace: # CONFIG_COMPILER_DISABLE_GCC14_WARNINGS is not set with: CONFIG_COMPILER_DISABLE_GCC14_WARNINGS=y
+Replace: CONFIG_COMPILER_ORPHAN_SECTIONS_WARNING=y with: CONFIG_COMPILER_ORPHAN_SECTIONS_WARNING=n
+Replace: # CONFIG_COMPILER_ORPHAN_SECTIONS_PLACE is not set with: CONFIG_COMPILER_ORPHAN_SECTIONS_PLACE=y
+Replace: CONFIG_BT_ENABLED=y with: CONFIG_BT_ENABLED=y
+Replace: # CONFIG_BT_BLUEDROID_ENABLED is not set with: CONFIG_BT_BLUEDROID_ENABLED=n
+Replace: CONFIG_BT_NIMBLE_ENABLED=y with: CONFIG_BT_NIMBLE_ENABLED=y
+Replace: CONFIG_BT_CONTROLLER_ENABLED=y with: CONFIG_BT_CONTROLLER_ENABLED=y
+Replace: CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=5120 with: CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=5120
+Replace: CONFIG_BT_NIMBLE_ROLE_CENTRAL=y with: CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+Replace: CONFIG_BT_NIMBLE_ROLE_OBSERVER=y with: CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+Replace: CONFIG_BT_NIMBLE_NVS_PERSIST=y with: CONFIG_BT_NIMBLE_NVS_PERSIST=y
+Replace: CONFIG_BT_NIMBLE_MAX_BONDS=3 with: CONFIG_BT_NIMBLE_MAX_BONDS=6
+Replace: CONFIG_BT_NIMBLE_WHITELIST_SIZE=12 with: CONFIG_BT_NIMBLE_WHITELIST_SIZE=1
+Replace: CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3 with: CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+Replace: CONFIG_BT_NIMBLE_MAX_CCCDS=8 with: CONFIG_BT_NIMBLE_MAX_CCCDS=8
+Replace: CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=12 with: CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=12
+Replace: CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=24 with: CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=8
+Replace: CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=24 with: CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=8
+Replace: CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=30 with: CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=12
+Replace: CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=y with: CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=n
+Replace: # CONFIG_BT_NIMBLE_EXT_ADV is not set with: CONFIG_BT_NIMBLE_EXT_ADV=n
+Replace: # CONFIG_BT_NIMBLE_EXT_SCAN is not set with: CONFIG_BT_NIMBLE_EXT_SCAN=n
+Replace: CONFIG_BT_NIMBLE_PROX_SERVICE=y with: CONFIG_BT_NIMBLE_PROX_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_ANS_SERVICE=y with: CONFIG_BT_NIMBLE_ANS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_CTS_SERVICE=y with: CONFIG_BT_NIMBLE_CTS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_HTP_SERVICE=y with: CONFIG_BT_NIMBLE_HTP_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_IPSS_SERVICE=y with: CONFIG_BT_NIMBLE_IPSS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_TPS_SERVICE=y with: CONFIG_BT_NIMBLE_TPS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_IAS_SERVICE=y with: CONFIG_BT_NIMBLE_IAS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_LLS_SERVICE=y with: CONFIG_BT_NIMBLE_LLS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_SPS_SERVICE=y with: CONFIG_BT_NIMBLE_SPS_SERVICE=y
+Replace: CONFIG_BT_NIMBLE_HR_SERVICE=y with: CONFIG_BT_NIMBLE_HR_SERVICE=n
+Replace: # CONFIG_BT_NIMBLE_HID_SERVICE is not set with: CONFIG_BT_NIMBLE_HID_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_BAS_SERVICE=y with: CONFIG_BT_NIMBLE_BAS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_DIS_SERVICE=y with: CONFIG_BT_NIMBLE_DIS_SERVICE=n
+Replace: # CONFIG_BT_NIMBLE_BLUFI_ENABLE is not set with: CONFIG_BT_NIMBLE_BLUFI_ENABLE=n
+Replace: # CONFIG_BT_NIMBLE_LOG_LEVEL_ERROR is not set with: CONFIG_BT_NIMBLE_LOG_LEVEL_ERROR=y
+Replace: CONFIG_BT_NIMBLE_LOG_LEVEL_INFO=y with: # CONFIG_BT_NIMBLE_LOG_LEVEL_INFO is not set
+Replace: CONFIG_BT_CTRL_BLE_MAX_ACT=6 with: CONFIG_BT_CTRL_BLE_MAX_ACT=2
+Replace: CONFIG_BT_CTRL_SCAN_DUPL_CACHE_SIZE=100 with: CONFIG_BT_CTRL_SCAN_DUPL_CACHE_SIZE=10
+Replace: CONFIG_BLE_MESH=y with: CONFIG_BLE_MESH=n
+Replace: CONFIG_ETH_ENABLED=y with: CONFIG_ETH_ENABLED=n
+Replace: CONFIG_ESP_GDBSTUB_ENABLED=y with: CONFIG_ESP_GDBSTUB_ENABLED=n
+Replace: CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=y with: CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
+Replace: CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH=y with: CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH=n
+Replace: CONFIG_HTTPD_WS_SUPPORT=y with: CONFIG_HTTPD_WS_SUPPORT=n
+Replace: CONFIG_ESP_HTTPS_SERVER_ENABLE=y with: CONFIG_ESP_HTTPS_SERVER_ENABLE=n
+Replace: CONFIG_SPIRAM=y with: CONFIG_SPIRAM=y
+Replace: CONFIG_SPIRAM_MODE_QUAD=y with: # CONFIG_SPIRAM_MODE_QUAD is not set
+Replace: # CONFIG_SPIRAM_MODE_OCT is not set with: CONFIG_SPIRAM_MODE_OCT=y
+Replace: CONFIG_SPIRAM_TYPE_AUTO=y with: CONFIG_SPIRAM_TYPE_AUTO=y
+Replace: # CONFIG_SPIRAM_SPEED_120M is not set with: # CONFIG_SPIRAM_SPEED_120M is not set
+Replace: CONFIG_SPIRAM_SPEED_80M=y with: CONFIG_SPIRAM_SPEED_80M=y
+Replace: # CONFIG_SPIRAM_SPEED_40M is not set with: # CONFIG_SPIRAM_SPEED_40M is not set
+Replace: CONFIG_SPIRAM_SPEED=80 with: CONFIG_SPIRAM_SPEED=80
+Replace: # CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH is not set with: CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+Replace: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80 is not set with: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80 is not set
+Replace: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160 is not set with: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160 is not set
+Replace: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y with: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+Replace: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240 with: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240
+Replace: CONFIG_ESP_TASK_WDT_INIT=y with: CONFIG_ESP_TASK_WDT_INIT=n
+Replace: # CONFIG_ESP_WIFI_IRAM_OPT is not set with: CONFIG_ESP_WIFI_IRAM_OPT=n
+Replace: CONFIG_ESP_WIFI_ENABLE_WPA3_SAE=y with: CONFIG_ESP_WIFI_ENABLE_WPA3_SAE=n
+Replace: CONFIG_ESP_WIFI_ENABLE_SAE_H2E=y with: CONFIG_ESP_WIFI_ENABLE_SAE_H2E=n
+Replace: CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=y with: CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=n
+Replace: CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=y with: CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+Replace: CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y with: CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=n
+Replace: # CONFIG_ESP_COREDUMP_ENABLE_TO_NONE is not set with: CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y
+Replace: CONFIG_ESP_COREDUMP_ENABLE=y with: CONFIG_ESP_COREDUMP_ENABLE=n
+Replace: CONFIG_FREERTOS_USE_TRACE_FACILITY=y with: CONFIG_FREERTOS_USE_TRACE_FACILITY=n
+Replace: CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=y with: CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=n
+Replace: CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y with: CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=n
+Replace: # CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH is not set with: CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+Replace: CONFIG_FREERTOS_PLACE_SNAPSHOT_FUNS_INTO_FLASH=y with: CONFIG_FREERTOS_PLACE_SNAPSHOT_FUNS_INTO_FLASH=y
+Replace: # CONFIG_LOG_COLORS is not set with: CONFIG_LOG_COLORS=y
+Replace: CONFIG_LWIP_IP_FORWARD=y with: CONFIG_LWIP_IP_FORWARD=n
+Replace: CONFIG_LWIP_IPV4_NAPT=y with: CONFIG_LWIP_IPV4_NAPT=n
+Replace: CONFIG_LWIP_MAX_ACTIVE_TCP=16 with: CONFIG_LWIP_MAX_ACTIVE_TCP=16
+Replace: CONFIG_LWIP_TCP_MSL=60000 with: CONFIG_LWIP_TCP_MSL=6000
+Replace: CONFIG_LWIP_PPP_SUPPORT=y with: CONFIG_LWIP_PPP_SUPPORT=n
+Replace: # CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN is not set with: CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
+Replace: CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y with: CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y
+Replace: CONFIG_MBEDTLS_PKCS7_C=y with: CONFIG_MBEDTLS_PKCS7_C=n
+Replace: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y with: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=n
+Replace: # CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN is not set with: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
+Replace: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_MAX_CERTS=200 with: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_MAX_CERTS=1
+Replace: CONFIG_MBEDTLS_CMAC_C=y with: CONFIG_MBEDTLS_CMAC_C=n
+Replace: CONFIG_MBEDTLS_SHA512_C=y with: CONFIG_MBEDTLS_SHA512_C=y
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK=n
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA=n
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA=n
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECJPAKE=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECJPAKE=n
+Replace: CONFIG_MBEDTLS_SSL_RENEGOTIATION=y with: CONFIG_MBEDTLS_SSL_RENEGOTIATION=y
+Replace: CONFIG_MBEDTLS_SSL_PROTO_DTLS=y with: CONFIG_MBEDTLS_SSL_PROTO_DTLS=y
+Replace: CONFIG_MBEDTLS_SSL_ALPN=y with: CONFIG_MBEDTLS_SSL_ALPN=y
+Replace: CONFIG_MBEDTLS_CLIENT_SSL_SESSION_TICKETS=y with: CONFIG_MBEDTLS_CLIENT_SSL_SESSION_TICKETS=y
+Replace: CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS=y with: CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS=y
+Replace: CONFIG_MBEDTLS_CAMELLIA_C=y with: CONFIG_MBEDTLS_CAMELLIA_C=n
+Replace: CONFIG_MBEDTLS_CCM_C=y with: CONFIG_MBEDTLS_CCM_C=n
+Replace: CONFIG_MBEDTLS_X509_CRL_PARSE_C=y with: CONFIG_MBEDTLS_X509_CRL_PARSE_C=n
+Replace: CONFIG_MBEDTLS_X509_CSR_PARSE_C=y with: CONFIG_MBEDTLS_X509_CSR_PARSE_C=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP384R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP384R1_ENABLED=y
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=n
+Replace: # CONFIG_MBEDTLS_ALLOW_WEAK_CERTIFICATE_VERIFICATION is not set with: CONFIG_MBEDTLS_ALLOW_WEAK_CERTIFICATE_VERIFICATION=y
+Replace: CONFIG_MQTT_PROTOCOL_311=y with: CONFIG_MQTT_PROTOCOL_311=n
+Replace: CONFIG_MQTT_TRANSPORT_SSL=y with: CONFIG_MQTT_TRANSPORT_SSL=n
+Replace: CONFIG_MQTT_TRANSPORT_WEBSOCKET=y with: CONFIG_MQTT_TRANSPORT_WEBSOCKET=n
+Replace: CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE=y with: CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE=n
+Replace: # CONFIG_OPENTHREAD_ENABLED is not set with: CONFIG_OPENTHREAD_ENABLED=n
+Replace: CONFIG_WS_TRANSPORT=y with: CONFIG_WS_TRANSPORT=n
+Replace: CONFIG_UNITY_ENABLE_FLOAT=y with: CONFIG_UNITY_ENABLE_FLOAT=n
+Replace: CONFIG_UNITY_ENABLE_DOUBLE=y with: CONFIG_UNITY_ENABLE_DOUBLE=n
+Replace: CONFIG_UNITY_ENABLE_IDF_TEST_RUNNER=y with: CONFIG_UNITY_ENABLE_IDF_TEST_RUNNER=n
+Replace: CONFIG_VFS_SUPPORT_SELECT=y with: CONFIG_VFS_SUPPORT_SELECT=n
+Replace: CONFIG_VFS_SUPPRESS_SELECT_DEBUG_OUTPUT=y with: CONFIG_VFS_SUPPRESS_SELECT_DEBUG_OUTPUT=n
+Replace: CONFIG_VFS_SUPPORT_TERMIOS=y with: CONFIG_VFS_SUPPORT_TERMIOS=n
+Replace: CONFIG_ZB_ENABLED=y with: CONFIG_ZB_ENABLED=n
+Replace: CONFIG_ESP_INSIGHTS_ENABLED=y with: CONFIG_ESP_INSIGHTS_ENABLED=n
+Replace: CONFIG_MDNS_ENABLE_CONSOLE_CLI=y with: CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+Replace: CONFIG_MDNS_PREDEF_NETIF_AP=y with: CONFIG_MDNS_PREDEF_NETIF_AP=n
+Replace: CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI=y with: CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI=n
+Replace: # CONFIG_IDF_EXPERIMENTAL_FEATURES is not set with: CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+Replace: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_80 is not set with: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_80 is not set
+Replace: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_160 is not set with: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_160 is not set
+Replace: CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240=y with: CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240=y
+Replace: # CONFIG_ESP32_WIFI_RX_IRAM_OPT is not set with: CONFIG_ESP32_WIFI_RX_IRAM_OPT=n
+Replace: CONFIG_ESP32_ENABLE_COREDUMP=y with: CONFIG_ESP32_ENABLE_COREDUMP=n
+Replace: CONFIG_PPP_SUPPORT=y with: CONFIG_PPP_SUPPORT=n
+Replace: # CONFIG_NEWLIB_NANO_FORMAT is not set with: CONFIG_NEWLIB_NANO_FORMAT=y
+Replace: CONFIG_SUPPORT_TERMIOS=y with: CONFIG_SUPPORT_TERMIOS=n
+Add: # CONFIG_ESPTOOLPY_FLASHFREQ_26M is not set
+Add: # CONFIG_SPIRAM_SPEED_20M is not set
+Add: # CONFIG_SPIRAM_SPEED_200M is not set
+Add: CONFIG_ESP_SYSTEM_ESP32_SRAM1_REGION_AS_IRAM=y
+Add: CONFIG_SPIRAM_CACHE_LIBCHAR_IN_IRAM=n
+Add: CONFIG_SPIRAM_CACHE_LIBSTR_IN_IRAM=n
+Add: CONFIG_SPIRAM_CACHE_LIBMISC_IN_IRAM=n
+Add: CONFIG_SPIRAM_CACHE_LIBTIME_IN_IRAM=n
+Add: CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+Add: CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+Add: CONFIG_IEEE802154_ENABLED=n
+Add: CONFIG_ARDUINO_SELECTIVE_Ethernet=n
+Add: CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
+Add: CONFIG_BT_NIMBLE_ENABLE_PERIODIC_SYNC=n
+Add: CONFIG_BT_NIMBLE_ENABLE_PERIODIC_ADV=n
+Add: CONFIG_BT_NIMBLE_PERIODIC_ADV_SYNC_TRANSFER=n
+Add: CONFIG_ARDUINO_SELECTIVE_SPI=y
+Add: CONFIG_ARDUINO_SELECTIVE_Wire=y
+Add: CONFIG_ARDUINO_SELECTIVE_ESP_SR=n
+Add: CONFIG_ARDUINO_SELECTIVE_EEPROM=y
+Add: CONFIG_ARDUINO_SELECTIVE_Preferences=y
+Add: CONFIG_ARDUINO_SELECTIVE_Ticker=y
+Add: CONFIG_ARDUINO_SELECTIVE_Update=y
+Add: CONFIG_ARDUINO_SELECTIVE_Zigbee=n
+Add: CONFIG_ARDUINO_SELECTIVE_FS=y
+Add: CONFIG_ARDUINO_SELECTIVE_SD=y
+Add: CONFIG_ARDUINO_SELECTIVE_SD_MMC=y
+Add: CONFIG_ARDUINO_SELECTIVE_SPIFFS=y
+Add: CONFIG_ARDUINO_SELECTIVE_FFat=n
+Add: CONFIG_ARDUINO_SELECTIVE_LittleFS=y
+Add: CONFIG_ARDUINO_SELECTIVE_Network=y
+Add: CONFIG_ARDUINO_SELECTIVE_PPP=n
+Add: CONFIG_ARDUINO_SELECTIVE_Hash=y
+Add: CONFIG_ARDUINO_SELECTIVE_ArduinoOTA=n
+Add: CONFIG_ARDUINO_SELECTIVE_AsyncUDP=y
+Add: CONFIG_ARDUINO_SELECTIVE_DNSServer=n
+Add: CONFIG_ARDUINO_SELECTIVE_ESPmDNS=y
+Add: CONFIG_ARDUINO_SELECTIVE_HTTPClient=n
+Add: CONFIG_ARDUINO_SELECTIVE_Matter=n
+Add: CONFIG_ARDUINO_SELECTIVE_NetBIOS=n
+Add: CONFIG_ARDUINO_SELECTIVE_WebServer=n
+Add: CONFIG_ARDUINO_SELECTIVE_WiFi=y
+Add: CONFIG_ARDUINO_SELECTIVE_NetworkClientSecure=y
+Add: CONFIG_ARDUINO_SELECTIVE_WiFiProv=n
+Add: CONFIG_ARDUINO_SELECTIVE_BLE=y
+Add: CONFIG_ARDUINO_SELECTIVE_BluetoothSerial=n
+Add: CONFIG_ARDUINO_SELECTIVE_SimpleBLE=n
+Add: CONFIG_ARDUINO_SELECTIVE_RainMaker=n
+Add: CONFIG_ARDUINO_SELECTIVE_OpenThread=n
+Add: CONFIG_ARDUINO_SELECTIVE_Insights=n
+Add: CONFIG_LWIP_SO_KEEPALIVE=y
+Add: CONFIG_LWIP_TCP_KEEPALIVE_IDLE=30
+Add: CONFIG_LWIP_TCP_KEEPALIVE_INTERVAL=5
+Add: CONFIG_LWIP_TCP_KEEPALIVE_COUNT=3
+Add: # meshtastic_hybridcompile_cache_key: memory_type=qio_opi spiram=oct
+Using Python 3.14.4 environment at: C:\Users\richa\.platformio\penv\.espidf-5.5.5
+Warning: the 'src_filter' option cannot be used with ESP-IDF. Select source files to build in the project CMakeLists.txt file.
+
+Reading CMake configuration...
+[ESP-IDF] Ignoring components based on lib_ignore: arduinoota, bt, esp32 codec2, esp_i2s, esp_now, esp_rainmaker, esp_sr, insights, matter, micro-rtsp, mqtt, nimble-arduino, openthread, segger_rtt, wifiprov, zigbee
+[nanopb] No generation needed.
+Generating assembly for certificate bundle...
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+[nanopb] No generation needed.
+Found 110 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+warning: in the working copy of 'variants/esp32s3/diy/RiV_meshnode_s3_joystick/EncoderInputDriver.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_advanced.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_sd.cpp.in', CRLF will be replaced by LF the next time Git touches it
+Using meshtastic platformio-custom.py, firmware version 2.8.2.35d1e7a on RiV_meshnode-s3-joystick
+Using flags:
+-DAPP_VERSION=2.8.2.35d1e7a
+-DAPP_VERSION_SHORT=2.8.2
+-DAPP_ENV=RiV_meshnode-s3-joystick
+-DAPP_REPO=meshtastic/firmware
+-DBUILD_EPOCH=1792342800
+-DUSERPREFS_CHANNEL_0_DOWNLINK_ENABLED=true
+-DUSERPREFS_CHANNEL_0_UPLINK_ENABLED=true
+-DUSERPREFS_CONFIG_LORA_CONFIG_OK_TO_MQTT=true
+-DUSERPREFS_CONFIG_LORA_REGION=meshtastic_Config_LoRaConfig_RegionCode_MY_919
+-DUSERPREFS_FIRMWARE_EDITION=meshtastic_FirmwareEdition_DIY_EDITION
+-DUSERPREFS_MQTT_ENABLED=1
+-DUSERPREFS_MQTT_ADDRESS=\"'mqtt.meshnode.id'\"
+-DUSERPREFS_MQTT_USERNAME=\"idmeshnode\"
+-DUSERPREFS_MQTT_PASSWORD=\"Mesh4all\"
+-DUSERPREFS_MQTT_ROOT_TOPIC=\"msh/ID\"
+-DUSERPREFS_RINGTONE_RTTTL=\"24:d=32,o=5,b=565:f6,p,f6,4p,p,f6,p,f6,2p,p,b6,p,b6,p,b6,p,b6,p,b,p,b,p,b,p,b,p,b,p,b,p,b,p,b,1p.,2p.,p\"
+-DUSERPREFS_TZ_STRING=\"tzplaceholder                                         \"
+-DUSERPREFS_CHANNEL_0_PSK={ 0x01 }
+-DUSERPREFS_CHANNEL_0_NAME=\"\"
+-DUSERPREFS_CHANNEL_0_PRECISION=0
+-DUSERPREFS_CHANNEL_0_IS_MUTED=false
+Compiling .pio\build\RiV_meshnode-s3-joystick\.dummy\sketch.cpp.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\.dummy\arduino-lib-builder-gcc.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\.dummy\arduino-lib-builder-cpp.cpp.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\.dummy\arduino-lib-builder-as.S.o
+Generating LD script .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_system\ld\memory.ld.in
+Generating LD script .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_system\ld\sections.ld.in
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\app_trace\app_trace.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\app_trace\app_trace_util.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\app_trace\host_file_io.c.o
+Generating LD script .pio\build\RiV_meshnode-s3-joystick\memory.ld
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\app_trace\port\port_uart.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\app_update\esp_ota_ops.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\app_update\esp_ota_app_desc.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_common.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_common_loader.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_clock_init.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_mem.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_random.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\app_trace\libapp_trace.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_efuse.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\flash_encrypt.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\secure_boot.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_random_esp32s3.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\bootloader_flash\src\bootloader_flash.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\bootloader_flash\src\flash_qio_mode.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\bootloader_flash\src\bootloader_flash_config_esp32s3.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_utility.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\flash_partitions.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\app_trace\libapp_trace.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\esp_image_format.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\bootloader_sha.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bootloader_support\src\esp32s3\secure_boot_secure_features.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\btc\core\btc_alarm.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\app_update\libapp_update.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\api\esp_blufi_api.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\hci_log\bt_hci_log.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\btc\core\btc_manage.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\app_update\libapp_update.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\hci_log\bt_hci_log_insights.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\btc\core\btc_task.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\bootloader_support\libbootloader_support.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\bootloader_support\libbootloader_support.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\btc\profile\esp\blufi\blufi_prf.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\btc\profile\esp\blufi\blufi_protocol.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\alarm.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\allocator.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\buffer.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\config.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\fixed_queue.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\pkt_queue.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\fixed_pkt_queue.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\future.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\hash_functions.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\hash_map.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\list.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\mutex.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\thread.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\osi.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\osi\semaphore.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\ble_log\deprecated\ble_log_spi_out.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\utils.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\sha256.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\ecc.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\ctr_prng.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\ctr_mode.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\aes_decrypt.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\aes_encrypt.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\ccm_mode.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\ecc_dsa.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\cmac_mode.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\ecc_dh.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\hmac_prng.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\ecc_platform_specific.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\hmac.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\src\cbc_mode.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\tinycrypt\port\esp_tinycrypt_port.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\controller\esp32c3\bt.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\transport\src\transport.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\util\src\addr.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\gatt\src\ble_svc_gatt.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\tps\src\ble_svc_tps.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\ias\src\ble_svc_ias.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\ipss\src\ble_svc_ipss.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\ans\src\ble_svc_ans.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\hr\src\ble_svc_hr.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\htp\src\ble_svc_htp.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\gap\src\ble_svc_gap.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\bas\src\ble_svc_bas.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\dis\src\ble_svc_dis.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\lls\src\ble_svc_lls.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\prox\src\ble_svc_prox.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\cts\src\ble_svc_cts.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\hid\src\ble_svc_hid.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\sps\src\ble_svc_sps.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\cte\src\ble_svc_cte.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\services\ras\src\ble_svc_ras.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_cs.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_conn.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_store_util.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_sm.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_shutdown.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_l2cap_sig_cmd.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci_cmd.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_id.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_att_svr.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_gatts_lcl.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_ibeacon.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_atomic.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_sm_alg.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_stop.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci_evt.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_mqueue.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_periodic_sync.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_att.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_ead.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_aes_ccm.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_gattc.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_store.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_sm_lgcy.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_cfg.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_att_clt.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_l2cap_coc.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_mbuf.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_att_cmd.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_log.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_eddystone.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_startup.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_l2cap_sig.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_gap.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_sm_cmd.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_uuid.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_pvcy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_flow.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_l2cap.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_sm_sc.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_misc.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_gatts.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_adv.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci_util.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_hs_resolv.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\store\ram\src\ble_store_ram.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\store\config\src\ble_store_config.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\store\config\src\ble_store_nvs.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_gattc_cache.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_gattc_cache_conn.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\host\src\ble_eatt.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\porting\nimble\src\nimble_port.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\port\src\nvs_port.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\port\src\esp_nimble_mem.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\common\btc\profile\esp\blufi\nimble_host\esp_blufi.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\porting\npl\freertos\src\nimble_port_freertos.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\esp-hci\src\esp_nimble_hci.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\nimble\transport\esp_ipc_legacy\src\hci_esp_ipc_legacy.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\porting\nimble\src\endian.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\porting\mem\os_mempool.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\porting\nimble\src\mem.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\porting\nimble\src\os_mbuf.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\porting\nimble\src\os_msys_init.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\bt\host\nimble\nimble\porting\npl\freertos\src\npl_os_freertos.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\cmock\CMock\src\cmock.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\commands.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\esp_console_common.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\esp_console_repl_internal.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\split_argv.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\linenoise\linenoise.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\esp_console_repl_chip.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_cmd.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_date.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_dbl.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_dstr.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\cmock\libcmock.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_end.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_file.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_hashtable.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\cmock\libcmock.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_int.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_lit.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_rem.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_rex.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_str.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\arg_utils.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\bt\libbt.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\console\argtable3\argtable3.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\cxx\cxx_exception_stubs.cpp.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\cxx\cxx_guards.cpp.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\cxx\cxx_init.cpp.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\adc_legacy.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\bt\libbt.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\adc_dma_legacy.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\timer_legacy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\i2c\i2c.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\i2s_legacy.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\mcpwm_legacy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\pcnt_legacy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\rmt_legacy.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\sigma_delta_legacy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\deprecated\rtc_temperature_legacy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\touch_sensor\touch_sensor_common.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\touch_sensor\esp32s3\touch_sensor.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\console\libconsole.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\driver\twai\twai.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\esp32s3\esp_efuse_table.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\console\libconsole.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\esp32s3\esp_efuse_fields.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\esp32s3\esp_efuse_rtc_calib.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\cxx\libcxx.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\esp32s3\esp_efuse_utility.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\cxx\libcxx.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\src\esp_efuse_api.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\src\esp_efuse_fields.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\src\esp_efuse_utility.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\src\efuse_controller\keys\with_key_purposes\esp_efuse_api_key.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\efuse\src\esp_efuse_startup.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp-tls\esp_tls.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp-tls\esp-tls-crypto\esp_tls_crypto.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp-tls\esp_tls_error_capture.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp-tls\esp_tls_platform_port.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp-tls\esp_tls_mbedtls.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\adc_oneshot.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\driver\libdriver.a
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\efuse\libefuse.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\adc_common.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\adc_cali.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\adc_cali_curve_fitting.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\deprecated\esp_adc_cal_common_legacy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\driver\libdriver.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\adc_continuous.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\adc_monitor.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\efuse\libefuse.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\gdma\adc_dma.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\adc_filter.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\esp32s3\curve_fitting_coefficients.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_adc\deprecated\esp32s3\esp_adc_cal_legacy.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_app_format\esp_app_desc.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_bootloader_format\esp_bootloader_desc.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_coex\src\coexist.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_coex\src\lib_printf.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_coex\esp32s3\esp_coex_adapter.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_bootloader_format\libesp_bootloader_format.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_coex\src\coexist_debug_diagram.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_coex\src\coexist_debug.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_bootloader_format\libesp_bootloader_format.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_common\src\esp_err_to_name.c.o
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_adc\libesp_adc.a
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_coex\libesp_coex.a
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp-tls\libesp-tls.a
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_app_format\libesp_app_format.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_cam\esp_cam_ctlr.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_cam\dvp_share_ctrl.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_adc\libesp_adc.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_cam\dvp\src\esp_cam_ctlr_dvp_gdma.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_coex\libesp_coex.a
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_app_format\libesp_app_format.a
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp-tls\libesp-tls.a
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_cam\dvp\src\esp_cam_ctlr_dvp_cam.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_gpio\src\gpio.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_gpio\src\gpio_glitch_filter_ops.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_gpio\src\rtc_io.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_gpio\src\dedic_gpio.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_gpio\src\gpio_pin_glitch_filter.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_gptimer\src\gptimer.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_gptimer\src\gptimer_common.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2c\i2c_master.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2c\i2c_common.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2c\i2c_slave.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2s\i2s_common.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2s\i2s_std.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2s\i2s_pdm.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2s\i2s_tdm.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_i2s\i2s_platform.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_ledc\src\ledc.c.o
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_driver_gptimer\libesp_driver_gptimer.a
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_common\libesp_common.a
+Archiving .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_driver_cam\libesp_driver_cam.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_mcpwm\src\mcpwm_cap.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_mcpwm\src\mcpwm_cmpr.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_mcpwm\src\mcpwm_com.c.o
+Compiling .pio\build\RiV_meshnode-s3-joystick\esp_driver_mcpwm\src\mcpwm_fault.c.o
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_common\libesp_common.a
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_driver_gptimer\libesp_driver_gptimer.a
+Indexing .pio\build\RiV_meshnode-s3-joystick\esp-idf\esp_driver_cam\libesp_driver_cam.a
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C
+cc1.exe: warning: command-line option '-Wno-deprecated-enum-enum-conversion' is valid for C++/ObjC++ but not for C

@@ -1,0 +1,83 @@
+Processing RiV_xiao-s3-tft-portrait-en-emoji (board: seeed-xiao-s3; platform: 
+https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip; framework: arduino)
+--------------------------------------------------------------------------------
+Tool Manager: Installing file://C:\Users\richa\.platformio\tools\tool-esptoolpy
+Tool Manager: tool-esptoolpy@5.4.0 has been installed!
+Tool Manager: Installing file://C:\Users\richa\.platformio\tools\tool-openocd-esp32
+Tool Manager: tool-openocd-esp32@2.1200.20260703 has been installed!
+Tool Manager: Installing file://C:\Users\richa\.platformio\tools\tool-esp-rom-elfs
+Tool Manager: tool-esp-rom-elfs@2026.5.28 has been installed!
+Tool Manager: Installing file://C:\Users\richa\.platformio\tools\tool-cmake
+Tool Manager: tool-cmake@4.0.3 has been installed!
+Tool Manager: Installing https://github.com/pioarduino/registry/releases/download/0.0.1/esptoolpy-v5.4.0.zip
+Unpacking 0% 10% 20%
+Tool Manager: tool-esptoolpy@5.4.0 has been installed!
+Tool Manager: Installing https://github.com/pioarduino/registry/releases/download/0.0.1/openocd-v0.12.0-esp32-20260703.zip
+Unpacking 0% 10% 20%
+Tool Manager: tool-openocd-esp32@2.1200.20260703 has been installed!
+Tool Manager: Installing https://github.com/pioarduino/registry/releases/download/0.0.1/cmake-4.0.3.zip
+Unpacking 0% 10% 20%
+Tool Manager: tool-cmake@4.0.3 has been installed!
+Tool Manager: Installing file://C:\Users\richa\.platformio\tools\tool-esptoolpy
+Tool Manager: tool-esptoolpy@5.4.0 has been installed!
+Tool Manager: Installing file://C:\Users\richa\.platformio\tools\tool-openocd-esp32
+Tool Manager: tool-openocd-esp32@2.1200.20260703 has been installed!
+Tool Manager: Installing file://C:\Users\richa\.platformio\tools\tool-cmake
+Tool Manager: tool-cmake@4.0.3 has been installed!
+Verbose mode can be enabled via `-v, --verbose` option
+PROGNAME: firmware-RiV_xiao-s3-tft-portrait-en-emoji-2.8.2.1bfbbab
+ESP32_FS_IMAGE_NAME: littlefs-RiV_xiao-s3-tft-portrait-en-emoji-2.8.2.1bfbbab
+*** Stale esp32s3 IDF libs; forcing a HybridCompile rebuild ***
+MUI-EXTRAS WARNING: anchor not found in LGFXDriver.h: '    if ((screenTimeout > 0 && lv_display_get_inactive_time(NULL) > screenTimeout'
+MUI-EXTRAS WARNING: anchor not found in LGFXDriver.h: '    if ((effTimeout > 0 && lv_display_get_inactive_time(NULL) > effTimeout) || p'
+MUI-EXTRAS WARNING: anchor not found in TFTView_320x240.cpp: '#include "graphics/common/SdCard.h"\n'
+MUI-EXTRAS: 3 patch anchor(s) NOT found in this library version, those features are missing or broken:
+   - LGFXDriver.h:     if ((screenTimeout > 0 && lv_display_get_inactive_time(N
+   - LGFXDriver.h:     if ((effTimeout > 0 && lv_display_get_inactive_time(NULL
+   - TFTView_320x240.cpp: #include "graphics/common/SdCard.h"
+
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/seeed-xiao-s3.html
+PLATFORM: Espressif 32 (55.3.312) > seeed-xiao-s3
+HARDWARE: ESP32S3 240MHz, 8MB RAM, 8MB Flash
+DEBUG: Current (esp-builtin) On-board (esp-builtin) External (cmsis-dap, esp-bridge, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 3.3.12 
+ - framework-arduinoespressif32-libs @ 5.5.5+sha.b774170ff46 
+ - framework-espidf @ 3.50505.0 (5.5.5) 
+ - tool-cmake @ 4.0.3 
+ - tool-cppcheck @ 2.20.1 
+ - tool-esp-rom-elfs @ 2026.5.28 
+ - tool-esptoolpy @ 5.4.0 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-ninja @ 1.13.1 
+ - tool-openocd-esp32 @ 2.1200.20260703 (12.0) 
+ - tool-scons @ 4.41101.0 (4.11.1) 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+*** Compile Arduino IDF libs for RiV_xiao-s3-tft-portrait-en-emoji ***
+*** "custom_component" is used to deselect managed idf components ***
+[ComponentManager] Created backup of build file
+[ComponentManager] Component not found: espressif/esp_hosted
+[ComponentManager] Component not found: espressif/esp_wifi_remote
+[ComponentManager] Component not found: espressif/esp_modem
+[ComponentManager] Component not found: espressif/esp-dsp
+[ComponentManager] Component not found: espressif/esp32-camera
+[ComponentManager] Component not found: espressif/libsodium
+[ComponentManager] Component not found: espressif/esp-modbus
+[ComponentManager] Component not found: espressif/qrcode
+[ComponentManager] Component not found: espressif/esp_insights
+[ComponentManager] Component not found: espressif/esp_diag_data_store
+[ComponentManager] Component not found: espressif/esp_diagnostics
+[ComponentManager] Component not found: espressif/esp_rainmaker
+[ComponentManager] Component not found: espressif/rmaker_common
+[ComponentManager] Component not found: chmorgan/esp-libhelix-mp3
+[ComponentManager] Component not found: espressif/esp-tflite-micro
+[ComponentManager] Component not found: espressif/esp-sr
+[ComponentManager] Component not found: espressif/esp_matter
+[ComponentManager] Component not found: espressif/esp-zboss-lib
+[ComponentManager] Component not found: espressif/esp-zigbee-lib
+[ComponentManager] Component not found: espressif/mqtt
+[ComponentManager] BT/BLE protection enabled
+[ComponentManager] Protected BT library: bt
+[ComponentManager] Protected BT library: nimble-arduino

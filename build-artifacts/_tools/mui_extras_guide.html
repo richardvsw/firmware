@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUI extras guide</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fff;--fg:#1d2024;--mute:#5b626b;--line:#d9d6cc;--acc:#1f6f5a;--code:#eef1ee}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--fg:#e8eaec;--mute:#9aa3ab;--line:#2f353b;--acc:#59c9a5;--code:#252b30}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,Segoe UI,sans-serif;padding:24px max(16px,4vw)}
+main{max-width:860px;margin:auto}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px;color:var(--acc)}
+.sub{color:var(--mute)}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+.card b.t{display:block;margin-bottom:2px}pre{background:var(--code);padding:12px;border-radius:8px;overflow-x:auto;font-size:13px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:13px}pre code{padding:0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.w{overflow-x:auto}
+</style></head><body><main>
+<h1>MUI extras</h1>
+<div class="sub">A patch package for Meshtastic MUI (the touch/joystick UI). It changes nothing in the core firmware; it patches the UI library at build time, per env, and each feature can be switched off.</div>
+
+<h2>Add it to a board</h2>
+<div class="card">
+<b class="t">1. Folder layout</b>
+Unzip into the firmware checkout so these paths exist: <code>variants/esp32s3/diy/RiV_mui_extras/</code> and <code>variants/esp32s3/diy/RiV_xiao-s3-tft/region_list.py</code>. Your board goes in its own folder, <code>variants/esp32s3/diy/RiV_&lt;hardware&gt;/</code>, with its <code>platformio.ini</code>, <code>variant.h</code> and <code>pins_arduino.h</code>.
+</div>
+<div class="card"><b class="t">2. Add to the env in platformio.ini</b>
+<pre><code>extra_scripts =
+  ${esp32s3_base.extra_scripts}
+  pre:variants/esp32s3/diy/RiV_xiao-s3-tft/region_list.py
+  pre:variants/esp32s3/diy/RiV_mui_extras/mui_extras.py
+
+custom_riv_mui_features = keyboard emoji chat themes advanced wake compose screensaver
+custom_riv_mui_emoji = full
+custom_riv_mui_notify_pin = 12</code></pre></div>
+<div class="card"><b class="t">3. Check the env has what MUI needs</b>
+<pre><code>custom_meshtastic_has_mui = true
+custom_sdkconfig =
+  ${esp32s3_base.custom_sdkconfig}
+  ${device-ui_base.custom_sdkconfig}
+; a view that exists: -D VIEW_320x240 (landscape) or -D VIEW_240x320 (portrait)
+; other sizes: -D DISPLAY_SET_RESOLUTION and -D DISPLAY_SIZE=WxH
+; SD card, all as build flags (variant.h alone is not seen by the UI library):
+-D HAS_SDCARD  -D SDCARD_CS=&lt;pin&gt;  -D SPI_SCK=&lt;pin&gt;  -D SPI_MISO=&lt;pin&gt;  -D SPI_MOSI=&lt;pin&gt;</code></pre></div>
+<div class="card"><b class="t">4. Build from PowerShell, not Git Bash</b>
+<pre><code>pio run -e RiV_&lt;hardware&gt;</code></pre>
+The log should say <code>MUI-EXTRAS: all patch anchors found</code>. A warning there means the UI library moved something; send the log.</div>
+
+<h2>Options</h2>
+<div class="w"><table>
+<tr><th>Option</th><th>Meaning</th></tr>
+<tr><td><code>custom_riv_mui_features</code></td><td>Any subset of the features below. Default: all except meshbot.</td></tr>
+<tr><td><code>custom_riv_mui_emoji</code></td><td><code>full</code>: 650 colour emoji and 1300 mono emoji in flash. <code>small</code>: 33 emoji in flash, the rest from an SD pack.</td></tr>
+<tr><td><code>custom_riv_mui_notify_pin</code></td><td>GPIO of the LED or buzzer used by Notification output. <code>-1</code> hides that panel.</td></tr>
+<tr><td><code>custom_riv_mui_kb_height</code></td><td>Keyboard height in percent of the screen (portrait 320x480 only). Empty keeps the stock 45.</td></tr>
+<tr><td><code>custom_riv_mui_ina_address</code></td><td>Forces the INA battery monitor I2C address.</td></tr>
+</table></div>
+
+<h2>Features</h2>
+<div class="card"><b class="t">keyboard</b>Adds an emoji key and emoji page to the on-screen keyboard.</div>
+<div class="card"><b class="t">emoji</b>Colour emoji in messages and on the keyboard. In <code>full</code> mode they are built in; in <code>small</code> mode the extra emoji load from an SD pack.</div>
+<div class="card"><b class="t">chat</b>Chat bubbles like the Android app: a reply shows its quote above the bubble, reactions appear as chips under the bubble they answer, and a long press on a bubble opens a small menu to react or reply. Also <code>:name</code> emoji suggestions while typing (type <code>:fi</code>, tap a match in the strip above the box) and long chat names that fit.</div>
+<div class="card"><b class="t">compose</b>Message box extras: a strip of recent emoji above the keyboard, a format bar (bold, italic, strike, code, link, alert bell), a copy / cut / paste bar for the message box, formatted bubbles, red alert bubbles, and keyboard colours that follow the selected theme.</div>
+<div class="card"><b class="t">themes</b>Five more themes beside Dark and Light: Red, OLED (near black), Ocean, Amber, Purple.</div>
+<div class="card"><b class="t">wake</b>A received message wakes the screen for 8 seconds, unless the channel is muted or Quiet hours are on.</div>
+<div class="card"><b class="t">advanced</b>An "Advanced settings" entry in the Settings list, with a line showing the last reset reason and step. Panels:
+<ul>
+<li><b>MQTT</b>: server form, with a show-password button.</li>
+<li><b>LoRa extras</b>, <b>Position</b>, <b>GPS status</b> (the position the node reports), <b>Quiet hours</b> (no screen wake in a time window), <b>Security</b> (regenerate the private key, asks twice).</li>
+<li><b>Power and I2C</b>: battery INA address choice and an I2C bus scan.</li>
+<li><b>Notification output</b>: LED or buzzer on the notify pin, with a test button.</li>
+<li><b>Screensaver</b>: the settings below.</li>
+</ul>Changes that need the node to restart say so on the panel.</div>
+<div class="card"><b class="t">screensaver</b>After the screen timeout the display dims and shows a clock page instead of switching off. It can show: battery, nodes online, unread badge, last message (can be hidden for privacy), GPS satellites and fix, channel use bar, MQTT / Wi-Fi status, uptime. Settings: dim level (10, 25 or 50 percent of normal), backlight off after the dim time, unlock by double tap, single tap or long press, style (clock page, image and clock, image only), clock style (digital, analog, both) and a seconds hand. Pictures are PNG or JPEG files in <code>/screensaver</code> on the SD card, sized to the screen; pick one in the image chooser and use Preview now.</div>
+<div class="card"><b class="t">meshbot</b>Optional, off by default. A custom chat background for one named node (white background, bot logo at 25 percent behind the messages). Skip it unless you want that exact look.</div>
+
+<h2>Screens and input</h2>
+<div class="card">Landscape and portrait both work; nothing to set, the layout follows the screen size. Boards without touch (joystick only) are supported: the Advanced panels draw a focus outline and the joystick moves between items. For a joystick board also add <code>RiV_meshnode_s3_joystick/patch_joystick.py</code> to <code>extra_scripts</code> and set the joystick pins as in that env.</div>
+<div class="card"><b class="t">SD card</b>Needed for screensaver pictures and, in <code>small</code> emoji mode, the emoji pack. Without one the rest still works and the picker says "No SD card found".</div>
+</main></body></html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screensaver mockup</title>
+<style>
+:root{--bg:#2d3262;--top:#9bc4de}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#f1efe8;margin:0;padding:24px;color:#222}
+.wrap{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+#dev{width:320px;height:480px;border:6px solid #cfcfca;border-radius:6px;overflow:hidden;position:relative;flex:none;user-select:none;cursor:pointer;background:#000;color:#fff}
+#img{position:absolute;inset:0;display:none;background:linear-gradient(#1d3557 0%,#457b9d 45%,#f1a66a 62%,#2b2d42 63%,#14213d 100%)}
+#img:after{content:'';position:absolute;left:0;right:0;top:55%;height:12%;background:linear-gradient(135deg,transparent 40%,#0b132b 41%,#1c2541 60%,transparent 61%)}
+#analog{display:none}
+#ss.over{background:rgba(0,0,0,.35)}
+#ss{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
+#clock{font-size:64px;font-weight:300;letter-spacing:2px;font-variant-numeric:tabular-nums}
+#date{font-size:15px;opacity:.8}
+.row{display:flex;gap:18px;font-size:14px;opacity:.9;flex-wrap:wrap;justify-content:center}
+.badge{background:#2F7D4F;border-radius:12px;padding:3px 12px;font-size:14px}
+.last{font-size:13px;opacity:.85;max-width:260px}
+.bar{width:200px;height:6px;background:#ffffff33;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:34%;background:#67ea94}
+.foot{position:absolute;bottom:10px;left:0;right:0;font-size:11px;opacity:.6}
+#ui{position:absolute;inset:0;display:none;background:var(--bg)}
+#ui .top{height:30px;background:var(--top);color:#fff;display:flex;align-items:center;padding:0 8px;font-size:13px}
+#ui .b{margin:10px;padding:6px 9px;border-radius:8px;background:#40477a;font-size:13px;max-width:215px}
+#hint{position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:12px;opacity:.55}
+#state{font-size:13px;margin:8px 0;color:#555}
+fieldset{border:1px solid #bbb;border-radius:8px;margin:0 0 12px;padding:8px 12px}
+legend{font-size:12px;color:#666}
+label{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
+select,button{font:inherit;padding:4px 8px}
+button{border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer;margin-right:6px}
+.panel{width:300px}
+</style></head><body>
+<h3>Screensaver mockup, try it</h3>
+<div class="wrap">
+<div>
+<div id="dev">
+ <div id="img"></div>
+ <div id="ss">
+  <svg id="analog" viewBox="-100 -100 200 200" width="190" height="190"><circle r="96" fill="none" stroke="#fff" stroke-width="3" opacity=".85"/><g id="ticks"></g><line id="hh" stroke="#fff" stroke-width="6" stroke-linecap="round"/><line id="mh" stroke="#fff" stroke-width="4" stroke-linecap="round"/><line id="sh" stroke="#67ea94" stroke-width="2" stroke-linecap="round"/><circle r="5" fill="#fff"/></svg>
+  <div id="clock">14:32</div><div id="date">Sunday, 18 October</div>
+  <div class="row"><span id="b">&#128267; 87%</span><span id="n">&#128225; 12 nodes</span></div>
+  <div id="unread" class="badge">3 new messages</div>
+  <div id="last" class="last"></div>
+  <div id="gps" class="row"></div>
+  <div id="chan" class="bar"><i></i></div><div id="chanl" style="font-size:11px;opacity:.7">channel use 34%</div>
+  <div id="link" class="row"></div>
+  <div class="foot" id="foot">RiV-S3 &middot; up 3h 12m</div>
+ </div>
+ <div id="ui"><div class="top">Home</div><div class="b">Node B-35, pake ESP32S3..</div><div class="b">Masuk om</div></div>
+ <div id="hint"></div>
+</div>
+<div id="state"></div>
+<button id="tdim">Wait: dim timeout</button><button id="toff">Wait: off timeout</button><button id="tmsg">Message arrives</button>
+</div>
+<div class="panel">
+<fieldset><legend>Advanced settings: Screensaver</legend>
+<label><input type="checkbox" id="on" checked> Screensaver on</label>
+<label>Dim level <select id="lvl"><option value=".05">5%</option><option value=".1" selected>10%</option><option value=".2">20%</option></select></label>
+<label>Dim after <select><option>30 s</option><option selected>1 min</option><option>2 min</option></select></label>
+<label>Backlight off after <select id="offsel"><option>2 min</option><option selected>5 min</option><option>Never</option></select></label>
+</fieldset>
+<fieldset><legend>Look</legend>
+<label>Style <select id="sstyle"><option value="clock">Clock page</option><option value="over">Image + clock</option><option value="image">Image only</option></select></label>
+<label>Clock <select id="cstyle"><option value="digital">Digital</option><option value="analog">Analog</option><option value="both">Analog + digital</option></select></label>
+<label><input type="checkbox" id="secs"> Seconds hand</label>
+<label>Image <select id="slide"><option>screensaver.png</option><option>Slideshow, 5 min</option></select></label>
+<div style="font-size:12px;color:#777">Image here is a stand-in picture. On the device it is read from the SD card.</div>
+</fieldset>
+<fieldset><legend>Show</legend>
+<label><input type="checkbox" data-s="b" checked> Battery</label>
+<label><input type="checkbox" data-s="n" checked> Nodes online</label>
+<label><input type="checkbox" data-s="unread" checked> Unread badge</label>
+<label><input type="checkbox" data-s="last"> Last message (privacy)</label>
+<label><input type="checkbox" data-s="gps"> GPS (sats, fix)</label>
+<label><input type="checkbox" data-s="chan"> Channel use bar</label>
+<label><input type="checkbox" data-s="link"> MQTT / Wi-Fi / SD</label>
+<label><input type="checkbox" data-s="foot"> Node name and uptime</label>
+</fieldset>
+<fieldset><legend>Tap behaviour</legend>
+<label><input type="radio" name="tap" value="dbl" checked> Off: 1 tap shows it, 2 taps unlock</label>
+<label><input type="radio" name="tap" value="one"> Any single tap unlocks</label>
+</fieldset>
+</div></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var st='ui',hintT;
+function setState(s){setTimeout(applyLook,0);
+ st=s;var d=$('dev');$('ui').style.display=s==='ui'?'block':'none';
+ $('ss').style.display=(s==='dim')?'flex':'none';
+ var lvl=parseFloat($('lvl').value);
+ d.style.background=s==='off'?'#000':(s==='dim'?'#000':'var(--bg)');
+ $('ss').style.opacity=s==='dim'?(lvl+0.25):1;
+ var t={ui:'Normal screen, full brightness.',dim:'Screensaver: dimmed, tap does nothing special, double tap unlocks.',off:'Backlight off. One tap turns it on and shows the screensaver, the tap is swallowed.'};
+ $('state').textContent='State: '+t[s];
+ $('hint').textContent=s==='dim'?'double tap to unlock':(s==='off'?'':'');
+}
+function refreshShow(){
+ [].forEach.call(document.querySelectorAll('[data-s]'),function(c){var e=$(c.getAttribute('data-s'));if(e)e.style.display=c.checked?'':'none'});
+ $('chanl').style.display=$('chan').style.display;
+ $('gps').innerHTML='<span>&#128752; 3D fix</span><span>8 sats</span><span>HDOP 1.1</span>';
+ $('link').innerHTML='<span>MQTT &#10003;</span><span>Wi-Fi &#10003;</span><span>SD &#10003;</span>';
+ $('last').innerHTML='<b>B-49</b>: Masuk om, nanti saya kabari';
+}
+document.querySelectorAll('[data-s]').forEach(function(c){c.onchange=refreshShow});
+$('lvl').onchange=function(){if(st==='dim')setState('dim')};
+var clickT=null,lastTap=0;
+$('dev').addEventListener('click',function(){
+ var now=Date.now(),dbl=now-lastTap<350;lastTap=now;
+ var mode=document.querySelector('[name=tap]:checked').value;
+ if(st==='off'){setState($('on').checked?'dim':'ui');return}
+ if(st==='dim'){
+  if(mode==='one'||dbl){setState('ui')}else{$('hint').textContent='single tap ignored, double tap to unlock'}
+  return}
+});
+$('tdim').onclick=function(){setState($('on').checked?'dim':'off')};
+$('toff').onclick=function(){setState('off')};
+$('tmsg').onclick=function(){if(st==='off'||st==='dim'){setState('dim');$('unread').textContent='4 new messages';var d=$('dev');d.style.outline='3px solid #67ea94';setTimeout(function(){d.style.outline='';},700)}};
+setInterval(function(){renderAnalog();var d=new Date();$('clock').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)},1000);
+
+function renderTicks(){var g='';for(var i=0;i<12;i++){var a=i*Math.PI/6,r1=i%3===0?78:86,r2=94;g+='<line x1="'+(Math.sin(a)*r1)+'" y1="'+(-Math.cos(a)*r1)+'" x2="'+(Math.sin(a)*r2)+'" y2="'+(-Math.cos(a)*r2)+'" stroke="#fff" stroke-width="'+(i%3===0?4:2)+'" opacity=".85"/>'}$('ticks').innerHTML=g}
+function hand(id,deg,len){var a=deg*Math.PI/180;var e=$(id);e.setAttribute('x1',-Math.sin(a+Math.PI)*8*0);e.setAttribute('y1',0);e.setAttribute('x2',Math.sin(a)*len);e.setAttribute('y2',-Math.cos(a)*len)}
+function renderAnalog(){var d=new Date(),h=d.getHours()%12,m=d.getMinutes(),s=d.getSeconds();hand('hh',h*30+m*0.5,50);hand('mh',m*6+s*0.1,72);hand('sh',s*6,80);$('sh').style.display=$('secs').checked?'':'none'}
+function applyLook(){
+ var st=$('sstyle').value,cs=$('cstyle').value,dim=(typeof st!=='undefined')&&document.getElementById('ss').style.display==='flex';
+ $('img').style.display=(dim&&st!=='clock')?'block':'none';
+ var ss=$('ss');
+ if(dim&&st==='image'){ss.style.display='none'}
+ ss.className=(st==='over')?'over':'';
+ $('analog').style.display=(cs==='analog'||cs==='both')?'block':'none';
+ $('clock').style.display=(cs==='digital'||cs==='both')?'':'none';
+ $('clock').style.fontSize=cs==='both'?'28px':'64px';
+ renderAnalog();
+}
+['sstyle','cstyle','secs','slide'].forEach(function(i){$(i).onchange=function(){applyLook()}});
+renderTicks();
+refreshShow();setState('ui');
+</script></body></html>

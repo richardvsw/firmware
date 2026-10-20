@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat chips mockup</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fff;--fg:#1d2024;--mute:#5b626b;--line:#d9d6cc;--acc:#1f6f5a}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--fg:#e8eaec;--mute:#9aa3ab;--line:#2f353b;--acc:#59c9a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:20px max(16px,3vw)}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mute);margin-bottom:14px;max-width:760px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row b{min-width:70px}
+button.t{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.t.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+label{display:inline-flex;gap:5px;align-items:center;margin-right:10px;cursor:pointer}
+.main{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.note{color:var(--mute);font-size:13px;max-width:430px}.note p{margin:0 0 10px}
+/* the device screen as it looks today */
+.scr{border-radius:10px;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;color:#fff;font-size:12px;background:linear-gradient(#555fd2,#8d90e4)}
+.scr.p{width:320px;height:480px}.scr.l{width:480px;height:320px}.scr.s{width:240px;height:240px}
+.top{height:32px;background:#78a8ea;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:15px;flex:none}
+.msgs{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:7px}
+.bub{border-radius:7px;padding:5px 8px;max-width:88%;line-height:1.3}
+.bub.oth{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.6);align-self:flex-start}
+.bub.me{background:#2f54e8;align-self:flex-end}
+.who{font-size:11px;opacity:.9;margin-bottom:2px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.chip{border-radius:6px;padding:0 6px;font-weight:700;font-size:10px;line-height:15px}
+.qchip{background:rgba(0,0,0,.28);border-radius:6px;padding:1px 7px;font-size:10px;margin:2px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rx{display:flex;gap:4px;margin-top:3px;flex-wrap:wrap}
+.rx span{background:rgba(255,255,255,.2);border-radius:9px;padding:0 6px;font-size:11px;line-height:16px}
+.inp{margin:0 8px 6px;background:#e9ecfa;color:#7a7fa0;border-radius:14px;padding:5px 12px;flex:none;display:flex;justify-content:space-between}
+.nav{height:34px;background:#5c66d8;display:flex;justify-content:space-around;align-items:center;flex:none;font-size:15px}
+</style></head><body>
+<h1>Chat chips</h1>
+<div class="sub">Mockup only, nothing is in the firmware. Today's device chat screen, with exactly three additions you can switch on and off: a coloured name chip, a quote chip on replies, and reaction chips under a bubble. Everything else is left as it is. Names and messages are made up.</div>
+<div class="row"><b>Add</b>
+ <label><input type="checkbox" id="cChip" checked> coloured name chip</label>
+ <label><input type="checkbox" id="cQuote" checked> quote chip on replies</label>
+ <label><input type="checkbox" id="cReact" checked> reaction chips</label></div>
+<div class="row"><b>Screen</b><button class="t on" data-s="p">portrait</button><button class="t" data-s="l">landscape</button><button class="t" data-s="s">square</button></div>
+<div class="main"><div id="scr"></div>
+<div class="note">
+<p><b>Name chip</b> a small chip with the short name in the node's colour, in front of the long name and the time that are already there. The colour is the one the node list already uses for that node.</p>
+<p><b>Quote chip</b> on a reply, one line above the text: the quote mark, the quoted sender and the first words of the quoted message. When the device never saw the original, it says "replying to a message".</p>
+<p><b>Reaction chips</b> under the bubble, one chip per emoji with its count, as small as the other text.</p>
+<p>Switch all three off to see today's screen.</p>
+</div></div>
+<script>
+var st={s:'p'};
+function ink(c){var r=parseInt(c.substr(1,2),16),g=parseInt(c.substr(3,2),16),b=parseInt(c.substr(5,2),16);return(r*299+g*587+b*114)/1000>150?'#101420':'#fff'}
+var MSG=[
+ {n:'89c0',c:'#1d9a74',long:'Meshtastic 89c0',t:'14:17',txt:'Begitu kah om frans',rx:[['&#128512;',2],['&#128077;',1]]},
+ {me:1,t:'14:17',q:'n14b: Gimana ya konsep nya tuh warung m…',txt:'Saat ada peluang akan muncul warung secara tiba tiba'},
+ {n:'e55c',c:'#d9a21f',long:'Meshtastic e55c',t:'14:17',unk:1,txt:'hey hey jangan gitu ntar tak celupin sampean wkwkw'},
+ {n:'N 14',c:'#c01ee6',long:'N 14',t:'14:16',q:'AWS: betull pakk',txt:'Iya penasaran',rx:[['&#128514;',1]]}
+];
+function draw(){var s=document.getElementById('scr'),chip=cChip.checked,q=cQuote.checked,rx=cReact.checked;
+ s.className='scr '+st.s;
+ var h='<div class="top">&#128101; *LongFast</div><div class="msgs">';
+ MSG.forEach(function(m){
+  var who=m.me?'':'<div class="who">'+(chip?'<span class="chip" style="background:'+m.c+';color:'+ink(m.c)+'">'+m.n+'</span>':'')+'<span>'+m.long+'</span><span style="opacity:.75">'+m.t+'</span></div>';
+  var quote=(q&&(m.q||m.unk))?'<span class="qchip">&#10078; '+(m.unk?'replying to a message':m.q)+'</span>':'';
+  var react=(rx&&m.rx)?'<div class="rx">'+m.rx.map(function(r){return'<span>'+r[0]+' '+r[1]+'</span>'}).join('')+'</div>':'';
+  h+='<div class="bub '+(m.me?'me':'oth')+'">'+who+quote+'<div>'+m.txt+'</div>'+react+'</div>';
+ });
+ h+='</div><div class="inp"><span>Enter Text …</span><span>&#9000;</span></div><div class="nav"><span>&#127968;</span><span>&#128246;</span><span>&#128101;</span><span>&#128172;</span><span>&#128506;</span><span>&#9881;</span></div>';
+ s.innerHTML=h}
+[].forEach.call(document.querySelectorAll('[data-s]'),function(b){b.onclick=function(){st.s=b.dataset.s;[].forEach.call(document.querySelectorAll('[data-s]'),function(x){x.className='t'+(x===b?' on':'')});draw()}});
+[cChip,cQuote,cReact].forEach(function(c){c.onchange=draw});
+draw();
+</script></body></html>

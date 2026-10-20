@@ -1,0 +1,148 @@
+﻿Processing RiV_meshnode-s3-4in-joystick (board: RiV_meshnode-s3; platform: 
+https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip; framework: arduino)
+--------------------------------------------------------------------------------
+Tool Manager: Installing https://github.com/espressif/arduino-esp32/releases/download/3.3.12/esp32-core-3.3.12.tar.xz
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Tool Manager: framework-arduinoespressif32@3.3.12 has been installed!
+Library Manager: Installing https://github.com/meshtastic/device-ui/archive/57c7bc682a288ec67d29cfc0018fee71d84e03bd.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: meshtastic-device-ui@1.0.0 has been installed!
+Library Manager: Resolving dependencies...
+Library Manager: Installing https://github.com/lvgl/lvgl/archive/refs/tags/v9.3.0.zip
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Library Manager: lvgl@9.3.0 has been installed!
+Verbose mode can be enabled via `-v, --verbose` option
+PROGNAME: firmware-RiV_meshnode-s3-4in-joystick-2.8.2.9f4d047
+ESP32_FS_IMAGE_NAME: littlefs-RiV_meshnode-s3-4in-joystick-2.8.2.9f4d047
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick/meshtastic-device-ui/source/input/EncoderInputDriver.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick/lvgl/src/widgets/dropdown/lv_dropdown.c (rotary, keys, release) for clean encoder navigation
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick/meshtastic-device-ui/source/graphics/TFT/TFTView_320x240.cpp: encoder focus + editing mode for on-screen keyboard
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick/meshtastic-device-ui/generated/ui_240x320/screens.c: region list
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick/meshtastic-device-ui/generated/ui_320x240/screens.c: region list
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\lvgl\src\font\lv_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\lvgl\src\font\lv_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\lvgl\src\font\lv_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\lvgl\src\font\lv_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_12.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_14.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_16.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\ui_font_montserrat_20.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\lvgl\src\widgets\keyboard\lv_keyboard.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\lv_conf.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\graphics\view\TFT\Themes.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_320x240\screens.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\generated\ui_240x320\screens.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\Themes.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\graphics\driver\DisplayDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\lvgl\src\libs\tjpgd\lv_tjpgd.c
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\include\graphics\driver\LGFXDriver.h
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\TFT\TFTView_320x240.cpp
+Patched D:\Hobby\Program\Meshtastic\firmware/.pio/libdeps/RiV_meshnode-s3-4in-joystick\meshtastic-device-ui\source\graphics\common\ViewController.cpp
+MUI-EXTRAS: all patch anchors found
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/RiV_meshnode-s3.html
+PLATFORM: Espressif 32 (55.3.312) > MeshNode S3 (N16R8)
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 16MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 3.3.12 
+ - framework-espidf @ 3.50505.0 (5.5.5) 
+ - tool-cmake @ 4.0.3 
+ - tool-cppcheck @ 2.20.1 
+ - tool-esp-rom-elfs @ 2026.5.28 
+ - tool-esptoolpy @ 5.4.0 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-ninja @ 1.13.1 
+ - tool-openocd-esp32 @ 2.1200.20260703 (12.0) 
+ - tool-scons @ 4.41101.0 (4.11.1) 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+*** Compile Arduino IDF libs for RiV_meshnode-s3-4in-joystick ***
+pio.exe : Error: Missing framework-arduinoespressif32-libs package
+At D:\Hobby\Program\Meshtastic\firmware\build_v32.ps1:5 char:3
++   & $pio run -e $e 2>&1 | Out-File -Encoding utf8 "build_v32_$e.log"
++   ~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error: Missing ...32-libs package:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+========================= [FAILED] Took 38.95 seconds =========================
+
+Environment                   Status    Duration
+----------------------------  --------  ------------
+RiV_meshnode-s3-4in-joystick  FAILED    00:00:38.947
+==================== 1 failed, 0 succeeded in 00:00:38.947 ====================

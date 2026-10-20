@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Advanced settings mockup</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f1efe8;margin:0;padding:24px;color:#222}
+.tabs button{padding:6px 12px;margin:0 6px 8px 0;border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer}
+.tabs button.on{background:#222;color:#fff}
+.dev{width:320px;height:480px;background:#1E2142;border:6px solid #cfcfca;border-radius:6px;overflow:hidden;color:#fff;font-size:13px;display:flex;flex-direction:column;margin-top:8px}
+.bar{height:36px;background:#2F3566;display:flex;align-items:center;padding:0 6px;gap:10px;flex:none}
+.bar b{background:#3A4075;border-radius:8px;padding:6px 12px;font-weight:400}
+.c{padding:8px;display:flex;flex-direction:column;gap:8px;overflow:hidden;flex:1}
+.btn{background:#3A4075;border-radius:8px;padding:9px 14px}
+.lbl{color:#B8BEE6}
+.row{display:flex;justify-content:space-between;align-items:center}
+.sw{width:40px;height:20px;border-radius:10px;background:#5A6078;position:relative}
+.sw.on{background:#2F7D4F}.sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:8px;background:#fff}
+.sw.on:after{left:22px}
+.dd{background:#EEF0F6;color:#1f2937;border-radius:6px;padding:6px 8px;display:flex;justify-content:space-between}
+.btns{display:flex;justify-content:space-evenly}
+.g{background:#2F7D4F;border-radius:8px;padding:9px 14px}.x{background:#5A6078;border-radius:8px;padding:9px 14px}
+.red{background:#8A2F36;border-radius:8px;padding:9px 14px}
+.note{color:#8FE0A8;font-size:12px}
+.kb{background:#2d3262;padding:4px;display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:auto}
+.kb span{background:#3D4A86;border-radius:5px;text-align:center;padding:5px 0;font-size:15px}
+.kb .rec{outline:1px solid #8FA2FF}
+</style></head><body>
+<h3>Advanced settings mockup (320x480)</h3>
+<div class="tabs" id="t"></div>
+<div id="v"></div>
+<script>
+var sw=function(on){return '<div class="sw '+(on?'on':'')+'"></div>'};
+var R=function(l,r){return '<div class="row"><span>'+l+'</span>'+r+'</div>'};
+var D=function(l,v){return '<div class="lbl">'+l+'</div><div class="dd"><span>'+v+'</span><span>&#9662;</span></div>'};
+var P=function(title,body){return '<div class="dev"><div class="bar"><b>&lt;</b>'+title+'</div><div class="c">'+body+'</div></div>'};
+var S={
+'Advanced list':P('Advanced settings','<div class="btn">Chat names: long</div><div class="btn">MQTT &gt;</div><div class="btn">LoRa extras &gt;</div><div class="btn">Position &gt;</div><div class="btn">Quiet hours &gt;</div><div class="btn">Security &gt;</div>'),
+'LoRa extras':P('LoRa extras',R('TX enabled',sw(true))+D('Hop limit','3')+D('TX power (dBm, Default = region max)','Default')+'<div class="note">Saved, the node applies it after a restart</div><div class="btns"><span class="g">Save</span><span class="x">Cancel</span></div>'),
+'Position':P('Position',D('GPS mode','Enabled')+D('Position broadcast interval','30 minutes')+'<div class="note">Shown only as a setting, the GPS fix still comes from the module</div><div class="btns"><span class="g">Save</span><span class="x">Cancel</span></div>'),
+'Quiet hours':P('Quiet hours',R('Quiet hours on',sw(true))+D('From','22:00')+D('To','06:00')+'<div class="note">A received message does not wake the screen in this window. Needs the clock to be set.</div><div class="btns"><span class="g">Save</span><span class="x">Cancel</span></div>'),
+'Security':P('Security','<div class="lbl">Public key</div><div class="dd" style="font-size:11px">P94ZKzJO6IF8+VzgXuE3KqLY...</div><div class="red">Regenerate private key</div><div class="note" style="color:#F2A0A0">Tap again to confirm. A new identity key, the node restarts, nodes that cached the old key must see your nodeinfo again before direct messages work.</div>'),
+'Emoji keyboard':'<div class="dev"><div class="bar"><b>&lt;</b>Chat</div><div class="c"><div class="btn" style="background:#40477a">Test</div></div><div class="kb"><span class="rec">&#128514;</span><span class="rec">&#128077;</span><span class="rec">&#10084;</span><span class="rec">&#128591;</span><span class="rec">&#128293;</span><span class="rec">&#128512;</span><span class="rec">&#9989;</span><span class="rec">&#128546;</span><span class="rec">&#127881;</span><span class="rec">&#128558;</span><span>&#128512;</span><span>&#128514;</span><span>&#128578;</span><span>&#128521;</span><span>&#128525;</span><span>&#128546;</span><span>&#128558;</span><span>&#128526;</span><span>&#128545;</span><span>&#9003;</span><span>&#128077;</span><span>&#128078;</span><span>&#128075;</span><span>&#128591;</span><span>&#128076;</span><span>&#9996;</span><span>&#128170;</span><span>&#10084;</span><span>&#127881;</span><span>&#127866;</span><span>&#128293;</span><span>&#11088;</span><span>&#9989;</span><span>&#10060;</span><span>&#9888;</span><span>&#10067;</span><span>&#128205;</span><span>&#128267;</span><span>&#128225;</span><span>&#128663;</span></div></div><p style="max-width:320px;font-size:13px">Top row (outlined) is the last 10 emoji you used, newest first.</p>'};
+var t=document.getElementById('t'),v=document.getElementById('v');
+Object.keys(S).forEach(function(k,i){var b=document.createElement('button');b.textContent=k;b.onclick=function(){v.innerHTML=S[k];[].forEach.call(t.children,function(x){x.className=x===b?'on':''});};t.appendChild(b);if(!i)b.click();});
+</script></body></html>

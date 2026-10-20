@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiV variants overview</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fff;--fg:#1d2024;--mute:#5b626b;--line:#d9d6cc;--acc:#1f6f5a;--warn:#b3541e;--head:#eef3f0}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--fg:#e8eaec;--mute:#9aa3ab;--line:#2f353b;--acc:#59c9a5;--warn:#e8925a;--head:#232a2e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:24px max(16px,4vw)}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mute);margin-bottom:18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{font:inherit;padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;max-width:980px}
+h2{font-size:18px;margin:0 0 2px}h3{font-size:14px;margin:16px 0 6px;color:var(--acc);text-transform:uppercase;letter-spacing:.05em}
+.env{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:4px 0 8px}
+th,td{text-align:left;padding:5px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--head);font-weight:600}
+td.g{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+.warn{color:var(--warn)}
+.note{font-size:13px;color:var(--mute);margin:4px 0}
+.wrap{overflow-x:auto}
+section{display:none}section.on{display:block}
+</style></head><body>
+<h1>RiV variants overview</h1>
+<div class="sub">Who uses what, the modules on each board, and the pinouts. Firmware v18 on firmware 2.8.2 with the MUI extras package.</div>
+<div class="tabs" id="tabs"></div>
+
+<section id="s0"><div class="card">
+<h2>Frans: XIAO ESP32-S3 with a 3.5" TFT</h2>
+<div class="env">env RiV_xiao-s3-tft-portrait-en-emoji (with the meshBot chat background) and RiV_xiao-s3-tft-portrait-en-extras (without it)<br>file RiV_xiao-s3-tft-portrait-en-emoji_v18_2.8.2.xxxxxxx.factory.bin and RiV_xiao-s3-tft-portrait-en-extras_v18_2.8.2.xxxxxxx.factory.bin</div>
+<h3>Modules</h3>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Used</th></tr>
+<tr><td>Board</td><td>Seeed XIAO ESP32-S3, 8 MB flash, 8 MB PSRAM (8 MB MUI partition table)</td></tr>
+<tr><td>Radio</td><td>Wio-SX1262 baseboard (SX1262), region preset MY_919 from userPrefs</td></tr>
+<tr><td>Display</td><td>ILI9488 3.5" IPS, 320 x 480, <b>portrait</b>; backlight PWM</td></tr>
+<tr><td>Touch</td><td>XPT2046 resistive, polled (no IRQ), rotation 7 with fixed ranges, stored calibration ignored</td></tr>
+<tr><td>Storage</td><td>microSD on the shared SPI bus (chip select D7)</td></tr>
+<tr><td>GPS</td><td>Receive-only module on D2 (9600 baud), no TX wire</td></tr>
+<tr><td>Power</td><td>INA219 on I2C as the battery monitor (Power settings, INA I2C address 64), dummy ADC pin 10</td></tr>
+<tr><td>Other</td><td>Green LED on GPIO48 (notification output), user button GPIO21, LCD reset tied to the EN pin</td></tr>
+</table></div>
+<h3>Pinout</h3>
+<div class="wrap"><table>
+<tr><th>Signal</th><th>GPIO</th><th>XIAO pin</th><th>Notes</th></tr>
+<tr><td>SCK / MOSI / MISO</td><td class="g">7 / 9 / 8</td><td>D8 / D10 / D9</td><td>one shared SPI bus</td></tr>
+<tr><td>LoRa CS</td><td class="g">41</td><td>internal</td><td></td></tr>
+<tr><td>LoRa RESET</td><td class="g">42</td><td>internal</td><td></td></tr>
+<tr><td>LoRa DIO1 (IRQ)</td><td class="g">39</td><td>internal</td><td></td></tr>
+<tr><td>LoRa BUSY</td><td class="g">40</td><td>internal</td><td></td></tr>
+<tr><td>LoRa RXEN / DIO2</td><td class="g">38</td><td>internal</td><td>RF switch</td></tr>
+<tr><td>LCD CS</td><td class="g">1</td><td>D0</td><td></td></tr>
+<tr><td>LCD DC</td><td class="g">2</td><td>D1</td><td></td></tr>
+<tr><td>LCD RST</td><td class="g">EN</td><td>EN pin</td><td>tied to the chip reset in the -en envs (the other envs use GPIO3 / D2)</td></tr>
+<tr><td>LCD BL</td><td class="g">4</td><td>D3</td><td>PWM</td></tr>
+<tr><td>LCD MISO / SDO</td><td class="g">-</td><td>not connected</td><td class="warn">must stay unwired, it jams the radio</td></tr>
+<tr><td>Touch CS</td><td class="g">5</td><td>D4</td><td>T_CLK, T_DIN, T_DO on the shared bus</td></tr>
+<tr><td>SD CS</td><td class="g">44</td><td>D7</td><td></td></tr>
+<tr><td>GPS RX (module TX)</td><td class="g">3</td><td>D2</td><td>receive only</td></tr>
+<tr><td>I2C SDA / SCL</td><td class="g">43 / 6</td><td>D6 / D5</td><td>INA219</td></tr>
+<tr><td>LED / Button</td><td class="g">48 / 21</td><td>internal</td><td></td></tr>
+</table></div>
+<h3>MUI extras on this board</h3>
+<p class="note">All features, 650 colour emoji, keyboard height 34 percent, notification output on GPIO48 (LED). The screensaver uses the portrait layout, pictures 320 x 480 in /screensaver on the SD card. The -emoji env also has the meshBot background.</p>
+</div></section>
+
+<section id="s1"><div class="card">
+<h2>Wena: meshnode-s3 with a 5-way joystick</h2>
+<div class="env">env RiV_meshnode-s3-joystick<br>file RiV_meshnode-s3-joystick_v18_2.8.2.xxxxxxx.factory.bin</div>
+<h3>Modules</h3>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Used</th></tr>
+<tr><td>Board</td><td>ESP32-S3 N16R8 (custom board RiV_meshnode-s3): 16 MB flash, 8 MB PSRAM</td></tr>
+<tr><td>Radio</td><td>RFM95W (SX1276)</td></tr>
+<tr><td>Display</td><td>ILI9341, 320 x 240 <b>landscape</b>, no touch</td></tr>
+<tr><td>Input</td><td>5-way joystick to GND</td></tr>
+<tr><td>I2C</td><td>PCF8563 real-time clock, BME280 temperature, humidity and pressure</td></tr>
+<tr><td>Light and sound</td><td>8 x WS2812 on GPIO5, passive buzzer on GPIO6</td></tr>
+<tr><td>Power</td><td>battery measured on ADC GPIO1</td></tr>
+<tr><td>Storage</td><td>microSD enabled in this env, see the note below</td></tr>
+</table></div>
+<h3>Pinout</h3>
+<div class="wrap"><table>
+<tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr>
+<tr><td>Joystick UP / DOWN</td><td class="g">41 / 42</td><td>new wires</td></tr>
+<tr><td>Joystick LEFT / RIGHT / OK</td><td class="g">7 / 8 / 38</td><td>former encoder wires</td></tr>
+<tr><td>SCK / MISO / MOSI</td><td class="g">12 / 13 / 11</td><td>shared SPI bus</td></tr>
+<tr><td>LoRa CS / RESET / DIO0</td><td class="g">10 / 9 / 14</td><td>RFM95W</td></tr>
+<tr><td>LCD CS / DC / RST / BL</td><td class="g">15 / 16 / 3 / 4</td><td>ILI9341; its SDO goes to the shared MISO (13)</td></tr>
+<tr><td>I2C SDA / SCL</td><td class="g">18 / 17</td><td>PCF8563, BME280</td></tr>
+<tr><td>RTC INT</td><td class="g">40</td><td></td></tr>
+<tr><td>NeoPixel</td><td class="g">5</td><td>WS2812 x 8</td></tr>
+<tr><td>Buzzer</td><td class="g">6</td><td>passive</td></tr>
+<tr><td>Battery ADC</td><td class="g">1</td><td></td></tr>
+<tr><td>BOOT</td><td class="g">0</td><td></td></tr>
+</table></div>
+<p class="note warn">To check: the joystick env sets the SD card chip select to GPIO10, which is also the LoRa chip select in the pinout sheet. Two devices cannot share a chip select, so the SD card may not work here and could disturb the radio. Confirm how the SD module is wired.</p>
+<h3>MUI extras on this board</h3>
+<p class="note">All features, landscape screensaver (analog clock left, status right), joystick focus outline in the Advanced panels, notification output on GPIO6 (buzzer, RTTTL ringtones). Screensaver pictures 320 x 240.</p>
+</div>
+
+<div class="card">
+<h2>Wena: handheld-s3 with an ST7789 and a joystick</h2>
+<div class="env">env RiV_handheld-s3-st7789<br>file RiV_handheld-s3-st7789_v18_2.8.2.xxxxxxx.factory.bin</div>
+<h3>Modules</h3>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Used</th></tr>
+<tr><td>Board</td><td>ESP32-S3 N16R8 devkit: 16 MB flash, 8 MB PSRAM</td></tr>
+<tr><td>Radio</td><td>RFM95W (SX1276)</td></tr>
+<tr><td>Display</td><td>ST7789, 240 x 240 <b>square</b>, own SPI bus, no chip select, no touch</td></tr>
+<tr><td>Input</td><td>5-way joystick to GND</td></tr>
+<tr><td>Not fitted</td><td>no SD card, GPS, I2C devices, buzzer or LED in this env</td></tr>
+</table></div>
+<h3>Pinout</h3>
+<div class="wrap"><table>
+<tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr>
+<tr><td>LoRa SCK / MISO / MOSI</td><td class="g">12 / 13 / 11</td><td></td></tr>
+<tr><td>LoRa CS / RESET / DIO0</td><td class="g">10 / 9 / 14</td><td>DIO0 is the IRQ</td></tr>
+<tr><td>LCD SCL / SDA</td><td class="g">15 / 7</td><td>separate from the radio bus</td></tr>
+<tr><td>LCD DC / RES / BLK</td><td class="g">16 / 3 / 4</td><td>BLK is PWM</td></tr>
+<tr><td>Joystick UP / DOWN</td><td class="g">17 / 18</td><td></td></tr>
+<tr><td>Joystick LEFT / RIGHT / OK</td><td class="g">5 / 6 / 38</td><td></td></tr>
+<tr><td>BOOT</td><td class="g">0</td><td></td></tr>
+</table></div>
+<h3>MUI extras on this board</h3>
+<p class="note">All features. Square 240 x 240 screensaver with a smaller analog clock and tighter spacing. The notification output panel is hidden because the board has no LED or buzzer pin. There is no SD card, so screensaver pictures and the emoji SD pack do not apply; the 650 colour emoji are built in.</p>
+</div></section>
+
+<section id="s2"><div class="card">
+<h2>Wahyu: meshnode-s3 with a 4" TFT and a joystick</h2>
+<div class="env">env RiV_meshnode-s3-4in-joystick<br>file RiV_meshnode-s3-4in-joystick_v18_2.8.2.xxxxxxx.factory.bin</div>
+<h3>Modules</h3>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Used</th></tr>
+<tr><td>Board</td><td>ESP32-S3 N16R8 (custom board RiV_meshnode-s3): 16 MB flash, 8 MB PSRAM</td></tr>
+<tr><td>Radio</td><td>RFM95W (SX1276)</td></tr>
+<tr><td>Display</td><td>ILI9488 4" IPS, 480 x 320 <b>landscape</b> (panel 320 x 480 rotated), no touch</td></tr>
+<tr><td>Input</td><td>5-way joystick to GND</td></tr>
+<tr><td>GPS</td><td>module on GPIO21 (RX) and GPIO47 (TX)</td></tr>
+<tr><td>I2C</td><td>PCF8563 real-time clock, BME280</td></tr>
+<tr><td>Light and sound</td><td>8 x WS2812 on GPIO5, passive buzzer GPIO6, status LED GPIO2</td></tr>
+<tr><td>Power</td><td>battery measured on ADC GPIO1</td></tr>
+</table></div>
+<h3>Pinout</h3>
+<div class="wrap"><table>
+<tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr>
+<tr><td>Joystick UP / DOWN</td><td class="g">41 / 42</td><td>new wires</td></tr>
+<tr><td>Joystick LEFT / RIGHT / OK</td><td class="g">7 / 8 / 38</td><td>former encoder wires</td></tr>
+<tr><td>SCK / MISO / MOSI</td><td class="g">12 / 13 / 11</td><td class="warn">LoRa only: do not connect the LCD SDO to this MISO</td></tr>
+<tr><td>LoRa CS / RESET / DIO0</td><td class="g">10 / 9 / 14</td><td>RFM95W</td></tr>
+<tr><td>LCD CS / DC / RST / BL</td><td class="g">15 / 16 / 3 / 4</td><td>LCD SCK and SDI join the shared SCK and MOSI</td></tr>
+<tr><td>LCD MISO / SDO</td><td class="g">-</td><td class="warn">not connected, it jams the radio</td></tr>
+<tr><td>GPS RX / TX</td><td class="g">21 / 47</td><td></td></tr>
+<tr><td>I2C SDA / SCL</td><td class="g">18 / 17</td><td>PCF8563, BME280</td></tr>
+<tr><td>RTC INT</td><td class="g">40</td><td></td></tr>
+<tr><td>NeoPixel / Buzzer / LED</td><td class="g">5 / 6 / 2</td><td></td></tr>
+<tr><td>Battery ADC / BOOT</td><td class="g">1 / 0</td><td></td></tr>
+</table></div>
+<p class="note warn">To check: this env inherits the same SD setting as the 2.8" joystick board (SD chip select GPIO10, also the LoRa chip select).</p>
+<h3>MUI extras on this board</h3>
+<p class="note">All features, landscape screensaver, joystick focus outline, notification output on GPIO2 (the status LED). Screensaver pictures 480 x 320.</p>
+</div></section>
+
+<script>
+var names=['Frans','Wena','Wahyu'];
+var tabs=document.getElementById('tabs');
+names.forEach(function(n,i){var b=document.createElement('button');b.textContent=n;b.onclick=function(){show(i)};tabs.appendChild(b)});
+function show(i){names.forEach(function(_,j){document.getElementById('s'+j).className=j===i?'on':'';tabs.children[j].className=j===i?'on':''})}
+show(0);
+</script></body></html>

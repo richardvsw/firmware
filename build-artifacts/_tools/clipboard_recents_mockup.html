@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipboard and recents mockup</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f1efe8;margin:0;padding:24px;color:#222}
+button{padding:6px 12px;margin:0 6px 8px 0;border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer}
+button.on{background:#222;color:#fff}
+.wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.dev{width:320px;height:480px;background:#2d3262;border:6px solid #cfcfca;border-radius:6px;overflow:hidden;color:#fff;font-size:13px;position:relative}
+.top{height:30px;background:#9bc4de;color:#fff;display:flex;align-items:center;padding:0 8px}
+.chat{padding:8px;display:flex;flex-direction:column;gap:6px}
+.b{max-width:215px;border-radius:8px;padding:5px 9px;background:#40477a}
+.b.me{background:#3D4A86;align-self:flex-end}
+.inp{position:absolute;left:6px;right:44px;height:24px;background:#eef0f6;color:#1f2937;border-radius:6px;padding:0 6px;display:flex;align-items:center;box-sizing:border-box}
+.send{position:absolute;right:6px;width:32px;height:24px;background:#eef0f6;border-radius:6px}
+.bar{position:absolute;left:6px;display:flex;gap:2px;background:#2B3158;border-radius:8px;padding:3px;box-shadow:0 2px 6px #0008}
+.bar span{padding:5px 8px;border-radius:6px;background:#3D4A86;font-size:12px}
+.pop{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+.card{width:260px;background:#2B3158;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.rx{display:flex;justify-content:space-between;width:100%}.rx span{background:#3D4A86;border-radius:10px;padding:5px 7px;font-size:18px}
+.pb{display:flex;gap:10px}.pb span{border-radius:8px;padding:5px 12px}
+.strip{position:absolute;left:0;right:0;display:grid;grid-template-columns:repeat(10,1fr);gap:3px;background:#262a55;padding:3px}
+.strip span{background:#3D4A86;border-radius:5px;text-align:center;padding:4px 0;font-size:15px;outline:1px solid #8FA2FF}
+.kb{position:absolute;left:0;right:0;bottom:0;background:#2d3262;padding:4px;display:grid;grid-template-columns:repeat(10,1fr);gap:3px;height:150px;grid-auto-rows:1fr}
+.kb span{background:#3D4A86;border-radius:5px;text-align:center;line-height:28px}
+p{max-width:320px;font-size:13px}
+</style></head><body>
+<h3>Clipboard and recent emoji (mockup, 320x480)</h3>
+<div class="tabs" id="t"></div>
+<div class="wrap"><div id="v"></div><div id="n" style="font-size:14px;color:#555;max-width:300px"></div></div>
+<script>
+var REC='<span>&#128077;</span><span>&#10084;</span><span>&#128514;</span><span>&#128591;</span><span>&#128293;</span><span>&#128512;</span><span>&#9989;</span><span>&#128546;</span><span>&#127881;</span><span>&#128558;</span>';
+var KEYS='qwertyuiopasdfghjkl;zxcvbnm,.'.split('').map(function(k){return '<span>'+k+'</span>'}).join('');
+var KB='<div class="kb">'+KEYS+'</div>';
+var STRIP='<div class="strip" style="bottom:154px">'+REC+'</div>';
+var CHAT='<div class="top">Chat</div><div class="chat"><div class="b">Node B-35, pake ESP32S3..</div><div class="b me">Test</div></div>';
+var S={
+'Keyboard strip':['<div class="dev">'+CHAT+'<div class="inp" style="bottom:184px;width:auto;right:44px">Enter text ...</div><div class="send" style="bottom:184px"></div>'+STRIP+KB+'</div>','The strip is always above the keys, on the letter pages and the emoji page. Tap one to insert it. It holds the last 10 you used, newest on the left.'],
+'Copy bar in text box':['<div class="dev">'+CHAT+'<div class="bar" style="bottom:214px"><span>Select all</span><span>Cut</span><span>Copy</span><span>Paste</span></div><div class="inp" style="bottom:184px;width:auto;right:44px;background:#cfd8ff">Masuk om, nanti saya kabari</div><div class="send" style="bottom:184px"></div>'+STRIP+KB+'</div>','Long press in the message box. Without a selection, Cut and Copy use the whole message.'],
+'Copy in bubble popup':['<div class="dev">'+CHAT+'<div class="pop"><div class="card"><div class="rx"><span>&#128077;</span><span>&#10084;</span><span>&#128514;</span><span>&#128558;</span><span>&#128546;</span><span>&#128591;</span></div><div class="pb"><span style="background:#2F7D4F">Reply</span><span style="background:#3A4075">Copy</span><span style="background:#5A6078">Cancel</span></div></div></div></div>','Long press a bubble: Copy puts its text in the clipboard, then Paste in the message box.']};
+var t=document.getElementById('t'),v=document.getElementById('v'),n=document.getElementById('n');
+Object.keys(S).forEach(function(k,i){var b=document.createElement('button');b.textContent=k;b.onclick=function(){v.innerHTML=S[k][0];n.textContent=S[k][1];[].forEach.call(t.children,function(x){x.className=x===b?'on':''});};t.appendChild(b);if(!i)b.click();});
+</script></body></html>

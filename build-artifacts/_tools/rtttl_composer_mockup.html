@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ringtone composer mockup</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fff;--fg:#1d2024;--mute:#5b626b;--line:#d9d6cc;--acc:#1f6f5a}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--fg:#e8eaec;--mute:#9aa3ab;--line:#2f353b;--acc:#59c9a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:20px max(16px,3vw)}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mute);margin-bottom:14px;max-width:720px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row b{min-width:70px}
+button.t{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.t.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.main{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.note{color:var(--mute);font-size:13px;max-width:430px}.note p{margin:0 0 10px}
+/* the device screen */
+.scr{background:#0b1226;border-radius:10px;border:1px solid var(--line);color:#e8eef9;padding:8px;font-size:12px;position:relative;overflow:hidden}
+.scr.p{width:320px;height:480px}.scr.l{width:480px;height:320px}
+.scr h2{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}
+.scr h2 span{background:#25324f;border-radius:6px;padding:2px 8px;font-size:12px}
+.dv{background:#1b2744;border:1px solid #2b3a60;border-radius:8px;padding:4px 8px;color:#e8eef9;font:inherit;width:100%}
+.btn{background:#2a3b66;border:0;border-radius:8px;color:#e8eef9;padding:6px 8px;font:inherit;cursor:pointer}
+.btn.g{background:#2f7d4f}.btn.r{background:#8a2f36}.btn.on{background:#4a73d6}
+.btn:active{filter:brightness(1.3)}
+.grid{display:grid;gap:5px}
+.piano{position:relative;height:96px;margin:6px 0}
+.wk{position:absolute;top:0;height:96px;background:#e8eef9;border:1px solid #0b1226;border-radius:0 0 6px 6px;color:#222;font-size:11px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;cursor:pointer}
+.bk{position:absolute;top:0;height:58px;background:#101830;border:1px solid #3a4a74;border-radius:0 0 5px 5px;cursor:pointer;color:#cfd8f0;font-size:10px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px}
+.wk:active{background:#9fd3ff}.bk:active{background:#4a73d6}
+.seq{display:flex;flex-wrap:wrap;gap:4px;min-height:54px;max-height:78px;overflow:auto;background:#101830;border-radius:8px;padding:5px;margin:5px 0}
+.chip{background:#2a3b66;border-radius:6px;padding:2px 6px;cursor:pointer;font-size:12px}.chip.sel{background:#4a73d6}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:11px}
+.txt{width:100%;height:48px;background:#101830;color:#e8eef9;border:1px solid #2b3a60;border-radius:8px;font:11px ui-monospace,Consolas,monospace;padding:4px;resize:none}
+.modal{position:absolute;inset:0;background:rgba(5,8,18,.9);padding:12px;display:none;flex-direction:column;gap:6px}
+.modal.on{display:flex}.modal .it{background:#2a3b66;border-radius:8px;padding:8px;cursor:pointer}
+.msg{color:#9fd3ff;min-height:16px}
+.l .wide{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style></head><body>
+<h1>Ringtone composer</h1>
+<div class="sub">Mockup only, nothing is in the firmware. A window in Advanced settings → Notification output to build an RTTTL tune from a small piano, hear it, and save or load it as a file in the <b>/rtttl</b> folder of the SD card. Sound here is only a preview; on the board the buzzer plays it.</div>
+<div class="row"><b>Screen</b><button class="t on" data-s="p">portrait</button><button class="t" data-s="l">landscape</button></div>
+
+<div class="main">
+<div id="scr" class="scr p"></div>
+<div class="note">
+<p><b>Notes</b> tap a key to add a note with the chosen length and octave. A key held down is just a tap, there is no long-press. <b>Rest</b> adds a pause.</p>
+<p><b>Sequence</b> tap a note to select it, then <b>Del</b> removes it (with nothing selected it removes the last one). <b>Clear</b> empties it.</p>
+<p><b>Text</b> the RTTTL line under the piano is live. Edit it by hand and the notes follow; 230 characters is the most the node accepts, the counter turns red above that.</p>
+<p><b>Save</b> writes <span class="mono">/rtttl/&lt;name&gt;.txt</span>. <b>Load</b> lists the files in that folder. <b>Use</b> puts the tune in the Ringtone field of the panel; <b>Play</b> plays it on the buzzer.</p>
+<p>On a joystick board the keys are reached with the joystick like any other button, and the piano is replaced by the note row below it, so every control is a normal focusable button.</p>
+</div></div>
+
+<script>
+var st={name:'tune',bpm:140,oct:5,dur:8,dot:false,notes:[],sel:-1,screen:'p'},saved={beep:'beep:d=16,o=6,b=200:c,p,c',chime:'chime:d=8,o=6,b=160:e,g,c7',knock:'knock:d=16,o=5,b=180:8p,8c,p,8c'};
+var NAMES=['c','c#','d','d#','e','f','f#','g','g#','a','a#','b'];
+var ctx=null,timers=[],playing=false;
+function rttl(){var h=st.name+':d=4,o=5,b='+st.bpm+':';return h+st.notes.map(function(n){return(n.dur!==4?n.dur:'')+(n.rest?'p':n.n)+(n.dot?'.':'')+((!n.rest&&n.oct!==5)?n.oct:'')}).join(',')}
+function parse(s){var p=s.split(':');if(p.length<3)return false;var d=4,o=5,b=140;p[1].split(',').forEach(function(kv){var a=kv.split('=');if(a[0]==='d')d=+a[1];if(a[0]==='o')o=+a[1];if(a[0]==='b')b=+a[1]});
+  var out=[];p.slice(2).join(':').split(',').forEach(function(t){t=t.trim();if(!t)return;var m=/^(\d+)?([a-gp])(#)?(\.)?(\d)?(\.)?$/i.exec(t);if(!m)return;
+    var rest=m[2].toLowerCase()==='p';out.push({dur:m[1]?+m[1]:d,n:rest?'':m[2].toLowerCase()+(m[3]||''),rest:rest,dot:!!(m[4]||m[6]),oct:m[5]?+m[5]:o})});
+  st.name=p[0]||'tune';st.bpm=b;st.notes=out;st.sel=-1;return true}
+function freq(n){var base=NAMES.indexOf(n.n),midi=12*(n.oct+1)+base;return 440*Math.pow(2,(midi-69)/12)}
+function beep(f,ms){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();var o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+ms/1000)}
+function play(){stop();if(!st.notes.length)return;playing=true;var t=0,whole=4*60000/st.bpm;st.notes.forEach(function(n,i){var ms=whole/n.dur*(n.dot?1.5:1);
+  timers.push(setTimeout(function(){st.sel=-1;hi(i);if(!n.rest)beep(freq(n),ms*.9)},t));t+=ms});timers.push(setTimeout(function(){playing=false;hi(-1);draw()},t+50));draw()}
+function stop(){timers.forEach(clearTimeout);timers=[];playing=false}
+function hi(i){var c=document.querySelectorAll('.chip');[].forEach.call(c,function(e,k){e.style.outline=k===i?'2px solid #9fd3ff':'none'})}
+function addNote(n,rest){var o={dur:st.dur,dot:st.dot,n:n||'',rest:!!rest,oct:st.oct};st.notes.push(o);if(!rest){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();beep(freq(o),180)}st.sel=-1;draw()}
+function del(){if(st.sel>=0)st.notes.splice(st.sel,1);else st.notes.pop();st.sel=-1;draw()}
+function el(h){var d=document.createElement('div');d.innerHTML=h;return d.firstChild}
+function draw(){var s=document.getElementById('scr'),land=st.screen==='l';s.className='scr '+st.screen;var txt=rttl(),n=txt.length;
+  var wk=['c','d','e','f','g','a','b'],bkpos={'c#':0,'d#':1,'f#':3,'g#':4,'a#':5};
+  var pw=land?210:300,ww=pw/7,piano='';
+  wk.forEach(function(k,i){piano+='<div class="wk" data-n="'+k+'" style="left:'+(i*ww)+'px;width:'+(ww-2)+'px">'+k.toUpperCase()+'</div>'});
+  Object.keys(bkpos).forEach(function(k){piano+='<div class="bk" data-n="'+k+'" style="left:'+((bkpos[k]+1)*ww-ww*.3)+'px;width:'+(ww*.6)+'px">'+k+'</div>'});
+  var seq=st.notes.map(function(n,i){return'<span class="chip'+(i===st.sel?' sel':'')+'" data-i="'+i+'">'+(n.rest?'rest':n.n.toUpperCase()+n.oct)+'<small style="opacity:.7"> 1/'+n.dur+(n.dot?'.':'')+'</small></span>'}).join('');
+  var dur=[1,2,4,8,16,32].map(function(d){return'<button class="btn'+(st.dur===d?' on':'')+'" data-d="'+d+'">1/'+d+'</button>'}).join('');
+  var ctl='<div class="grid" style="grid-template-columns:repeat(6,1fr)">'+dur+'</div>'+
+    '<div class="grid" style="grid-template-columns:repeat(5,1fr);margin-top:5px"><button class="btn'+(st.dot?' on':'')+'" data-a="dot">dotted</button><button class="btn" data-a="o-">oct -</button><button class="btn" data-a="o">oct '+st.oct+'</button><button class="btn" data-a="o+">oct +</button><button class="btn" data-a="rest">rest</button></div>';
+  var left='<div>'+ctl+'<div class="piano" style="width:'+pw+'px">'+piano+'</div></div>';
+  var right='<div><div class="seq">'+(seq||'<span style="opacity:.5">no notes yet, tap a key</span>')+'</div>'+
+    '<div class="grid" style="grid-template-columns:repeat(3,1fr)"><button class="btn" data-a="del">Del</button><button class="btn" data-a="clear">Clear</button><button class="btn '+(playing?'r':'g')+'" data-a="play">'+(playing?'Stop':'Play')+'</button></div>'+
+    '<textarea class="txt" id="rt" spellcheck="false">'+txt+'</textarea><div class="mono" style="color:'+(n>230?'#ff7a7a':'#9fd3ff')+'">'+n+' / 230</div></div>';
+  s.innerHTML='<h2><span>&lt; Back</span>Ringtone composer</h2>'+
+    '<div class="grid" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:5px"><input class="dv" id="nm" value="'+st.name+'" maxlength="12"><button class="btn" data-a="b-">- bpm</button><button class="btn" data-a="b+">'+st.bpm+' +</button></div>'+
+    (land?'<div class="wide">'+left+right+'</div>':left+right)+
+    '<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:5px"><button class="btn" data-a="save">Save to SD</button><button class="btn" data-a="load">Load from SD</button><button class="btn g" data-a="use">Use</button></div><div class="msg" id="msg"></div>'+
+    '<div class="modal" id="md"></div>';
+  s.querySelector('#nm').oninput=function(){st.name=this.value.replace(/[^a-z0-9 _-]/gi,'')||'tune';s.querySelector('#rt').value=rttl()};
+  s.querySelector('#rt').oninput=function(){if(parse(this.value)){s.querySelector('.seq').innerHTML=st.notes.length?st.notes.map(function(n,i){return'<span class="chip" data-i="'+i+'">'+(n.rest?'rest':n.n.toUpperCase()+n.oct)+'</span>'}).join(''):''}};
+  [].forEach.call(s.querySelectorAll('.wk,.bk'),function(k){k.onclick=function(){addNote(k.dataset.n)}});
+  [].forEach.call(s.querySelectorAll('.chip'),function(c){c.onclick=function(){st.sel=st.sel===+c.dataset.i?-1:+c.dataset.i;draw()}});
+  [].forEach.call(s.querySelectorAll('[data-d]'),function(b){b.onclick=function(){st.dur=+b.dataset.d;draw()}});
+  [].forEach.call(s.querySelectorAll('[data-a]'),function(b){b.onclick=function(){act(b.dataset.a)}})}
+function say(t){var m=document.getElementById('msg');if(m)m.textContent=t}
+function act(a){
+  if(a==='dot'){st.dot=!st.dot;draw()}else if(a==='o-'){st.oct=Math.max(4,st.oct-1);draw()}else if(a==='o+'){st.oct=Math.min(7,st.oct+1);draw()}
+  else if(a==='rest')addNote('',true);else if(a==='del')del();else if(a==='clear'){st.notes=[];st.sel=-1;draw()}
+  else if(a==='play')playing?(stop(),draw()):play();
+  else if(a==='b-'){st.bpm=Math.max(40,st.bpm-10);draw()}else if(a==='b+'){st.bpm=Math.min(300,st.bpm+10);draw()}
+  else if(a==='save'){if(!st.notes.length){say('Nothing to save yet');return}var t=rttl();if(t.length>230){say('Too long, 230 characters at most');return}saved[st.name]=t;say('Saved /rtttl/'+st.name+'.txt')}
+  else if(a==='load'){var md=document.getElementById('md');md.className='modal on';md.innerHTML='<div><b>/rtttl</b> on the SD card</div>'+Object.keys(saved).map(function(k){return'<div class="it" data-k="'+k+'">'+k+'.txt<br><span class="mono" style="opacity:.7">'+saved[k]+'</span></div>'}).join('')+'<button class="btn" id="mc">Close</button>';
+    [].forEach.call(md.querySelectorAll('.it'),function(i){i.onclick=function(){parse(saved[i.dataset.k]);draw();say('Loaded '+i.dataset.k+'.txt')}});md.querySelector('#mc').onclick=function(){md.className='modal'}}
+  else if(a==='use'){say(st.notes.length?'Copied to the Ringtone field':'Nothing to use yet')}}
+[].forEach.call(document.querySelectorAll('[data-s]'),function(b){b.onclick=function(){st.screen=b.dataset.s;[].forEach.call(document.querySelectorAll('[data-s]'),function(x){x.className='t'+(x===b?' on':'')});stop();draw()}});
+parse('demo:d=8,o=5,b=140:c,e,g,2c6,p,g,e,4c');draw();
+</script></body></html>

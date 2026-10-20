@@ -1,0 +1,1056 @@
+Processing RiV_xiao-s3-tft-portrait-en-emoji (board: seeed-xiao-s3; platform: 
+https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+warning: in the working copy of 'tools/zeno_calib/src/main.cpp', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_handheld-s3/graphics/LGFX/LGFX_GENERIC.h', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_meshnode_s3_4in/graphics/LGFX/LGFX_GENERIC.h', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_meshnode_s3_4in_joystick/graphics/LGFX/LGFX_GENERIC.h', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_meshnode_s3_joystick/EncoderInputDriver.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_meshnode_s3_joystick/patch_joystick.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_advanced.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_bubbles.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_color_builtin.inc', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_color_builtin_all.inc', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_compose.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_screensaver.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_sd.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_mui_extras/emoji_suggest.cpp.in', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_xiao-s3-tft/en_flags.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_xiao-s3-tft/variant.cpp', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/RiV_xiao-s3-tft/variant.h', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/build_dualboot.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/launcher/src/main.cpp', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/pathfinder/convert.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/pathfinder/download_maps.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/pathfinder/lvgl_fatfs.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/pathfinder/src/lv_conf.h', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/pathfinder/src/main.cpp', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft-dualboot/platformio.ini', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft32-dualboot-apps/pathfinder/convert.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft32-dualboot-apps/pathfinder/download_maps.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft32-dualboot-apps/pathfinder/lvgl_fatfs.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft32-dualboot-apps/pathfinder/src/lv_conf.h', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'variants/esp32s3/diy/_archive/RiV_xiao-s3-tft32-dualboot/region_list.py', CRLF will be replaced by LF the next time Git touches it
+PROGNAME: firmware-RiV_xiao-s3-tft-portrait-en-emoji-2.8.2.be67ba3
+ESP32_FS_IMAGE_NAME: littlefs-RiV_xiao-s3-tft-portrait-en-emoji-2.8.2.be67ba3
+MUI-EXTRAS: all patch anchors found
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/seeed-xiao-s3.html
+PLATFORM: Espressif 32 (55.3.312) > seeed-xiao-s3
+HARDWARE: ESP32S3 240MHz, 8MB RAM, 8MB Flash
+DEBUG: Current (esp-builtin) On-board (esp-builtin) External (cmsis-dap, esp-bridge, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 3.3.12 
+ - framework-arduinoespressif32-libs @ 5.5.5+sha.b774170ff46 
+ - framework-espidf @ 3.50505.0 (5.5.5) 
+ - tool-cmake @ 4.0.3 
+ - tool-cppcheck @ 2.20.1 
+ - tool-esp-rom-elfs @ 2026.5.28 
+ - tool-esptoolpy @ 5.4.0 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-ninja @ 1.13.1 
+ - tool-openocd-esp32 @ 2.1200.20260703 (12.0) 
+ - tool-scons @ 4.41101.0 (4.11.1) 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+*** Reinstall Arduino framework ***
+Tool Manager: Installing https://github.com/espressif/arduino-esp32/releases/download/3.3.12/esp32-core-3.3.12.tar.xz
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Tool Manager: framework-arduinoespressif32@3.3.12 has been installed!
+Tool Manager: Installing https://github.com/espressif/arduino-esp32/releases/download/3.3.12/esp32-core-3.3.12-libs.tar.xz
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Tool Manager: framework-arduinoespressif32-libs@5.5.5+sha.b774170ff46 has been installed!
+*** Compile Arduino IDF libs for RiV_xiao-s3-tft-portrait-en-emoji ***
+*** "custom_component" is used to deselect managed idf components ***
+[ComponentManager] Created backup of build file
+[ComponentManager] Removed component: espressif/esp_hosted
+[ComponentManager] Removed component: espressif/esp_wifi_remote
+[ComponentManager] Removed component: espressif/esp_modem
+[ComponentManager] Removed component: espressif/esp-dsp
+[ComponentManager] Component not found: espressif/esp32-camera
+[ComponentManager] Removed component: espressif/libsodium
+[ComponentManager] Removed component: espressif/esp-modbus
+[ComponentManager] Removed component: espressif/qrcode
+[ComponentManager] Removed component: espressif/esp_insights
+[ComponentManager] Removed component: espressif/esp_diag_data_store
+[ComponentManager] Removed component: espressif/esp_diagnostics
+[ComponentManager] Removed component: espressif/esp_rainmaker
+[ComponentManager] Removed component: espressif/rmaker_common
+[ComponentManager] Removed component: chmorgan/esp-libhelix-mp3
+[ComponentManager] Component not found: espressif/esp-tflite-micro
+[ComponentManager] Removed component: espressif/esp-sr
+[ComponentManager] Component not found: espressif/esp_matter
+[ComponentManager] Removed component: espressif/esp-zboss-lib
+[ComponentManager] Removed component: espressif/esp-zigbee-lib
+[ComponentManager] Component not found: espressif/mqtt
+[ComponentManager] BT/BLE protection enabled
+[ComponentManager] Protected BT library: nimble-arduino
+[ComponentManager] Protected BT library: bt
+[ComponentManager] Ignored library: mqtt (1 entries)
+[ComponentManager] Ignored library: openthread (2 entries)
+[ComponentManager] Updated build file (3 total removals)
+[ComponentManager] Processed 16 ignored libraries
+[ComponentManager] Session completed with 28 changes
+*** Add "custom_sdkconfig" settings to IDF sdkconfig.defaults ***
+Info: Unified frequency mode (>= 80MHz): 80MHz for both Flash and PSRAM
+Replace: # CONFIG_BOOTLOADER_LOG_LEVEL_NONE is not set with: CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+Replace: CONFIG_ESPTOOLPY_FLASHMODE_QIO=y with: CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+Replace: # CONFIG_ESPTOOLPY_FLASHMODE_QOUT is not set with: # CONFIG_ESPTOOLPY_FLASHMODE_QOUT is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHMODE_DIO is not set with: # CONFIG_ESPTOOLPY_FLASHMODE_DIO is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHMODE_DOUT is not set with: # CONFIG_ESPTOOLPY_FLASHMODE_DOUT is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHFREQ_120M is not set with: # CONFIG_ESPTOOLPY_FLASHFREQ_120M is not set
+Replace: CONFIG_ESPTOOLPY_FLASHFREQ_80M=y with: CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+Replace: # CONFIG_ESPTOOLPY_FLASHFREQ_40M is not set with: # CONFIG_ESPTOOLPY_FLASHFREQ_40M is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHFREQ_20M is not set with: # CONFIG_ESPTOOLPY_FLASHFREQ_20M is not set
+Replace: CONFIG_ESPTOOLPY_FLASHFREQ="80m" with: CONFIG_ESPTOOLPY_FLASHFREQ="80m"
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_4MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_4MB is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_8MB is not set with: CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+Replace: CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y with: # CONFIG_ESPTOOLPY_FLASHSIZE_16MB is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_32MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_32MB is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_64MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_64MB is not set
+Replace: # CONFIG_ESPTOOLPY_FLASHSIZE_128MB is not set with: # CONFIG_ESPTOOLPY_FLASHSIZE_128MB is not set
+Replace: CONFIG_ESPTOOLPY_FLASHSIZE="16MB" with: CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
+Replace: # CONFIG_ARDUHAL_LOG_COLORS is not set with: CONFIG_ARDUHAL_LOG_COLORS=y
+Replace: # CONFIG_ARDUINO_SELECTIVE_COMPILATION is not set with: CONFIG_ARDUINO_SELECTIVE_COMPILATION=y
+Replace: CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_ENABLE=y with: CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_ENABLE=n
+Replace: # CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_DISABLE is not set with: CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_DISABLE=y
+Replace: CONFIG_COMPILER_CXX_EXCEPTIONS=y with: CONFIG_COMPILER_CXX_EXCEPTIONS=n
+Replace: # CONFIG_COMPILER_STACK_CHECK_MODE_NONE is not set with: CONFIG_COMPILER_STACK_CHECK_MODE_NONE=y
+Replace: CONFIG_COMPILER_STACK_CHECK_MODE_NORM=y with: CONFIG_COMPILER_STACK_CHECK_MODE_NORM=n
+Replace: # CONFIG_COMPILER_DISABLE_GCC12_WARNINGS is not set with: CONFIG_COMPILER_DISABLE_GCC12_WARNINGS=y
+Replace: # CONFIG_COMPILER_DISABLE_GCC13_WARNINGS is not set with: CONFIG_COMPILER_DISABLE_GCC13_WARNINGS=y
+Replace: # CONFIG_COMPILER_DISABLE_GCC14_WARNINGS is not set with: CONFIG_COMPILER_DISABLE_GCC14_WARNINGS=y
+Replace: CONFIG_COMPILER_ORPHAN_SECTIONS_WARNING=y with: CONFIG_COMPILER_ORPHAN_SECTIONS_WARNING=n
+Replace: # CONFIG_COMPILER_ORPHAN_SECTIONS_PLACE is not set with: CONFIG_COMPILER_ORPHAN_SECTIONS_PLACE=y
+Replace: CONFIG_BT_ENABLED=y with: CONFIG_BT_ENABLED=y
+Replace: # CONFIG_BT_BLUEDROID_ENABLED is not set with: CONFIG_BT_BLUEDROID_ENABLED=n
+Replace: CONFIG_BT_NIMBLE_ENABLED=y with: CONFIG_BT_NIMBLE_ENABLED=y
+Replace: CONFIG_BT_CONTROLLER_ENABLED=y with: CONFIG_BT_CONTROLLER_ENABLED=y
+Replace: CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=5120 with: CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=5120
+Replace: CONFIG_BT_NIMBLE_ROLE_CENTRAL=y with: CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+Replace: CONFIG_BT_NIMBLE_ROLE_OBSERVER=y with: CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+Replace: CONFIG_BT_NIMBLE_NVS_PERSIST=y with: CONFIG_BT_NIMBLE_NVS_PERSIST=y
+Replace: CONFIG_BT_NIMBLE_MAX_BONDS=3 with: CONFIG_BT_NIMBLE_MAX_BONDS=6
+Replace: CONFIG_BT_NIMBLE_WHITELIST_SIZE=12 with: CONFIG_BT_NIMBLE_WHITELIST_SIZE=1
+Replace: CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3 with: CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+Replace: CONFIG_BT_NIMBLE_MAX_CCCDS=8 with: CONFIG_BT_NIMBLE_MAX_CCCDS=8
+Replace: CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=12 with: CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=12
+Replace: CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=24 with: CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=8
+Replace: CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=24 with: CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=8
+Replace: CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=30 with: CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=12
+Replace: CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=y with: CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=n
+Replace: # CONFIG_BT_NIMBLE_EXT_ADV is not set with: CONFIG_BT_NIMBLE_EXT_ADV=n
+Replace: # CONFIG_BT_NIMBLE_EXT_SCAN is not set with: CONFIG_BT_NIMBLE_EXT_SCAN=n
+Replace: CONFIG_BT_NIMBLE_PROX_SERVICE=y with: CONFIG_BT_NIMBLE_PROX_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_ANS_SERVICE=y with: CONFIG_BT_NIMBLE_ANS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_CTS_SERVICE=y with: CONFIG_BT_NIMBLE_CTS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_HTP_SERVICE=y with: CONFIG_BT_NIMBLE_HTP_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_IPSS_SERVICE=y with: CONFIG_BT_NIMBLE_IPSS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_TPS_SERVICE=y with: CONFIG_BT_NIMBLE_TPS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_IAS_SERVICE=y with: CONFIG_BT_NIMBLE_IAS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_LLS_SERVICE=y with: CONFIG_BT_NIMBLE_LLS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_SPS_SERVICE=y with: CONFIG_BT_NIMBLE_SPS_SERVICE=y
+Replace: CONFIG_BT_NIMBLE_HR_SERVICE=y with: CONFIG_BT_NIMBLE_HR_SERVICE=n
+Replace: # CONFIG_BT_NIMBLE_HID_SERVICE is not set with: CONFIG_BT_NIMBLE_HID_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_BAS_SERVICE=y with: CONFIG_BT_NIMBLE_BAS_SERVICE=n
+Replace: CONFIG_BT_NIMBLE_DIS_SERVICE=y with: CONFIG_BT_NIMBLE_DIS_SERVICE=n
+Replace: # CONFIG_BT_NIMBLE_BLUFI_ENABLE is not set with: CONFIG_BT_NIMBLE_BLUFI_ENABLE=n
+Replace: # CONFIG_BT_NIMBLE_LOG_LEVEL_ERROR is not set with: CONFIG_BT_NIMBLE_LOG_LEVEL_ERROR=y
+Replace: CONFIG_BT_NIMBLE_LOG_LEVEL_INFO=y with: # CONFIG_BT_NIMBLE_LOG_LEVEL_INFO is not set
+Replace: CONFIG_BT_CTRL_BLE_MAX_ACT=6 with: CONFIG_BT_CTRL_BLE_MAX_ACT=2
+Replace: CONFIG_BT_CTRL_SCAN_DUPL_CACHE_SIZE=100 with: CONFIG_BT_CTRL_SCAN_DUPL_CACHE_SIZE=10
+Replace: CONFIG_BLE_MESH=y with: CONFIG_BLE_MESH=n
+Replace: CONFIG_ETH_ENABLED=y with: CONFIG_ETH_ENABLED=n
+Replace: CONFIG_ESP_GDBSTUB_ENABLED=y with: CONFIG_ESP_GDBSTUB_ENABLED=n
+Replace: CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=y with: CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
+Replace: CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH=y with: CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH=n
+Replace: CONFIG_HTTPD_WS_SUPPORT=y with: CONFIG_HTTPD_WS_SUPPORT=n
+Replace: CONFIG_ESP_HTTPS_SERVER_ENABLE=y with: CONFIG_ESP_HTTPS_SERVER_ENABLE=n
+Replace: CONFIG_SPIRAM=y with: CONFIG_SPIRAM=y
+Replace: CONFIG_SPIRAM_MODE_QUAD=y with: # CONFIG_SPIRAM_MODE_QUAD is not set
+Replace: # CONFIG_SPIRAM_MODE_OCT is not set with: CONFIG_SPIRAM_MODE_OCT=y
+Replace: CONFIG_SPIRAM_TYPE_AUTO=y with: CONFIG_SPIRAM_TYPE_AUTO=y
+Replace: # CONFIG_SPIRAM_SPEED_120M is not set with: # CONFIG_SPIRAM_SPEED_120M is not set
+Replace: CONFIG_SPIRAM_SPEED_80M=y with: CONFIG_SPIRAM_SPEED_80M=y
+Replace: # CONFIG_SPIRAM_SPEED_40M is not set with: # CONFIG_SPIRAM_SPEED_40M is not set
+Replace: CONFIG_SPIRAM_SPEED=80 with: CONFIG_SPIRAM_SPEED=80
+Replace: # CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH is not set with: CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+Replace: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80 is not set with: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80 is not set
+Replace: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160 is not set with: # CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160 is not set
+Replace: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y with: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+Replace: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240 with: CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240
+Replace: CONFIG_ESP_TASK_WDT_INIT=y with: CONFIG_ESP_TASK_WDT_INIT=n
+Replace: # CONFIG_ESP_WIFI_IRAM_OPT is not set with: CONFIG_ESP_WIFI_IRAM_OPT=n
+Replace: CONFIG_ESP_WIFI_ENABLE_WPA3_SAE=y with: CONFIG_ESP_WIFI_ENABLE_WPA3_SAE=n
+Replace: CONFIG_ESP_WIFI_ENABLE_SAE_H2E=y with: CONFIG_ESP_WIFI_ENABLE_SAE_H2E=n
+Replace: CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=y with: CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=n
+Replace: CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=y with: CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+Replace: CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y with: CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=n
+Replace: # CONFIG_ESP_COREDUMP_ENABLE_TO_NONE is not set with: CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y
+Replace: CONFIG_ESP_COREDUMP_ENABLE=y with: CONFIG_ESP_COREDUMP_ENABLE=n
+Replace: CONFIG_FATFS_LFN_STACK=y with: CONFIG_FATFS_LFN_STACK=y
+Replace: CONFIG_FREERTOS_USE_TRACE_FACILITY=y with: CONFIG_FREERTOS_USE_TRACE_FACILITY=n
+Replace: CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=y with: CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=n
+Replace: CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y with: CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=n
+Replace: # CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH is not set with: CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+Replace: CONFIG_FREERTOS_PLACE_SNAPSHOT_FUNS_INTO_FLASH=y with: CONFIG_FREERTOS_PLACE_SNAPSHOT_FUNS_INTO_FLASH=y
+Replace: # CONFIG_LOG_COLORS is not set with: CONFIG_LOG_COLORS=y
+Replace: CONFIG_LWIP_IP_FORWARD=y with: CONFIG_LWIP_IP_FORWARD=n
+Replace: CONFIG_LWIP_IPV4_NAPT=y with: CONFIG_LWIP_IPV4_NAPT=n
+Replace: CONFIG_LWIP_PPP_SUPPORT=y with: CONFIG_LWIP_PPP_SUPPORT=n
+Replace: # CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC is not set with: CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+Replace: # CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN is not set with: CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
+Replace: CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y with: CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y
+Replace: CONFIG_MBEDTLS_PKCS7_C=y with: CONFIG_MBEDTLS_PKCS7_C=n
+Replace: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y with: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=n
+Replace: # CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN is not set with: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
+Replace: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_MAX_CERTS=200 with: CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_MAX_CERTS=1
+Replace: CONFIG_MBEDTLS_CMAC_C=y with: CONFIG_MBEDTLS_CMAC_C=n
+Replace: CONFIG_MBEDTLS_SHA512_C=y with: CONFIG_MBEDTLS_SHA512_C=y
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK=n
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA=n
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA=n
+Replace: CONFIG_MBEDTLS_KEY_EXCHANGE_ECJPAKE=y with: CONFIG_MBEDTLS_KEY_EXCHANGE_ECJPAKE=n
+Replace: CONFIG_MBEDTLS_SSL_RENEGOTIATION=y with: CONFIG_MBEDTLS_SSL_RENEGOTIATION=y
+Replace: CONFIG_MBEDTLS_SSL_PROTO_DTLS=y with: CONFIG_MBEDTLS_SSL_PROTO_DTLS=y
+Replace: CONFIG_MBEDTLS_SSL_ALPN=y with: CONFIG_MBEDTLS_SSL_ALPN=y
+Replace: CONFIG_MBEDTLS_CLIENT_SSL_SESSION_TICKETS=y with: CONFIG_MBEDTLS_CLIENT_SSL_SESSION_TICKETS=y
+Replace: CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS=y with: CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS=y
+Replace: CONFIG_MBEDTLS_CAMELLIA_C=y with: CONFIG_MBEDTLS_CAMELLIA_C=n
+Replace: CONFIG_MBEDTLS_CCM_C=y with: CONFIG_MBEDTLS_CCM_C=n
+Replace: CONFIG_MBEDTLS_X509_CRL_PARSE_C=y with: CONFIG_MBEDTLS_X509_CRL_PARSE_C=n
+Replace: CONFIG_MBEDTLS_X509_CSR_PARSE_C=y with: CONFIG_MBEDTLS_X509_CSR_PARSE_C=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP384R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP384R1_ENABLED=y
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=n
+Replace: CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=y with: CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=n
+Replace: # CONFIG_MBEDTLS_ALLOW_WEAK_CERTIFICATE_VERIFICATION is not set with: CONFIG_MBEDTLS_ALLOW_WEAK_CERTIFICATE_VERIFICATION=y
+Replace: CONFIG_MQTT_PROTOCOL_311=y with: CONFIG_MQTT_PROTOCOL_311=n
+Replace: CONFIG_MQTT_TRANSPORT_SSL=y with: CONFIG_MQTT_TRANSPORT_SSL=n
+Replace: CONFIG_MQTT_TRANSPORT_WEBSOCKET=y with: CONFIG_MQTT_TRANSPORT_WEBSOCKET=n
+Replace: CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE=y with: CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE=n
+Replace: # CONFIG_OPENTHREAD_ENABLED is not set with: CONFIG_OPENTHREAD_ENABLED=n
+Replace: CONFIG_WS_TRANSPORT=y with: CONFIG_WS_TRANSPORT=n
+Replace: CONFIG_UNITY_ENABLE_FLOAT=y with: CONFIG_UNITY_ENABLE_FLOAT=n
+Replace: CONFIG_UNITY_ENABLE_DOUBLE=y with: CONFIG_UNITY_ENABLE_DOUBLE=n
+Replace: CONFIG_UNITY_ENABLE_IDF_TEST_RUNNER=y with: CONFIG_UNITY_ENABLE_IDF_TEST_RUNNER=n
+Replace: CONFIG_VFS_SUPPORT_SELECT=y with: CONFIG_VFS_SUPPORT_SELECT=n
+Replace: CONFIG_VFS_SUPPRESS_SELECT_DEBUG_OUTPUT=y with: CONFIG_VFS_SUPPRESS_SELECT_DEBUG_OUTPUT=n
+Replace: CONFIG_VFS_SUPPORT_TERMIOS=y with: CONFIG_VFS_SUPPORT_TERMIOS=n
+Replace: CONFIG_ZB_ENABLED=y with: CONFIG_ZB_ENABLED=n
+Replace: CONFIG_ESP_INSIGHTS_ENABLED=y with: CONFIG_ESP_INSIGHTS_ENABLED=n
+Replace: CONFIG_MDNS_ENABLE_CONSOLE_CLI=y with: CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+Replace: CONFIG_MDNS_PREDEF_NETIF_AP=y with: CONFIG_MDNS_PREDEF_NETIF_AP=n
+Replace: CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI=y with: CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI=n
+Replace: # CONFIG_IDF_EXPERIMENTAL_FEATURES is not set with: CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+Replace: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_80 is not set with: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_80 is not set
+Replace: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_160 is not set with: # CONFIG_ESP32S3_DEFAULT_CPU_FREQ_160 is not set
+Replace: CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240=y with: CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240=y
+Replace: # CONFIG_ESP32_WIFI_RX_IRAM_OPT is not set with: CONFIG_ESP32_WIFI_RX_IRAM_OPT=n
+Replace: CONFIG_ESP32_ENABLE_COREDUMP=y with: CONFIG_ESP32_ENABLE_COREDUMP=n
+Replace: CONFIG_PPP_SUPPORT=y with: CONFIG_PPP_SUPPORT=n
+Replace: # CONFIG_NEWLIB_NANO_FORMAT is not set with: CONFIG_NEWLIB_NANO_FORMAT=y
+Replace: CONFIG_SUPPORT_TERMIOS=y with: CONFIG_SUPPORT_TERMIOS=n
+Add: # CONFIG_ESPTOOLPY_FLASHFREQ_26M is not set
+Add: # CONFIG_SPIRAM_SPEED_20M is not set
+Add: # CONFIG_SPIRAM_SPEED_200M is not set
+Add: CONFIG_ESP_SYSTEM_ESP32_SRAM1_REGION_AS_IRAM=y
+Add: CONFIG_SPIRAM_CACHE_LIBCHAR_IN_IRAM=n
+Add: CONFIG_SPIRAM_CACHE_LIBSTR_IN_IRAM=n
+Add: CONFIG_SPIRAM_CACHE_LIBMISC_IN_IRAM=n
+Add: CONFIG_SPIRAM_CACHE_LIBTIME_IN_IRAM=n
+Add: CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+Add: CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+Add: CONFIG_IEEE802154_ENABLED=n
+Add: CONFIG_ARDUINO_SELECTIVE_Ethernet=n
+Add: CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
+Add: CONFIG_BT_NIMBLE_ENABLE_PERIODIC_SYNC=n
+Add: CONFIG_BT_NIMBLE_ENABLE_PERIODIC_ADV=n
+Add: CONFIG_BT_NIMBLE_PERIODIC_ADV_SYNC_TRANSFER=n
+Add: CONFIG_ARDUINO_SELECTIVE_SPI=y
+Add: CONFIG_ARDUINO_SELECTIVE_Wire=y
+Add: CONFIG_ARDUINO_SELECTIVE_ESP_SR=n
+Add: CONFIG_ARDUINO_SELECTIVE_EEPROM=y
+Add: CONFIG_ARDUINO_SELECTIVE_Preferences=y
+Add: CONFIG_ARDUINO_SELECTIVE_Ticker=y
+Add: CONFIG_ARDUINO_SELECTIVE_Update=y
+Add: CONFIG_ARDUINO_SELECTIVE_Zigbee=n
+Add: CONFIG_ARDUINO_SELECTIVE_FS=y
+Add: CONFIG_ARDUINO_SELECTIVE_SD=y
+Add: CONFIG_ARDUINO_SELECTIVE_SD_MMC=y
+Add: CONFIG_ARDUINO_SELECTIVE_SPIFFS=y
+Add: CONFIG_ARDUINO_SELECTIVE_FFat=n
+Add: CONFIG_ARDUINO_SELECTIVE_LittleFS=y
+Add: CONFIG_ARDUINO_SELECTIVE_Network=y
+Add: CONFIG_ARDUINO_SELECTIVE_PPP=n
+Add: CONFIG_ARDUINO_SELECTIVE_Hash=y
+Add: CONFIG_ARDUINO_SELECTIVE_ArduinoOTA=n
+Add: CONFIG_ARDUINO_SELECTIVE_AsyncUDP=y
+Add: CONFIG_ARDUINO_SELECTIVE_DNSServer=n
+Add: CONFIG_ARDUINO_SELECTIVE_ESPmDNS=y
+Add: CONFIG_ARDUINO_SELECTIVE_HTTPClient=n
+Add: CONFIG_ARDUINO_SELECTIVE_Matter=n
+Add: CONFIG_ARDUINO_SELECTIVE_NetBIOS=n
+Add: CONFIG_ARDUINO_SELECTIVE_WebServer=n
+Add: CONFIG_ARDUINO_SELECTIVE_WiFi=y
+Add: CONFIG_ARDUINO_SELECTIVE_NetworkClientSecure=y
+Add: CONFIG_ARDUINO_SELECTIVE_WiFiProv=n
+Add: CONFIG_ARDUINO_SELECTIVE_BLE=y
+Add: CONFIG_ARDUINO_SELECTIVE_BluetoothSerial=n
+Add: CONFIG_ARDUINO_SELECTIVE_SimpleBLE=n
+Add: CONFIG_ARDUINO_SELECTIVE_RainMaker=n
+Add: CONFIG_ARDUINO_SELECTIVE_OpenThread=n
+Add: CONFIG_ARDUINO_SELECTIVE_Insights=n
+Add: CONFIG_FATFS_FS_EXFAT=y
+Add: # meshtastic_hybridcompile_cache_key: memory_type=qio_opi spiram=oct
+Using Python 3.14.4 environment at: C:\Users\richa\.platformio\penv\.espidf-5.5.5
+Warning: the 'src_filter' option cannot be used with ESP-IDF. Select source files to build in the project CMakeLists.txt file.
+
+Reading CMake configuration...
+[ESP-IDF] Ignoring components based on lib_ignore: arduinoota, bt, esp32 codec2, esp_i2s, esp_now, esp_rainmaker, esp_sr, insights, matter, micro-rtsp, mqtt, nimble-arduino, openthread, segger_rtt, wifiprov, zigbee
+[nanopb] No generation needed.
+[nanopb] No generation needed.
+Generating assembly for certificate bundle...
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+[nanopb] No generation needed.
+[nanopb] No generation needed.
+Found 109 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Using meshtastic platformio-custom.py, firmware version 2.8.2.be67ba3 on RiV_xiao-s3-tft-portrait-en-emoji
+Using flags:
+-DAPP_VERSION=2.8.2.be67ba3
+-DAPP_VERSION_SHORT=2.8.2
+-DAPP_ENV=RiV_xiao-s3-tft-portrait-en-emoji
+-DAPP_REPO=meshtastic/firmware
+-DBUILD_EPOCH=1792342800
+-DUSERPREFS_CHANNEL_0_DOWNLINK_ENABLED=true
+-DUSERPREFS_CHANNEL_0_UPLINK_ENABLED=true
+-DUSERPREFS_CONFIG_LORA_CONFIG_OK_TO_MQTT=true
+-DUSERPREFS_CONFIG_LORA_REGION=meshtastic_Config_LoRaConfig_RegionCode_MY_919
+-DUSERPREFS_FIRMWARE_EDITION=meshtastic_FirmwareEdition_DIY_EDITION
+-DUSERPREFS_MQTT_ENABLED=1
+-DUSERPREFS_MQTT_ADDRESS=\"'mqtt.meshnode.id'\"
+-DUSERPREFS_MQTT_USERNAME=\"idmeshnode\"
+-DUSERPREFS_MQTT_PASSWORD=\"Mesh4all\"
+-DUSERPREFS_MQTT_ROOT_TOPIC=\"msh/ID\"
+-DUSERPREFS_RINGTONE_RTTTL=\"24:d=32,o=5,b=565:f6,p,f6,4p,p,f6,p,f6,2p,p,b6,p,b6,p,b6,p,b6,p,b,p,b,p,b,p,b,p,b,p,b,p,b,p,b,1p.,2p.,p\"
+-DUSERPREFS_TZ_STRING=\"tzplaceholder                                         \"
+-DUSERPREFS_CHANNEL_0_PSK={ 0x01 }
+-DUSERPREFS_CHANNEL_0_NAME=\"\"
+-DUSERPREFS_CHANNEL_0_PRECISION=0
+-DUSERPREFS_CHANNEL_0_IS_MUTED=false
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\.dummy\sketch.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\.dummy\arduino-lib-builder-gcc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\.dummy\arduino-lib-builder-cpp.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\.dummy\arduino-lib-builder-as.S.o
+Generating LD script .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_system\ld\memory.ld.in
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\app_trace\app_trace.c.o
+Generating LD script .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\memory.ld
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\app_trace\app_trace_util.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\app_trace\host_file_io.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\app_trace\port\port_uart.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\app_update\esp_ota_ops.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\app_update\esp_ota_app_desc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_common_loader.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_clock_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_mem.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_random.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_efuse.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\flash_encrypt.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\app_trace\libapp_trace.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\secure_boot.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_random_esp32s3.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\bootloader_flash\src\bootloader_flash.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\bootloader_flash\src\flash_qio_mode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\bootloader_flash\src\bootloader_flash_config_esp32s3.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_utility.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\flash_partitions.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\esp_image_format.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\app_trace\libapp_trace.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\bootloader_sha.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bootloader_support\src\esp32s3\secure_boot_secure_features.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\btc\core\btc_alarm.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\api\esp_blufi_api.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\hci_log\bt_hci_log.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\btc\core\btc_manage.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\hci_log\bt_hci_log_insights.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\btc\core\btc_task.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\btc\profile\esp\blufi\blufi_prf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\btc\profile\esp\blufi\blufi_protocol.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\alarm.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\allocator.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\buffer.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\config.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\fixed_queue.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\pkt_queue.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\fixed_pkt_queue.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\future.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\hash_functions.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\hash_map.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\list.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\mutex.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\thread.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\osi.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\osi\semaphore.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\ble_log\deprecated\ble_log_spi_out.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\utils.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\sha256.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\ecc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\ctr_prng.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\ctr_mode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\aes_decrypt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\aes_encrypt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\ccm_mode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\ecc_dsa.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\cmac_mode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\ecc_dh.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\hmac_prng.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\ecc_platform_specific.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\hmac.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\src\cbc_mode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\tinycrypt\port\esp_tinycrypt_port.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\controller\esp32c3\bt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\transport\src\transport.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\util\src\addr.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\gatt\src\ble_svc_gatt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\tps\src\ble_svc_tps.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\ias\src\ble_svc_ias.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\ipss\src\ble_svc_ipss.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\ans\src\ble_svc_ans.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\hr\src\ble_svc_hr.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\htp\src\ble_svc_htp.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\gap\src\ble_svc_gap.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\bas\src\ble_svc_bas.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\dis\src\ble_svc_dis.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\lls\src\ble_svc_lls.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\prox\src\ble_svc_prox.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\cts\src\ble_svc_cts.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\hid\src\ble_svc_hid.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\sps\src\ble_svc_sps.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\cte\src\ble_svc_cte.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\services\ras\src\ble_svc_ras.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_cs.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_conn.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_store_util.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_sm.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_shutdown.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_l2cap_sig_cmd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci_cmd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_id.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_att_svr.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_gatts_lcl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_ibeacon.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_atomic.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_sm_alg.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_stop.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci_evt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_mqueue.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_periodic_sync.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_att.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_ead.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_aes_ccm.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_gattc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_store.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_sm_lgcy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_cfg.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_att_clt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_l2cap_coc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_mbuf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_att_cmd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_log.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_eddystone.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_startup.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_l2cap_sig.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_gap.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_sm_cmd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_uuid.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_pvcy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_flow.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_l2cap.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_sm_sc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_misc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_gatts.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_adv.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_hci_util.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_hs_resolv.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\store\ram\src\ble_store_ram.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\store\config\src\ble_store_config.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\store\config\src\ble_store_nvs.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_gattc_cache.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_gattc_cache_conn.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\host\src\ble_eatt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\porting\nimble\src\nimble_port.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\port\src\nvs_port.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\port\src\esp_nimble_mem.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\common\btc\profile\esp\blufi\nimble_host\esp_blufi.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\porting\npl\freertos\src\nimble_port_freertos.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\esp-hci\src\esp_nimble_hci.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\nimble\transport\esp_ipc_legacy\src\hci_esp_ipc_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\porting\nimble\src\endian.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\porting\mem\os_mempool.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\porting\nimble\src\mem.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\porting\nimble\src\os_mbuf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\porting\nimble\src\os_msys_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\bt\host\nimble\nimble\porting\npl\freertos\src\npl_os_freertos.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\cmock\CMock\src\cmock.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\commands.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\esp_console_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\esp_console_repl_internal.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\split_argv.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\linenoise\linenoise.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\esp_console_repl_chip.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_cmd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_date.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_dbl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_dstr.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\cmock\libcmock.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_end.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_file.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_hashtable.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_int.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\cmock\libcmock.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_lit.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_rem.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_rex.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_str.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\arg_utils.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\bt\libbt.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\console\argtable3\argtable3.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\cxx\cxx_exception_stubs.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\cxx\cxx_guards.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\cxx\cxx_init.cpp.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\bt\libbt.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\adc_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\adc_dma_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\timer_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\i2c\i2c.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\i2s_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\mcpwm_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\pcnt_legacy.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\console\libconsole.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\rmt_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\sigma_delta_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\deprecated\rtc_temperature_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\touch_sensor\touch_sensor_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\touch_sensor\esp32s3\touch_sensor.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\console\libconsole.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\driver\twai\twai.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\esp32s3\esp_efuse_table.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\esp32s3\esp_efuse_fields.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\esp32s3\esp_efuse_rtc_calib.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\esp32s3\esp_efuse_utility.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\src\esp_efuse_api.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\src\esp_efuse_fields.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\src\esp_efuse_utility.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\src\efuse_controller\keys\with_key_purposes\esp_efuse_api_key.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\efuse\src\esp_efuse_startup.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-tls\esp_tls.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-tls\esp-tls-crypto\esp_tls_crypto.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-tls\esp_tls_error_capture.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-tls\esp_tls_platform_port.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-tls\esp_tls_mbedtls.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\adc_oneshot.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\adc_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\adc_cali.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\adc_cali_curve_fitting.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\deprecated\esp_adc_cal_common_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\adc_continuous.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\adc_monitor.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\gdma\adc_dma.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\adc_filter.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\esp32s3\curve_fitting_coefficients.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_adc\deprecated\esp32s3\esp_adc_cal_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_app_format\esp_app_desc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_bootloader_format\esp_bootloader_desc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_coex\src\coexist.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_coex\src\lib_printf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_coex\esp32s3\esp_coex_adapter.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_coex\src\coexist_debug_diagram.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_coex\src\coexist_debug.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_bootloader_format\libesp_bootloader_format.a
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_bootloader_format\libesp_bootloader_format.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_common\src\esp_err_to_name.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_app_format\libesp_app_format.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_cam\esp_cam_ctlr.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_app_format\libesp_app_format.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_cam\dvp_share_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_cam\dvp\src\esp_cam_ctlr_dvp_gdma.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_cam\dvp\src\esp_cam_ctlr_dvp_cam.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_gpio\src\gpio.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_gpio\src\gpio_glitch_filter_ops.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_gpio\src\rtc_io.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_gpio\src\dedic_gpio.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_gpio\src\gpio_pin_glitch_filter.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_gptimer\src\gptimer.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_gptimer\src\gptimer_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2c\i2c_master.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2c\i2c_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2c\i2c_slave.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2s\i2s_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2s\i2s_std.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2s\i2s_pdm.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2s\i2s_tdm.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_i2s\i2s_platform.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_ledc\src\ledc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_cap.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_driver_cam\libesp_driver_cam.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_cmpr.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_com.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_fault.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_gen.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_driver_cam\libesp_driver_cam.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_oper.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_driver_gpio\libesp_driver_gpio.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_sync.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_mcpwm\src\mcpwm_timer.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_driver_gpio\libesp_driver_gpio.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_pcnt\src\pulse_cnt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_rmt\src\rmt_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_rmt\src\rmt_encoder.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_rmt\src\rmt_encoder_bytes.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_rmt\src\rmt_encoder_copy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_rmt\src\rmt_encoder_simple.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_rmt\src\rmt_rx.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_rmt\src\rmt_tx.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_sdm\src\sdm.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_sdmmc\src\sdmmc_transaction.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_sdmmc\src\sdmmc_host.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_sdspi\src\sdspi_crc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_sdspi\src\sdspi_host.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_sdspi\src\sdspi_transaction.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_spi\src\gpspi\spi_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_spi\src\gpspi\spi_master.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_spi\src\gpspi\spi_slave.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_spi\src\gpspi\spi_slave_hd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_touch_sens\common\touch_sens_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_touch_sens\hw_ver2\touch_version_specific.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_tsens\src\temperature_sensor.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_twai\esp_twai.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_twai\esp_twai_onchip.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_uart\src\uart.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_uart\src\uart_wakeup.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_uart\src\uhci.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_uart\src\uart_vfs.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_usb_serial_jtag\src\usb_serial_jtag.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_usb_serial_jtag\src\usb_serial_jtag_connection_monitor.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_driver_usb_serial_jtag\src\usb_serial_jtag_vfs.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\esp_eth.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_driver_touch_sens\libesp_driver_touch_sens.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\phy\esp_eth_phy_802_3.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\esp_eth_netif_glue.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\spi\dm9051\esp_eth_mac_dm9051.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\spi\dm9051\esp_eth_phy_dm9051.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_driver_touch_sens\libesp_driver_touch_sens.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\spi\w5500\esp_eth_mac_w5500.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\spi\w5500\esp_eth_phy_w5500.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\spi\ksz8851snl\esp_eth_mac_ksz8851snl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_eth\src\spi\ksz8851snl\esp_eth_phy_ksz8851snl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_event\default_event_loop.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_event\esp_event.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_event\esp_event_private.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_gdbstub\src\gdbstub.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_gdbstub\src\gdbstub_transport.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_gdbstub\src\packet.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_gdbstub\src\port\xtensa\gdbstub_xtensa.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_gdbstub\src\port\xtensa\gdbstub-entry.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_gdbstub\src\port\xtensa\xt_debugexception.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hid\src\esp_hidd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hid\src\esp_hidh.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hid\src\esp_hid_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hid\src\nimble_hidd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hid\src\nimble_hidh.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_eth\libesp_eth.a
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_eth\libesp_eth.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_client\esp_http_client.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_client\lib\http_auth.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_client\lib\http_header.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_client\lib\http_utils.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_server\src\httpd_main.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_server\src\httpd_parse.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_server\src\httpd_sess.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_server\src\httpd_txrx.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_server\src\httpd_uri.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_server\src\httpd_ws.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_http_server\src\util\ctrl_sock.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_https_ota\src\esp_https_ota.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_https_server\src\https_server.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_hid\libesp_hid.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\cpu.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\esp_cpu_intr.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\esp_memory_utils.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\cpu_region_protect.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_hid\libesp_hid.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\esp_clk.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\clk_ctrl_os.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\hw_random.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\intr_alloc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\mac_addr.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\periph_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\revision.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\rtc_module.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\regi2c_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\esp_gpio_reserve.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sar_periph_ctrl_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\io_mux.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\esp_clk_tree.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\dma\esp_dma_utils.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\dma\gdma_link.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_https_server\libesp_https_server.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\spi_bus_lock.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\clk_utils.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp_clk_tree_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\spi_share_hw_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\adc_share_hw_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_modem.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_https_server\libesp_https_server.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_modes.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_console.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_mspi.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_usb.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_gpio.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_event.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\dma\gdma.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\deprecated\gdma_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\dma\esp_async_memcpy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\dma\async_memcpy_gdma.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\systimer.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\mspi_timing_tuning\mspi_timing_tuning.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\sleep_wake_stub.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\esp_clock_output.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\power_supply\brownout.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\rtc_clk.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\rtc_clk_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\rtc_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\rtc_sleep.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\rtc_time.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\chip_info.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\port\esp32s3\sar_periph_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\mspi_timing_tuning\port\esp32s3\mspi_timing_config.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\mspi_timing_tuning\port\esp32s3\mspi_timing_by_mspi_delay.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_hw_support\lowpower\port\esp32s3\sleep_cpu.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\src\esp_lcd_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\src\esp_lcd_panel_io.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\src\esp_lcd_panel_nt35510.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\src\esp_lcd_panel_ssd1306.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\src\esp_lcd_panel_st7789.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\src\esp_lcd_panel_ops.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\i2c\esp_lcd_panel_io_i2c_v1.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\i2c\esp_lcd_panel_io_i2c_v2.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\spi\esp_lcd_panel_io_spi.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\i80\esp_lcd_panel_io_i80.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_lcd\rgb\esp_lcd_panel_rgb.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_local_ctrl\src\esp_local_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_local_ctrl\src\esp_local_ctrl_handler.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_local_ctrl\proto-c\esp_local_ctrl.pb-c.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_local_ctrl\src\esp_local_ctrl_transport_ble.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_local_ctrl\src\esp_local_ctrl_transport_httpd.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_mm\esp_mmu_map.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_mm\port\esp32s3\ext_mem_layout.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_mm\esp_cache_msync.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_mm\esp_cache_utils.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_mm\heap_align_hw.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\esp_netif_handlers.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\esp_netif_objects.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\esp_netif_defaults.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\lwip\esp_netif_lwip.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\lwip\esp_netif_sntp.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\lwip\esp_netif_lwip_defaults.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\lwip\netif\wlanif.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\lwip\netif\ethernetif.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_netif\lwip\netif\esp_pbuf_ref.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_local_ctrl\libesp_local_ctrl.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_partition\partition.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_partition\partition_target.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_local_ctrl\libesp_local_ctrl.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_phy\src\phy_override.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_phy\src\lib_printf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_phy\src\phy_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_phy\src\phy_init.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_lcd\libesp_lcd.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_phy\esp32s3\phy_init_data.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_phy\src\btbb_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_pm\pm_locks.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_pm\pm_trace.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_lcd\libesp_lcd.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_pm\pm_impl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_psram\system_layer\esp_psram_mspi.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_psram\system_layer\esp_psram.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_psram\esp32s3\esp_psram_impl_octal.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_psram\xip_impl\mmu_psram_flash.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_ringbuf\ringbuf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_sys.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_print.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_crc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_uart.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_spiflash.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_efuse.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_gpio.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_longjmp.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_systimer.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_wdt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_cache_esp32s2_esp32s3.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_pm\libesp_pm.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_rom\patches\esp_rom_cache_writeback_esp32s3.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_security\src\init.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_pm\libesp_pm.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_security\src\esp_hmac.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_security\src\esp_ds.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_security\src\esp_crypto_lock.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_security\src\esp_crypto_periph_clk.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\esp_err.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\crosscore_int.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\esp_ipc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\esp_system_console.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\freertos_hooks.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\int_wdt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\panic.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\esp_system.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\startup.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\startup_funcs.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\system_time.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\stack_check.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\ubsan.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\xt_wdt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\task_wdt\task_wdt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\task_wdt\task_wdt_impl_timergroup.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\cpu_start.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\panic_handler.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\esp_system_chip.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\image_process.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\esp_ipc_isr.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\esp_ipc_isr_port.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\esp_ipc_isr_handler.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\esp_ipc_isr_routines.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\panic_arch.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\panic_handler_asm.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\expression_with_stack.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\expression_with_stack_asm.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\debug_helpers.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\debug_helpers_asm.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\debug_stubs.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\arch\xtensa\trax.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\soc\esp32s3\highint_hdl.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\soc\esp32s3\clk.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\soc\esp32s3\reset_reason.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\soc\esp32s3\system_internal.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\soc\esp32s3\cache_err_int.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_system\port\soc\esp32s3\apb_backup_dma.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_timer\src\esp_timer.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_timer\src\esp_timer_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_timer\src\ets_timer_legacy.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_timer\src\system_time.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_timer\src\esp_timer_impl_common.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_timer\src\esp_timer_impl_systimer.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_vfs_console\vfs_console.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\lib_printf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\mesh_event.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\smartconfig.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\wifi_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\wifi_default.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\wifi_netif.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\wifi_default_ap.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\esp32s3\esp_adapter.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\regulatory\esp_wifi_regulatory.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp_wifi\src\smartconfig_ack.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_timer\libesp_timer.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_init.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_common.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\esp_timer\libesp_timer.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_flash.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_uart.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_elf.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_binary.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_sha.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\core_dump_crc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\port\xtensa\core_dump_port.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\espcoredump\src\port\xtensa\core_dump_stack_switch.S.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborencoder_close_container_checked.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborencoder.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborencoder_float.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborerrorstrings.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborparser_dup_string.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborparser.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborparser_float.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborpretty_stdio.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborpretty.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cbortojson.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espcoredump\libespcoredump.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\cborvalidation.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__cbor\tinycbor\src\open_memstream.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__fb_gfx\fb_gfx.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espcoredump\libespcoredump.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_responder.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_receive.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_utils.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_debug.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_send.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_netif.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_querier.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_pcb.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_service.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_browser.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__fb_gfx\libespressif__fb_gfx.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_cache.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_mem_caps.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__mdns\mdns_networking_lwip.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__cbor\libespressif__cbor.a
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__fb_gfx\libespressif__fb_gfx.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\network_config.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__cbor\libespressif__cbor.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\network_scan.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\network_ctrl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\manager.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\handlers.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\scheme_console.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\proto-c\network_config.pb-c.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\proto-c\network_scan.pb-c.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\proto-c\network_ctrl.pb-c.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\proto-c\network_constants.pb-c.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__mdns\libespressif__mdns.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\scheme_softap.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\managed_components\espressif__network_provisioning\src\scheme_ble.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__mdns\libespressif__mdns.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\diskio\diskio.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\diskio\diskio_rawflash.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\diskio\diskio_wl.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\src\ff.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\src\ffunicode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\port\freertos\ffsystem.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\diskio\diskio_sdmmc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\vfs\vfs_fat.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\vfs\vfs_fat_sdmmc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\fatfs\vfs\vfs_fat_spiflash.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\base64.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\cbuf.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\ColorFormat.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__network_provisioning\libespressif__network_provisioning.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\chip-debug-report.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-adc.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\espressif__network_provisioning\libespressif__network_provisioning.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-bt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-cpu.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-dac.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-gpio.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-hosted.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-i2c.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-i2c-ng.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-i2c-slave.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-ledc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-log-wrapper.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-matrix.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-misc.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-periman.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-ldo.c.o
+Archiving .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\fatfs\libfatfs.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-psram.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-rgb-led.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-sigmadelta.c.o
+Indexing .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp-idf\fatfs\libfatfs.a
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-spi.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-time.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-timer.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-tinyusb.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-touch.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-touch-ng.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-uart.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\esp32-hal-rmt.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\Esp.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\freertos_stats.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\FunctionalInterrupt.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\HardwareSerial.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\HashBuilder.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\HEXBuilder.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\idf_openthread_mpool_wrapper.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\IPAddress.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\cdecode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\cencode.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\MacAddress.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\main.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\MD5Builder.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\Print.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\stdlib_noniso.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\Stream.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\StreamString.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\StringUtils.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\Tone.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\HWCDC.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\USB.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\USBHost.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\USBCDC.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\USBMSC.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\FirmwareMSC.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\firmware_msc_fat.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\wiring_pulse.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\wiring_shift.c.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\WMath.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\WString.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\AsyncUDP.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLE2901.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLE2902.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLE2904.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEAddress.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEAdvertisedDevice.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEAdvertising.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEBeacon.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLECharacteristic.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLECharacteristicMap.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEClient.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEDescriptor.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEDescriptorMap.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEDevice.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEEddystoneTLM.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEEddystoneURL.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEExceptions.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEHIDDevice.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLERemoteCharacteristic.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLERemoteDescriptor.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLERemoteService.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEScan.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLESecurity.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEServer.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEService.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEServiceMap.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEUtils.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEUUID.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEValue.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\FreeRTOS.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\GeneralUtils.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\EEPROM.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\ESP_Video.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\ESPmDNS.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\FS.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\vfs_api.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\SHA1Builder.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\SHA2Builder.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\SHA3Builder.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\PBKDF2_HMACBuilder.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\LittleFS.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\NetworkInterface.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\NetworkEvents.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\NetworkManager.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\NetworkClient.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\NetworkServer.cpp.o
+Compiling .pio\build\RiV_xiao-s3-tft-portrait-en-emoji\NetworkUdp.cpp.o
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEUtils.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEServiceMap.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\FreeRTOS.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\BLEUUID.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\GeneralUtils.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\LittleFS.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\FS.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\PBKDF2_HMACBuilder.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\vfs_api.cpp.o] Error 1
+*** [.pio\build\RiV_xiao-s3-tft-portrait-en-emoji\NetworkInterface.cpp.o] Error 1

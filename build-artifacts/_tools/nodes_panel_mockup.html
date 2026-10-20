@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nodes panel mockup</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fff;--fg:#1d2024;--mute:#5b626b;--line:#d9d6cc;--acc:#1f6f5a}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--fg:#e8eaec;--mute:#9aa3ab;--line:#2f353b;--acc:#59c9a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:20px max(16px,3vw)}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mute);margin-bottom:14px;max-width:720px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row b{min-width:70px}
+button.t{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.t.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.main{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.note{color:var(--mute);font-size:13px;max-width:430px}.note p{margin:0 0 10px}
+.scr{background:#1a1d33;border-radius:10px;border:1px solid var(--line);color:#e8eef9;font-size:13px;overflow:hidden;display:flex;flex-direction:column}
+.scr.p{width:320px;height:480px}.scr.l{width:480px;height:320px}
+.bar{background:#2a2e4d;height:36px;display:flex;align-items:center;gap:10px;padding:0 8px;flex:none}
+.bar span{background:#3a4468;border-radius:8px;padding:5px 12px}
+.body{padding:8px;display:flex;flex-direction:column;gap:8px;overflow:auto;flex:1}
+.lbl{color:#b8bee6}
+.btn{background:#3a4468;border:0;border-radius:8px;color:#fff;padding:9px 12px;font:inherit;cursor:pointer;width:100%;text-align:center}
+.btn.r{background:#8a2f36}.btn.g{background:#2f7d4f}
+.dd{background:#e8eaf6;color:#1f2937;border-radius:8px;padding:8px 10px;width:100%;border:0;font:inherit}
+.meter{height:10px;background:#3a4468;border-radius:6px;overflow:hidden}.meter i{display:block;height:100%;background:#67ea94}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cards div{background:#2a2e4d;border-radius:8px;padding:6px;text-align:center}.cards b{display:block;font-size:17px}
+.srow{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #2a2e4d}.srow span:last-child{color:#9fd3ff;text-align:right}
+.ok{color:#8fe0a8;min-height:18px}.warn{color:#f2a0a0}
+.l .body{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+</style></head><body>
+<h1>Nodes panel</h1>
+<div class="sub">Mockup only, nothing is in the firmware. A new entry in Advanced settings to see how many nodes the node has saved and to remove old ones. The 187 nodes below are made-up sample data.</div>
+<div class="row"><b>Screen</b><button class="t on" data-s="p">portrait</button><button class="t" data-s="l">landscape</button><button class="t" id="reset">reset sample data</button></div>
+<div class="main"><div id="scr" class="scr p"></div>
+<div class="note">
+<p><b>Saved</b> the number of nodes in the node's database, against its capacity. The capacity comes from the build (here 250) and is shown for information, it can't be changed on the device.</p>
+<p><b>Heard</b> how many of them were heard in the last hour, day and week.</p>
+<p><b>Remove old nodes</b> pick an age (1, 3, 7, 14 or 30 days), and the line below tells you how many would go before you touch anything. The button asks for a second tap to confirm, then removes them and says how many went. Favorites and ignored nodes are never removed, and neither is your own node.</p>
+<p>Nodes with no known last-heard time count as old.</p>
+<p><b>Storage</b> read-only sizes of what the node keeps: the node list, the settings files, the screen settings, the chat log against its limit, the internal flash and the SD card (read the same way the home screen does). The numbers here are sample values.</p>
+<p>The chat log is the display's own rotating log: at most 100 KB in 25 files, and the oldest file is deleted when a new message does not fit. That is how long chats are kept: until about 100 KB of newer messages push them out.</p>
+</div></div>
+<script>
+var CAP=250,AGES=[1,3,7,14,30],st={screen:'p',age:7,armed:false,msg:''},nodes=[];
+var STORE=[['Node list (nodes.proto)','31.4 KB'],['Settings (config, module, channels, device)','4.1 KB'],['Screen settings (uiconfig.proto)','0.3 KB'],['Chat log, 21 files','78 KB of 100 KB max'],['Internal storage','1.9 MB of 3.4 MB used'],['SD card','11.2 GB of 29.7 GB used']];
+function seed(){nodes=[];var s=7;function r(){s=(s*9301+49297)%233280;return s/233280}
+  for(var i=0;i<187;i++){var a=r();var days=a<.18?r()*.04:a<.4?r()*1:a<.7?r()*7:a<.9?r()*25:r()*60;
+    nodes.push({days:days,fav:i%23===0,ign:i%41===0,unk:i%37===0})}}
+seed();
+function stale(d){return nodes.filter(function(n){return!n.fav&&!n.ign&&(n.unk||n.days>=d)})}
+function heard(d){return nodes.filter(function(n){return!n.unk&&n.days<=d}).length}
+function draw(){var s=document.getElementById('scr');s.className='scr '+st.screen;var cnt=nodes.length,w=stale(st.age).length;
+ var opts=AGES.map(function(a){return'<option value="'+a+'"'+(a===st.age?' selected':'')+'>'+a+(a===1?' day':' days')+'</option>'}).join('');
+ s.innerHTML='<div class="bar"><span>&lt;</span>Nodes</div><div class="body">'+
+  '<div><div class="lbl">Saved</div><div style="font-size:16px"><b>'+cnt+'</b> of '+CAP+' nodes</div><div class="meter"><i style="width:'+(cnt/CAP*100)+'%"></i></div></div>'+
+  '<div><div class="lbl">Heard</div><div class="cards"><div><b>'+heard(1/24)+'</b>last hour</div><div><b>'+heard(1)+'</b>last day</div><div><b>'+heard(7)+'</b>last week</div></div></div>'+
+  '<div><div class="lbl">Storage</div>'+STORE.map(function(r){return'<div class="srow"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'}).join('')+'</div>'+
+  '<div><div class="lbl">Remove nodes not heard for</div><select class="dd" id="age">'+opts+'</select><div style="margin-top:6px" class="'+(w?'warn':'lbl')+'">'+(w?w+' node'+(w>1?'s':'')+' would be removed. Favorites and ignored nodes stay.':'Nothing to remove at this age.')+'</div></div>'+
+  '<div><button class="btn r" id="rm">'+(st.armed?'Tap again to remove '+w+' nodes':'Remove old nodes')+'</button><div class="ok" id="ok">'+st.msg+'</div></div></div>';
+ s.querySelector('#age').onchange=function(){st.age=+this.value;st.armed=false;st.msg='';draw()};
+ s.querySelector('#rm').onclick=function(){var k=stale(st.age).length;if(!k){st.msg='Nothing to remove';draw();return}
+  if(!st.armed){st.armed=true;st.msg='';draw();return}
+  var rem=stale(st.age);nodes=nodes.filter(function(n){return rem.indexOf(n)<0});st.armed=false;st.msg='Removed '+k+' node'+(k>1?'s':'')+', '+nodes.length+' left';draw()}}
+[].forEach.call(document.querySelectorAll('[data-s]'),function(b){b.onclick=function(){st.screen=b.dataset.s;[].forEach.call(document.querySelectorAll('[data-s]'),function(x){x.className='t'+(x===b?' on':'')});draw()}});
+document.getElementById('reset').onclick=function(){seed();st.armed=false;st.msg='';draw()};
+draw();
+</script></body></html>

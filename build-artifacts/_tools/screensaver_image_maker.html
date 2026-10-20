@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screensaver image maker</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f1efe8;margin:0;padding:24px;color:#222}
+h2{margin:0 0 4px}
+.wrap{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+#drop{width:300px;border:2px dashed #999;border-radius:10px;padding:22px 14px;text-align:center;background:#fff;cursor:pointer}
+#drop.on{border-color:#2F7D4F;background:#eef7f1}
+.panel{width:300px;display:flex;flex-direction:column;gap:10px}
+label{display:flex;align-items:center;gap:8px;font-size:14px}
+select,input[type=text],button{font:inherit;padding:5px 8px}
+input[type=range]{flex:1}
+button{border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer}
+button.go{background:#2F7D4F;color:#fff;border-color:#2F7D4F}
+#cv{width:240px;height:360px;background:#000;border:6px solid #cfcfca;border-radius:6px;image-rendering:auto}
+#info{font-size:13px;color:#555;min-height:34px}
+.warn{color:#b3261e}
+.small{font-size:12px;color:#777}
+</style></head><body>
+<h2>Screensaver image maker</h2>
+<div class="small">Makes a PNG or JPEG in your screen size for the SD card folder /screensaver. Everything runs in your browser, nothing is uploaded.</div>
+<div class="wrap">
+<div class="panel">
+<div id="drop">Click or drop an image here<br><span class="small">PNG, JPG, WebP, any size</span></div>
+<input type="file" id="file" accept="image/*" hidden>
+<label>Screen <select id="scr"><option value="320x480">320 x 480 portrait</option><option value="480x320">480 x 320 landscape (4 in)</option><option value="320x240">320 x 240 landscape</option><option value="240x320">240 x 320 portrait</option></select></label>
+<label>Mode <select id="mode"><option value="fit">Fit (whole picture, bars)</option><option value="fill">Fill (crop to cover)</option><option value="stretch">Stretch</option></select></label>
+<label>Background <input type="color" id="bg" value="#000000"> <span class="small">for bars and transparency</span></label>
+<label>Zoom <input type="range" id="zoom" min="50" max="300" value="100"><span id="zv">100%</span></label>
+<label>Left / right <input type="range" id="px" min="-100" max="100" value="0"></label>
+<label>Up / down <input type="range" id="py" min="-100" max="100" value="0"></label>
+<label>Format <select id="fmt"><option value="png">PNG</option><option value="jpg">JPEG (smaller)</option></select> <input type="range" id="q" min="40" max="95" value="85" style="width:80px"><span id="qv">85</span></label>
+<label>Name <input type="text" id="name" value="screensaver1.png" style="width:150px"></label>
+<button class="go" id="dl">Download PNG</button>
+<div id="info">No image yet.</div>
+</div>
+<div><canvas id="cv" width="320" height="480"></canvas><div class="small">Preview at 75%. Copy the file into the /screensaver folder of the SD card.</div></div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)},img=null,cv=$('cv'),ctx=cv.getContext('2d'),SW=320,SH=480;
+function draw(){
+ ctx.fillStyle=$('bg').value;ctx.fillRect(0,0,SW,SH);
+ if(!img){return}
+ var m=$('mode').value,z=$('zoom').value/100,iw=img.width,ih=img.height,w,h;
+ if(m==='stretch'){w=SW;h=SH}
+ else{var s=(m==='fit')?Math.min(SW/iw,SH/ih):Math.max(SW/iw,SH/ih);w=iw*s;h=ih*s}
+ w*=z;h*=z;
+ var x=(SW-w)/2+$('px').value/100*SW/2,y=(SH-h)/2+$('py').value/100*SH/2;
+ ctx.imageSmoothingQuality='high';ctx.drawImage(img,x,y,w,h);
+ $('zv').textContent=$('zoom').value+'%';
+ cv.toBlob(function(b){if(!b)return;var kb=Math.round(b.size/1024);$('info').innerHTML='Source '+iw+' x '+ih+'. Result '+SW+' x '+SH+', '+kb+' KB'+(b.size>1400000?'<br><span class="warn">Too big for the screensaver (max about 1400 KB). Use Fit or lower the zoom.</span>':'.');},mime(),qual());
+}
+function ext(){return $('fmt').value==='jpg'?'.jpg':'.png'}
+function mime(){return $('fmt').value==='jpg'?'image/jpeg':'image/png'}
+function qual(){return $('q').value/100}
+function load(f){if(!f)return;var u=URL.createObjectURL(f),i=new Image();i.onload=function(){img=i;var n=f.name.replace(/\.[^.]+$/,'').replace(/[^a-zA-Z0-9_-]/g,'_');$('name').value=(n||'screensaver')+ext();draw()};i.onerror=function(){$('info').innerHTML='<span class="warn">Cannot read this image.</span>'};i.src=u}
+$('drop').onclick=function(){$('file').click()};
+$('file').onchange=function(){load(this.files[0])};
+['dragover','dragenter'].forEach(function(e){$('drop').addEventListener(e,function(ev){ev.preventDefault();$('drop').className='on'})});
+['dragleave','drop'].forEach(function(e){$('drop').addEventListener(e,function(ev){ev.preventDefault();$('drop').className=''})});
+$('drop').addEventListener('drop',function(ev){load(ev.dataTransfer.files[0])});
+['mode','bg','zoom','px','py','q'].forEach(function(i){$(i).oninput=draw;$(i).onchange=draw});
+$('scr').onchange=function(){var a=this.value.split('x');SW=+a[0];SH=+a[1];cv.width=SW;cv.height=SH;var k=SW>SH?0.6:0.75;cv.style.width=(SW*k)+'px';cv.style.height=(SH*k)+'px';draw()};
+$('fmt').onchange=function(){$('name').value=$('name').value.replace(/\.(png|jpg)$/i,'')+ext();draw()};
+$('q').addEventListener('input',function(){$('qv').textContent=this.value});
+$('dl').onclick=function(){if(!img){$('info').innerHTML='<span class="warn">Pick an image first.</span>';return}
+ cv.toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);var n=$('name').value||('screensaver1'+ext());if(!/\.(png|jpg)$/i.test(n))n+=ext();a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)},mime(),qual())};
+draw();
+</script></body></html>

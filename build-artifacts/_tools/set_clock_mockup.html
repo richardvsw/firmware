@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set clock mockup</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fff;--fg:#1d2024;--mute:#5b626b;--line:#d9d6cc;--acc:#1f6f5a}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--fg:#e8eaec;--mute:#9aa3ab;--line:#2f353b;--acc:#59c9a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:20px max(16px,3vw)}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mute);margin-bottom:14px;max-width:720px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row b{min-width:70px}
+button.t{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.t.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+label{display:inline-flex;gap:5px;align-items:center;margin-right:10px;cursor:pointer}
+.main{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.note{color:var(--mute);font-size:13px;max-width:430px}.note p{margin:0 0 10px}
+.scr{background:#1a1d33;border-radius:10px;border:1px solid var(--line);color:#e8eef9;font-size:13px;overflow:hidden;display:flex;flex-direction:column}
+.scr.p{width:320px;height:480px}.scr.l{width:480px;height:320px}.scr.s{width:240px;height:240px}
+.bar{background:#2a2e4d;height:36px;display:flex;align-items:center;gap:10px;padding:0 8px;flex:none}
+.bar span{background:#3a4468;border-radius:8px;padding:5px 12px}
+.body{padding:8px;display:flex;flex-direction:column;gap:8px;overflow:auto;flex:1}
+.lbl{color:#b8bee6}
+.now{background:#2a2e4d;border-radius:8px;padding:8px;text-align:center}
+.now b{display:block;font-size:26px;font-variant-numeric:tabular-nums;line-height:1.2}
+.src{font-size:12px;color:#9fd3ff}
+.flds{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.s .flds{grid-template-columns:repeat(3,1fr)}
+.f{background:#2a2e4d;border-radius:8px;display:flex;flex-direction:column;align-items:stretch;overflow:hidden;outline-offset:1px}
+.f.sel{outline:2px solid #ffd54a}
+.f button{background:#3a4468;border:0;color:#fff;font:inherit;padding:7px 0;cursor:pointer}
+.f div{text-align:center;padding:5px 0;font-size:16px;font-variant-numeric:tabular-nums}
+.f small{display:block;text-align:center;color:#b8bee6;font-size:10px;padding-top:3px}
+.btn{background:#3a4468;border:0;border-radius:8px;color:#fff;padding:9px 12px;font:inherit;cursor:pointer;width:100%;text-align:center}
+.btn.g{background:#2f7d4f}
+.dd{background:#e8eaf6;color:#1f2937;border-radius:8px;padding:8px 10px;width:100%;border:0;font:inherit}
+.ok{color:#8fe0a8;min-height:18px}
+.l .body{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+.l .body .full{grid-column:1/3}
+</style></head><body>
+<h1>Set clock</h1>
+<div class="sub">Mockup only, nothing is in the firmware. A new entry in Advanced settings that shows the GPS time and sets the clock from it. The times below are the PC's, as sample data.</div>
+<div class="row"><b>Screen</b><button class="t on" data-s="p">portrait</button><button class="t" data-s="l">landscape</button><button class="t" data-s="s">square</button></div>
+<div class="row"><b>Clock now</b><button class="t on" data-src="Not set">not set</button><button class="t" data-src="GPS">from GPS</button><button class="t" data-src="NTP">from NTP</button><button class="t" data-src="By hand">by hand</button></div>
+<div class="row"><b>GPS</b><button class="t on" data-gps="fix">time received</button><button class="t" data-gps="search">searching</button><button class="t" data-gps="off">GPS off</button></div>
+<div class="row"><b>Wi-Fi</b><button class="t on" data-wifi="on">connected</button><button class="t" data-wifi="down">not connected</button><button class="t" data-wifi="off">Wi-Fi off</button></div>
+<div class="row"><b>Add</b><label><input type="checkbox" id="cMan"> set by hand (fields)</label><label><input type="checkbox" id="cTz"> time zone row</label></div>
+<div class="main"><div id="scr"></div>
+<div class="note">
+<p><b>Now</b> the time the node is using, ticking, and where it came from: not set, set by hand, GPS or phone.</p>
+<p><b>GPS time</b> the UTC time the GPS module is sending now, with how old it is and how many satellites. With no fix it shows dashes and says why: searching, or GPS switched off.</p>
+<p><b>Use GPS time</b> sets the clock from it at once. The firmware also does this by itself whenever a GPS time arrives, so the button is for a GPS that is off or in power saving, or to force a sync. It is greyed and explains itself when there is no GPS time.</p>
+<p><b>NTP server</b> the address the node asks for the time over Wi-Fi, like the Network page of the Android app. It starts at the default and is saved when changed. <b>Sync from NTP</b> asks it once and sets the clock; it needs Wi-Fi connected and says so when it is not.</p>
+<p><b>Set by hand</b> optional extra, off by default: the fields and the Set clock button, for boards with no GPS. A GPS time later replaces a hand-set time. The time is lost at power off on boards without a battery-backed RTC.</p>
+<p><b>Time zone row</b> optional: the offset from UTC in hours. Without it the clock page shows UTC unless a time zone is already set in the node's settings.</p>
+</div></div>
+<script>
+var d=new Date(),st={s:'p',gps:'fix',wifi:'on',ntp:'meshtastic.pool.ntp.org',src:'Not set',sel:2,y:d.getFullYear(),mo:d.getMonth()+1,da:d.getDate(),h:d.getHours(),mi:d.getMinutes(),tz:7,msg:''};
+var F=[['y','year',2024,2099],['mo','month',1,12],['da','day',1,31],['h','hour',0,23],['mi','min',0,59]];
+function dim(){return new Date(st.y,st.mo,0).getDate()}
+function clamp(){if(st.da>dim())st.da=dim()}
+function p2(n){return(n<10?'0':'')+n}
+function draw(){var s=document.getElementById('scr'),tz=cTz.checked,man=cMan.checked;
+ s.className='scr '+st.s;
+ var now=new Date(),shown=st.src==='Not set'?'--:--:--':p2(now.getHours())+':'+p2(now.getMinutes())+':'+p2(now.getSeconds());
+ var flds=F.map(function(f,i){var v=st[f[0]];return'<div class="f'+(st.sel===i?' sel':'')+'" data-i="'+i+'"><button data-d="1">+</button><div>'+(f[0]==='y'?v:p2(v))+'</div><button data-d="-1">&minus;</button><small>'+f[1]+'</small></div>'}).join('');
+ var tzr=tz?'<div class="full"><div class="lbl">Time zone</div><select class="dd" id="tz">'+[-8,-5,0,1,2,3,5.5,7,8,9,10].map(function(z){return'<option value="'+z+'"'+(z===st.tz?' selected':'')+'>UTC'+(z>=0?'+':'')+z+'</option>'}).join('')+'</select></div>':'';
+ s.innerHTML='<div class="bar"><span>&lt;</span>Set clock</div><div class="body">'+
+  '<div class="now full"><span class="lbl">Time now</span><b id="clk">'+shown+'</b><span class="src">source: '+st.src+'</span></div>'+
+  '<div class="now full"><span class="lbl">GPS time (UTC)</span><b id="gt">'+(st.gps==='fix'?gpsT():'--:--:--')+'</b><span class="src">'+(st.gps==='fix'?'2 min ago, 7 satellites':st.gps==='search'?'searching for satellites':'GPS is switched off')+'</span></div>'+
+  '<div class="full"><button class="btn g" id="useg"'+(st.gps==='fix'?'':' style="opacity:.45"')+'>Use GPS time</button></div>'+
+  '<div class="full"><div class="lbl">NTP server</div><input class="dd" id="ntp" value="'+st.ntp+'"><div class="src" style="margin:3px 0 6px">Wi-Fi: '+(st.wifi==='on'?'connected':st.wifi==='down'?'not connected':'off')+'</div><button class="btn g" id="sntp"'+(st.wifi==='on'?'':' style="opacity:.45"')+'>Sync from NTP</button></div>'+
+  (man?'<div class="full"><div class="lbl">Or set by hand</div><div class="flds">'+flds+'</div></div>':'')+tzr+
+  (man?'<div class="full"><button class="btn" id="set">Set clock</button></div>':'')+'<div class="ok full">'+st.msg+'</div></div>';
+ [].forEach.call(s.querySelectorAll('.f'),function(el){var i=+el.dataset.i;
+  el.onclick=function(){st.sel=i;draw()};
+  [].forEach.call(el.querySelectorAll('button'),function(b){b.onclick=function(e){e.stopPropagation();var f=F[i],dir=+b.dataset.d,v=st[f[0]]+dir,mx=f[0]==='da'?dim():f[3];
+    if(v>mx)v=f[2];if(v<f[2])v=mx;st[f[0]]=v;clamp();st.sel=i;st.msg='';draw()}})});
+ var t=s.querySelector('#tz');if(t)t.onchange=function(){st.tz=+this.value};
+ var u=s.querySelector('#useg');if(u)u.onclick=function(){if(st.gps==='fix'){st.src='GPS';st.msg='Clock set from GPS: '+gpsT()+' UTC'}else st.msg=st.gps==='off'?'GPS is off, switch it on in the GPS settings':'No GPS time yet, wait for a fix';draw()};
+ var nt=s.querySelector('#ntp');if(nt)nt.onchange=function(){st.ntp=this.value};
+ var sn=s.querySelector('#sntp');if(sn)sn.onclick=function(){if(st.wifi==='on'){st.src='NTP';st.msg='Clock set from '+st.ntp+': '+gpsT()+' UTC'}else st.msg=st.wifi==='off'?'Wi-Fi is off, switch it on in the network settings':'Wi-Fi is not connected, no NTP server reachable';draw()};
+ var sb=s.querySelector('#set');if(sb)sb.onclick=function(){st.src='By hand';st.msg='Clock set to '+st.y+'-'+p2(st.mo)+'-'+p2(st.da)+' '+p2(st.h)+':'+p2(st.mi)+':00';draw()}}
+function gpsT(){var n=new Date();return p2(n.getUTCHours())+':'+p2(n.getUTCMinutes())+':'+p2(n.getUTCSeconds())}
+[].forEach.call(document.querySelectorAll('[data-gps]'),function(b){b.onclick=function(){st.gps=b.dataset.gps;[].forEach.call(document.querySelectorAll('[data-gps]'),function(x){x.className='t'+(x===b?' on':'')});st.msg='';draw()}});
+[].forEach.call(document.querySelectorAll('[data-wifi]'),function(b){b.onclick=function(){st.wifi=b.dataset.wifi;[].forEach.call(document.querySelectorAll('[data-wifi]'),function(x){x.className='t'+(x===b?' on':'')});st.msg='';draw()}});
+cMan.onchange=draw;
+[].forEach.call(document.querySelectorAll('[data-s]'),function(b){b.onclick=function(){st.s=b.dataset.s;[].forEach.call(document.querySelectorAll('[data-s]'),function(x){x.className='t'+(x===b?' on':'')});draw()}});
+[].forEach.call(document.querySelectorAll('[data-src]'),function(b){b.onclick=function(){st.src=b.dataset.src;[].forEach.call(document.querySelectorAll('[data-src]'),function(x){x.className='t'+(x===b?' on':'')});draw()}});
+cTz.onchange=draw;
+setInterval(function(){var g=document.getElementById('gt');if(g&&st.gps==='fix')g.textContent=gpsT();var c=document.getElementById('clk');if(c&&st.src!=='Not set'){var n=new Date();c.textContent=p2(n.getHours())+':'+p2(n.getMinutes())+':'+p2(n.getSeconds())}},1000);
+draw();
+</script></body></html>

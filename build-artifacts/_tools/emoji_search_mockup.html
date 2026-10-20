@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emoji search mockup</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f1efe8;margin:0;padding:24px;color:#222}
+button{padding:6px 12px;margin-right:8px;border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer}
+.wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:12px}
+#dev{width:320px;height:480px;flex:none;background:#5b6fae;border-radius:6px;position:relative;overflow:hidden;border:6px solid #cfcfca}
+</style></head><body>
+<h3>Emoji search (mockup, 320x480 screen)</h3>
+<button id="m1">1. Search tab</button><button id="m2">2. Colon suggestions</button>
+<div class="wrap">
+<div id="dev">
+<div style="height:30px;background:#9bc4de;display:flex;align-items:center;padding:0 8px;font-size:13px;color:#fff">LongFast<span style="margin-left:auto;font-size:11px">93%</span></div>
+<div style="position:absolute;top:30px;left:0;right:0;height:180px;padding:10px 8px;background:linear-gradient(#6c7dbb,#3f4a86);font-size:12px;color:#fff"><div style="float:right;background:#7d8ccb;border:1px solid #c9d2f2;border-radius:6px;padding:4px 8px">18:19 Makasi manis</div></div>
+<div id="msg" style="position:absolute;left:6px;right:40px;top:212px;height:24px;background:#f4f6fb;border-radius:6px;font-size:13px;color:#1f2937;padding:3px 6px;overflow:hidden;white-space:nowrap"></div>
+<div id="strip" style="position:absolute;left:0;right:0;top:242px;height:34px;background:#dfe3ee;border-top:1px solid #c6cbd6;border-bottom:1px solid #c6cbd6;display:flex;align-items:center;font-size:18px;overflow:hidden"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:163px;background:#e8ebf1;padding:6px 3px 0;box-sizing:border-box"><div id="kb" style="display:grid;grid-template-columns:repeat(20,1fr);grid-auto-rows:33px;gap:3px"></div></div>
+</div>
+<div style="flex:1;min-width:200px"><p id="hint" style="font-size:14px;color:#555"></p>
+<p style="font-size:13px;color:#555">Names are a demo list of about 70 emoji. The real build would carry a name for every one of the 234.</p></div>
+</div>
+<script>
+var D=[[0x1F600,'grinning face smile happy'],[0x1F602,'tears of joy laugh lol funny'],[0x1F642,'slight smile'],[0x1F609,'wink'],[0x1F60D,'heart eyes love'],[0x1F622,'crying sad tear'],[0x1F62E,'surprised wow shock'],[0x1F60E,'cool sunglasses'],[0x1F621,'angry mad'],[0x1F914,'thinking hmm'],[0x1F44D,'thumbs up like ok yes'],[0x1F44E,'thumbs down dislike no'],[0x1F44B,'wave hello hi bye'],[0x1F64F,'pray thanks please'],[0x1F44C,'ok hand perfect'],[0x270C,'victory peace'],[0x1F4AA,'strong muscle flex'],[0x2764,'red heart love'],[0x1F389,'party popper celebrate'],[0x1F37A,'beer drink'],[0x2615,'coffee hot drink'],[0x1F525,'fire hot lit'],[0x2B50,'star'],[0x2705,'check done yes'],[0x274C,'cross no wrong'],[0x26A0,'warning caution'],[0x2753,'question'],[0x1F4CD,'pin location place'],[0x1F50B,'battery power'],[0x1F4E1,'antenna satellite signal'],[0x1F697,'car drive'],[0x1F3E0,'house home'],[0x26F0,'mountain hill'],[0x1F436,'dog puppy'],[0x1F431,'cat kitten'],[0x1F987,'bat'],[0x1F995,'dinosaur'],[0x1F355,'pizza food'],[0x1F354,'burger food'],[0x1F382,'birthday cake'],[0x1F381,'gift present'],[0x1F680,'rocket launch'],[0x1F308,'rainbow'],[0x1F31E,'sun sunny'],[0x1F319,'moon night'],[0x26A1,'lightning bolt power'],[0x2614,'umbrella rain'],[0x2744,'snow cold'],[0x1F30A,'wave sea ocean'],[0x1F512,'lock secure'],[0x1F514,'bell alert'],[0x1F4F1,'phone mobile'],[0x1F4BB,'laptop computer'],[0x23F0,'alarm clock time'],[0x1F4A1,'light bulb idea'],[0x1F4A9,'poop'],[0x1F480,'skull dead'],[0x1F47B,'ghost'],[0x1F6A8,'siren emergency'],[0x1F4AC,'speech chat message'],[0x1F4AF,'hundred perfect'],[0x1F52A,'knife'],[0x1F91D,'handshake deal'],[0x1F44F,'clap applause'],[0x1F64C,'raised hands hooray'],[0x1F9ED,'compass navigate'],[0x26FA,'tent camping'],[0x2708,'airplane flight']];
+var mode=1,q='',msg='Hello ',rows=['qwertyuiop','asdfghjkl','zxcvbnm'];
+var strip=document.getElementById('strip'),msgEl=document.getElementById('msg'),kb=document.getElementById('kb'),hint=document.getElementById('hint');
+function find(t){t=t.toLowerCase().trim();if(!t)return[];var w=t.split(/\s+/);return D.filter(function(e){var n=e[1].split(' ');return w.every(function(x){return n.some(function(y){return y.indexOf(x)===0;});});});}
+function term(){if(mode===1)return q;var m=msg.match(/:([a-z ]*)$/);return m?m[1]:'';}
+function note(t){var h=document.createElement('div');h.style.cssText='font-size:12px;color:#5b6b84';h.textContent=t;strip.appendChild(h);}
+function render(){msgEl.textContent=msg;var t=term(),r=find(t);strip.innerHTML='';
+var lab=document.createElement('div');lab.style.cssText='padding:0 8px;font-size:13px;color:#1f2937;white-space:nowrap;min-width:78px';lab.textContent=mode===1?('search: '+q):'suggest';strip.appendChild(lab);
+if(!t&&mode===2)note('type : and a name');else if(t&&!r.length)note('no match');
+r.slice(0,8).forEach(function(e){var b=document.createElement('div');b.style.cssText='width:30px;text-align:center;cursor:pointer';b.textContent=String.fromCodePoint(e[0]);b.title=e[1];b.onclick=function(){pick(e[0]);};strip.appendChild(b);});
+if(r.length>8)note('+'+(r.length-8));
+hint.textContent=mode===1?'Tap letters to search by name, tap a result to add it to the message':'Type a colon and a name in the message, matches appear above the keyboard';}
+function pick(cp){var ch=String.fromCodePoint(cp);if(mode===1){msg+=ch;q='';}else{msg=msg.replace(/:[a-z ]*$/,ch);}render();}
+function key(c){if(mode===1)q+=c;else msg+=c;render();}
+function back(){if(mode===1)q=q.slice(0,-1);else msg=msg.slice(0,-1);render();}
+function mk(t,span,fn,bg){var d=document.createElement('div');d.style.cssText='grid-column:span '+span+';display:flex;align-items:center;justify-content:center;font-size:15px;color:#1f2937;border-radius:4px;cursor:pointer;background:'+(bg||'#f8f9fc');d.textContent=t;d.onclick=fn;kb.appendChild(d);}
+rows.forEach(function(r,i){if(i===1){var s=document.createElement('div');s.style.gridColumn='span 1';kb.appendChild(s);}r.split('').forEach(function(c){mk(c,2,function(){key(c);});});if(i===1){var s2=document.createElement('div');s2.style.gridColumn='span 1';kb.appendChild(s2);}});
+mk('↑',3,function(){},'#d5d9e3');mk('⌨',3,function(){},'#d5d9e3');mk('space',8,function(){key(' ');});mk('⌫',3,back,'#d5d9e3');mk('✓',3,function(){},'#d5d9e3');
+function setMode(m){mode=m;q=m===1?'fi':'';msg=m===1?'Hello ':'Hello :fi';render();}
+document.getElementById('m1').onclick=function(){setMode(1);};document.getElementById('m2').onclick=function(){setMode(2);};
+setMode(1);
+</script></body></html>

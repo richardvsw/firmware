@@ -1,0 +1,42 @@
+﻿Processing RiV_mesh-tab-st7796 (board: esp32s3box; platform: 
+https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip; framework: arduino)
+--------------------------------------------------------------------------------
+Tool Manager: Installing https://github.com/espressif/arduino-esp32/releases/download/3.3.12/esp32-core-3.3.12.tar.xz
+Unpacking 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%
+Tool Manager: framework-arduinoespressif32@3.3.12 has been installed!
+Verbose mode can be enabled via `-v, --verbose` option
+PROGNAME: firmware-RiV_mesh-tab-st7796-2.8.2.9f4d047
+ESP32_FS_IMAGE_NAME: littlefs-RiV_mesh-tab-st7796-2.8.2.9f4d047
+MUI-EXTRAS: all patch anchors found
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/esp32s3box.html
+PLATFORM: Espressif 32 (55.3.312) > Espressif ESP32-S3-Box
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 16MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 3.3.12 
+ - framework-espidf @ 3.50505.0 (5.5.5) 
+ - tool-cmake @ 4.0.3 
+ - tool-cppcheck @ 2.20.1 
+ - tool-esp-rom-elfs @ 2026.5.28 
+ - tool-esptoolpy @ 5.4.0 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-ninja @ 1.13.1 
+ - tool-openocd-esp32 @ 2.1200.20260703 (12.0) 
+ - tool-scons @ 4.41101.0 (4.11.1) 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+*** Compile Arduino IDF libs for RiV_mesh-tab-st7796 ***
+pio.exe : Error: Missing framework-arduinoespressif32-libs package
+At D:\Hobby\Program\Meshtastic\firmware\build_v33.ps1:4 char:1
++ & $pio run -e $e 2>&1 | Out-File -Encoding utf8 "build_v33_$e.log"
++ ~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error: Missing ...32-libs package:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+========================= [FAILED] Took 21.00 seconds =========================
+
+Environment          Status    Duration
+-------------------  --------  ------------
+RiV_mesh-tab-st7796  FAILED    00:00:21.005
+==================== 1 failed, 0 succeeded in 00:00:21.005 ====================

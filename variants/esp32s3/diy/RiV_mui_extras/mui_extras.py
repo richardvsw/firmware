@@ -1599,8 +1599,6 @@ def main():
              "            THIS->showKeyboard(ta);\n"
              "        });\n")
 
-    # DISABLE_MUI_PROGRAMMING_MODE only silenced the notice of the packet API, a tap on the boot logo still entered programming mode
-    # (the hold time is checked against a start that is only set by a long press). With the flag a tap or a hold just ends the boot logo.
     edit(tft,
          "    if (state <= MeshtasticView::eBootScreenDone && state != MeshtasticView::eWaitingForReboot) {\n        enterProgrammingMode();\n    }\n",
          "#ifndef DISABLE_MUI_PROGRAMMING_MODE\n    if (state == MeshtasticView::eEnterProgrammingMode) {\n        enterProgrammingMode();\n    }\n#endif\n",
@@ -1617,11 +1615,6 @@ def main():
          "            lv_obj_add_flag(objects.boot_logo_arc, LV_OBJ_FLAG_HIDDEN);\n            THIS->state = MeshtasticView::eBootScreenDone;\n        }\n    } else if (event_code == LV_EVENT_LONG_PRESSED) {",
          "            lv_obj_add_flag(objects.boot_logo_arc, LV_OBJ_FLAG_HIDDEN);\n            THIS->state = MeshtasticView::eBootScreenDone;\n            if (objects.main_screen)\n                lv_screen_load_anim(objects.main_screen, LV_SCR_LOAD_ANIM_NONE, 0, 0, false);\n        }\n    } else if (event_code == LV_EVENT_LONG_PRESSED) {",
          "replace")
-    edit(tft, "        if (millis() - start > 800) {\n            THIS->state = MeshtasticView::eEnterProgrammingMode;\n            THIS->enterProgrammingMode();\n        } else {\n",
-         "#ifdef DISABLE_MUI_PROGRAMMING_MODE\n        if (false) {\n#else\n        if (millis() - start > 800) {\n#endif\n            THIS->state = MeshtasticView::eEnterProgrammingMode;\n            THIS->enterProgrammingMode();\n        } else {\n", "replace")
-    edit(tft, "        THIS->state = MeshtasticView::eEnterProgrammingMode;\n        THIS->enterProgrammingMode();\n    }\n    lv_obj_remove_event_cb(objects.boot_logo_button, ui_event_LogoButton);\n",
-         "#ifdef DISABLE_MUI_PROGRAMMING_MODE\n        THIS->state = MeshtasticView::eBootScreenDone;\n#else\n        THIS->state = MeshtasticView::eEnterProgrammingMode;\n        THIS->enterProgrammingMode();\n#endif\n    }\n    lv_obj_remove_event_cb(objects.boot_logo_button, ui_event_LogoButton);\n", "replace")
-
     # a received message wakes the screen for 8 seconds
     if "wake" in feat:
         drvbase_text = read(drvbase)[0] if os.path.exists(drvbase) else ""

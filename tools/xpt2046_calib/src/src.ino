@@ -7,11 +7,27 @@
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 
+#ifndef CALIB_PANEL
+#define CALIB_PANEL ILI9341
+#endif
+#ifndef CALIB_PANEL_W
+#define CALIB_PANEL_W 240
+#endif
+#ifndef CALIB_PANEL_H
+#define CALIB_PANEL_H 320
+#endif
+#ifndef CALIB_OFFSET_ROT
+#define CALIB_OFFSET_ROT 1
+#endif
+
+#define _PANEL_CONCAT(A,B) A##B
+#define _PANEL_CLASS(P) _PANEL_CONCAT(lgfx::Panel_,P)
+
 class LGFX : public lgfx::LGFX_Device {
-    lgfx::Panel_ILI9341  _panel;
-    lgfx::Bus_SPI        _bus;
-    lgfx::Light_PWM      _light;
-    lgfx::Touch_XPT2046  _touch;
+    _PANEL_CLASS(CALIB_PANEL) _panel;
+    lgfx::Bus_SPI             _bus;
+    lgfx::Light_PWM           _light;
+    lgfx::Touch_XPT2046       _touch;
 public:
     LGFX() {
         { auto cfg = _bus.config();
@@ -21,8 +37,9 @@ public:
           _bus.config(cfg); _panel.setBus(&_bus); }
         { auto cfg = _panel.config();
           cfg.pin_cs=15; cfg.pin_rst=3; cfg.pin_busy=-1;
-          cfg.panel_width=240; cfg.panel_height=320; cfg.offset_rotation=1;
-          cfg.readable=true; cfg.invert=false; cfg.rgb_order=false;
+          cfg.panel_width=CALIB_PANEL_W; cfg.panel_height=CALIB_PANEL_H;
+          cfg.offset_rotation=CALIB_OFFSET_ROT;
+          cfg.readable=false; cfg.invert=false; cfg.rgb_order=false;
           cfg.dlen_16bit=false; cfg.bus_shared=true; _panel.config(cfg); }
         { auto cfg = _light.config();
           cfg.pin_bl=4; cfg.invert=false; cfg.freq=44100; cfg.pwm_channel=7;
@@ -30,9 +47,8 @@ public:
         { auto cfg = _touch.config();
           cfg.spi_host=SPI2_HOST; cfg.freq=1000000;
           cfg.pin_cs=5; cfg.pin_sclk=12; cfg.pin_mosi=11; cfg.pin_miso=13;
-          // Wide range for reliable detection — firmware space remapped in code
           cfg.x_min=0; cfg.x_max=4095; cfg.y_min=0; cfg.y_max=4095;
-          cfg.pin_int=6; cfg.pin_rst=-1; cfg.offset_rotation=0;
+          cfg.pin_int=-1; cfg.pin_rst=-1; cfg.offset_rotation=0;
           _touch.config(cfg); _panel.setTouch(&_touch); }
         setPanel(&_panel);
     }

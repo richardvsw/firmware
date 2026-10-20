@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screensaver stickman mockup</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fff;--fg:#1d2024;--mute:#5b626b;--line:#d9d6cc;--acc:#1f6f5a}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1d2125;--fg:#e8eaec;--mute:#9aa3ab;--line:#2f353b;--acc:#59c9a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:20px max(16px,3vw)}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mute);margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.row b{min-width:84px}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+canvas{background:#000;border-radius:10px;border:1px solid var(--line);max-width:100%}
+.main{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:12px}
+.grid figure{margin:0}.grid figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+.note{color:var(--mute);font-size:13px;max-width:520px}
+</style></head><body>
+<h1>Screensaver with stickmen</h1>
+<div class="sub">Mockup only, nothing is in the firmware. Pick a clock style, a scene and a screen shape, or open the combo grid.</div>
+
+<div class="row"><b>Clock</b><span id="gClock"></span></div>
+<div class="row"><b>Scene</b><span id="gScene"></span></div>
+<div class="row"><b>Screen</b><span id="gScreen"></span></div>
+<div class="row"><b>View</b><button id="bSingle" class="on">One screen</button><button id="bGrid">All combos</button></div>
+
+<div id="single" class="main">
+  <canvas id="cv"></canvas>
+  <div class="note">
+    <p><b>Clock</b> digital, analog, both, or none (scene only).</p>
+    <p><b>Scene</b> a stickman walks, one chases another, or two fight. Drawn with lines and circles from code, no image files. Each scene runs only while the node is plugged in, and the backlight dims as usual.</p>
+    <p>The clock keeps its dark backing so it stays readable over the scene or over a picture.</p>
+  </div>
+</div>
+<div id="gridView" class="grid" hidden></div>
+
+<script>
+var CLOCKS=['digital','analog','both','none'],SCENES=['none','walk','chase','fight'];
+var SCREENS={portrait:[320,480],landscape:[480,320],square:[240,240]};
+var st={clock:'both',scene:'chase',screen:'portrait'};
+function chips(id,list,key){var el=document.getElementById(id);list.forEach(function(v){var b=document.createElement('button');b.textContent=v;b.dataset.v=v;b.onclick=function(){st[key]=v;sync()};el.appendChild(b)})}
+chips('gClock',CLOCKS,'clock');chips('gScene',SCENES,'scene');chips('gScreen',Object.keys(SCREENS),'screen');
+function sync(){['gClock','gScene','gScreen'].forEach(function(id,i){var key=['clock','scene','screen'][i];[].forEach.call(document.getElementById(id).children,function(b){b.className=b.dataset.v===st[key]?'on':''})});sizeMain()}
+var cv=document.getElementById('cv'),cx=cv.getContext('2d');
+function sizeMain(){var s=SCREENS[st.screen];cv.width=s[0];cv.height=s[1]}
+
+function stick(c,x,y,h,ph,mode,col){
+  // x,y = feet position, h = height, ph = phase in radians, mode: walk | punch | stand
+  var u=h/10;c.strokeStyle=col;c.fillStyle=col;c.lineWidth=Math.max(2,u*0.55);c.lineCap='round';
+  var hipY=y-4.2*u,shY=y-7.6*u,sw=Math.sin(ph),sw2=Math.sin(ph+Math.PI);
+  c.beginPath();c.moveTo(x,hipY);c.lineTo(x,shY);c.stroke();
+  c.beginPath();c.arc(x,y-8.8*u,1.25*u,0,6.3);c.stroke();
+  function limb(x0,y0,a1,l1,a2,l2){var x1=x0+Math.sin(a1)*l1,y1=y0+Math.cos(a1)*l1;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.lineTo(x1+Math.sin(a2)*l2,y1+Math.cos(a2)*l2);c.stroke()}
+  var k=(mode==='stand')?0:1;
+  limb(x,hipY,sw*0.7*k,2.2*u,sw*0.7*k-0.6*k*(sw>0?0:1),2.1*u);
+  limb(x,hipY,sw2*0.7*k,2.2*u,sw2*0.7*k-0.6*k*(sw2>0?0:1),2.1*u);
+  if(mode==='punch'){var p=Math.max(0,Math.sin(ph*0.5));limb(x,shY,1.2+p*0.3,1.4*u,1.55,1.1*u+p*1.5*u);limb(x,shY,0.2,1.3*u,0.9,1.2*u)}
+  else{limb(x,shY,sw2*0.8*k,1.6*u,sw2*0.8*k+0.5,1.5*u);limb(x,shY,sw*0.8*k,1.6*u,sw*0.8*k+0.5,1.5*u)}
+}
+function scene(c,x0,y0,w,h,t){
+  if(st.scene==='none')return;
+  var gy=y0+h-6,fh=Math.min(h*0.8,70);
+  c.strokeStyle='#3a4a6a';c.lineWidth=2;c.beginPath();c.moveTo(x0+6,gy);c.lineTo(x0+w-6,gy);c.stroke();
+  var sp=Math.PI*2*t*1.6;
+  if(st.scene==='walk'){var px=x0+30+((t*40)%(w-60));stick(c,px,gy,fh,sp,'walk','#e8eef9')}
+  else if(st.scene==='chase'){var L=w-70,pos=(t*55)%(L+60);var fx=x0+30+pos,cx2=fx-46;
+    if(fx<x0+w-20)stick(c,Math.min(fx,x0+w-20),gy,fh,sp,'walk','#f2c14e');
+    stick(c,Math.max(x0+20,cx2),gy,fh,sp*0.96,'walk','#e0534a');
+    if(pos>L+55){}}
+  else if(st.scene==='fight'){var cxm=x0+w/2,g=fh*0.55;
+    stick(c,cxm-g,gy,fh,t*9,'punch','#f2c14e');stick(c,cxm+g,gy,fh,t*9+Math.PI*2,'punch','#e0534a');
+    var hit=Math.sin(t*9*0.5);if(hit>0.9){c.fillStyle='#fff';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText('POW',cxm,gy-fh*0.9)}}
+}
+function analog(c,cx0,cy0,r,now){
+  c.fillStyle='rgba(0,0,0,.67)';c.beginPath();c.arc(cx0,cy0,r,0,6.3);c.fill();
+  c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=3;c.beginPath();c.arc(cx0,cy0,r,0,6.3);c.stroke();
+  c.lineWidth=2;for(var i=0;i<12;i++){var a=i*Math.PI/6,l=i%3?0.08:0.15;c.beginPath();c.moveTo(cx0+Math.sin(a)*r*(1-l),cy0-Math.cos(a)*r*(1-l));c.lineTo(cx0+Math.sin(a)*r*0.94,cy0-Math.cos(a)*r*0.94);c.stroke()}
+  var s=now.getSeconds(),m=now.getMinutes()+s/60,h=now.getHours()%12+m/60;
+  function hand(a,l,w,col){c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(cx0,cy0);c.lineTo(cx0+Math.sin(a)*r*l,cy0-Math.cos(a)*r*l);c.stroke()}
+  hand(h*Math.PI/6,0.5,4,'#fff');hand(m*Math.PI/30,0.78,3,'#fff');hand(s*Math.PI/30,0.85,1.5,'#4fd0ff')
+}
+function digital(c,x,y,size,now){
+  var t=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
+  c.font='bold '+size+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+  var w=c.measureText(t).width+20;c.fillStyle='rgba(0,0,0,.55)';rr(c,x-w/2,y-size*0.62,w,size*1.24,10);c.fill();
+  c.fillStyle='#fff';c.fillText(t,x,y)
+}
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function info(c,x,y,sz,lines){c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle='#cfd6e4';c.font=sz+'px system-ui,sans-serif';lines.forEach(function(l,i){c.fillText(l,x,y+i*sz*1.45)})}
+function screen(c,w,h,o,t){
+  var g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#101a3a');g.addColorStop(1,'#05070f');c.fillStyle=g;c.fillRect(0,0,w,h);
+  var now=new Date(),land=w>h,small=!land&&h<330;
+  var both=o.clock==='both',an=o.clock==='analog'||both,dg=o.clock==='digital'||both;
+  var ad=land?Math.min(150,h-80):Math.min(190,h-140);if(ad<80)ad=80;
+  var pad=small?8:14;
+  if(!land){
+    var y=pad;
+    if(an){analog(c,w/2,y+ad/2,ad/2,now);y+=ad+8}
+    if(dg){var sz=both?28:(small?44:60);digital(c,w/2,y+sz*0.62,sz,now);y+=sz*1.3+4}
+    c.fillStyle='#cfd6e4';
+    var infoH=small?44:70,sceneH=h-y-infoH-pad;
+    if(o.clock==='none'){sceneH=h-infoH-pad*2;y=pad}
+    scene(c,pad,y,w-pad*2,Math.max(50,sceneH),t);
+    info(c,w/2,h-infoH+(small?10:18),small?12:15,['Monday, 19 Oct   plugged','12 of 12 nodes online']);
+  }else{
+    var lw=w*0.44,y2=pad;
+    if(an){analog(c,lw/2,h/2-(dg?14:0),Math.min(ad,lw-30)/2,now)}
+    if(dg){digital(c,lw/2,an?h-34:h/2,an?26:56,now)}
+    scene(c,lw+6,pad+40,w-lw-pad-6,h-150,t);
+    info(c,lw+(w-lw)/2,pad+22,15,['Monday, 19 Oct   plugged','12 of 12 nodes online']);
+  }
+}
+var t0=performance.now();
+function frame(now){
+  var t=(now-t0)/1000;
+  if(!document.getElementById('single').hidden)screen(cx,cv.width,cv.height,st,t);
+  var gv=document.getElementById('gridView');
+  if(!gv.hidden)[].forEach.call(gv.querySelectorAll('canvas'),function(cc){var o=JSON.parse(cc.dataset.o);var sc=st.scene;st.scene=o.scene;var w=cc.width,h=cc.height;screen(cc.getContext('2d'),w,h,o,t);st.scene=sc});
+  requestAnimationFrame(frame)
+}
+function buildGrid(){
+  var gv=document.getElementById('gridView');gv.innerHTML='';var s=SCREENS[st.screen];
+  SCENES.slice(1).forEach(function(sc){CLOCKS.forEach(function(ck){
+    var f=document.createElement('figure'),cc=document.createElement('canvas');cc.width=s[0];cc.height=s[1];cc.style.width='100%';
+    cc.dataset.o=JSON.stringify({clock:ck,scene:sc});f.appendChild(cc);var cap=document.createElement('figcaption');cap.textContent=sc+' + '+ck+' clock';f.appendChild(cap);gv.appendChild(f)})});
+}
+function view(grid){document.getElementById('single').hidden=grid;document.getElementById('gridView').hidden=!grid;
+  document.getElementById('bSingle').className=grid?'':'on';document.getElementById('bGrid').className=grid?'on':'';if(grid)buildGrid()}
+document.getElementById('bSingle').onclick=function(){view(false)};document.getElementById('bGrid').onclick=function(){view(true)};
+var _sync=sync;sync=function(){_sync();if(!document.getElementById('gridView').hidden)buildGrid()};
+sync();requestAnimationFrame(frame);
+</script></body></html>
