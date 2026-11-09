@@ -32,6 +32,16 @@ void copyNodeLongNameOrUnknown(char *dest, size_t destSize, const meshtastic_Nod
     strncpy(dest, name, destSize - 1);
     dest[destSize - 1] = '\0';
 }
+
+// Licensed (ham) operation has no PKI: a licensed node neither sends nor decrypts PKI packets, and the
+// handshake's third message must be PKI-encrypted, so a session could only time out.
+bool licensedRefusesKeyVerification()
+{
+    if (!owner.is_licensed)
+        return false;
+    LOG_WARN("Key verification is unavailable in licensed (ham) mode");
+    return true;
+}
 } // namespace
 
 KeyVerificationModule::KeyVerificationModule()
@@ -98,6 +108,7 @@ bool KeyVerificationModule::handleReceivedProtobuf(const meshtastic_MeshPacket &
         meshtastic_ClientNotification *cn = clientNotificationPool.allocZeroed();
         if (cn) {
             cn->level = meshtastic_LogRecord_Level_WARNING;
+            cn->type = meshtastic_ClientNotification_NotificationType_KEY_VERIFICATION_NUMBER_REQUEST;
             snprintf(cn->message, sizeof(cn->message), "Enter Security Number for Key Verification");
             cn->which_payload_variant = meshtastic_ClientNotification_key_verification_number_request_tag;
             cn->payload_variant.key_verification_number_request.nonce = currentNonce;
@@ -134,6 +145,7 @@ bool KeyVerificationModule::handleReceivedProtobuf(const meshtastic_MeshPacket &
             meshtastic_ClientNotification *cn = clientNotificationPool.allocZeroed();
             if (cn) {
                 cn->level = meshtastic_LogRecord_Level_WARNING;
+                cn->type = meshtastic_ClientNotification_NotificationType_KEY_VERIFICATION_FINAL_INCOMING;
                 snprintf(cn->message, sizeof(cn->message), "Final confirmation for incoming manual key verification %s", message);
                 cn->which_payload_variant = meshtastic_ClientNotification_key_verification_final_tag;
                 cn->payload_variant.key_verification_final.nonce = currentNonce;
@@ -155,6 +167,16 @@ bool KeyVerificationModule::handleReceivedProtobuf(const meshtastic_MeshPacket &
 bool KeyVerificationModule::sendInitialRequest(NodeNum remoteNode)
 {
     LOG_DEBUG("keyVerification start");
+    if (licensedRefusesKeyVerification()) {
+        meshtastic_ClientNotification *cn = clientNotificationPool.allocZeroed();
+        if (cn) {
+            cn->level = meshtastic_LogRecord_Level_WARNING;
+            cn->type = meshtastic_ClientNotification_NotificationType_KEY_VERIFICATION_LICENSED_UNAVAILABLE;
+            snprintf(cn->message, sizeof(cn->message), "Key verification is unavailable in licensed (ham) mode");
+            service->sendClientNotification(cn);
+        }
+        return false;
+    }
     // generate nonce
     updateState(false);
     if (currentState != KEY_VERIFICATION_IDLE) {
@@ -199,6 +221,10 @@ bool KeyVerificationModule::sendInitialRequest(NodeNum remoteNode)
 
 meshtastic_MeshPacket *KeyVerificationModule::allocReply()
 {
+    if (licensedRefusesKeyVerification()) {
+        ignoreRequest = true; // no NAK: the requester times out as it would against a busy node
+        return nullptr;
+    }
     SHA256 hash;
     NodeNum ourNodeNum = nodeDB->getNodeNum();
     updateState();
@@ -295,6 +321,7 @@ meshtastic_MeshPacket *KeyVerificationModule::allocReply()
     meshtastic_ClientNotification *cn = clientNotificationPool.allocZeroed();
     if (cn) {
         cn->level = meshtastic_LogRecord_Level_WARNING;
+        cn->type = meshtastic_ClientNotification_NotificationType_KEY_VERIFICATION_NUMBER_INFORM;
         snprintf(cn->message, sizeof(cn->message), "Incoming Key Verification.\nSecurity Number\n%03u %03u",
                  currentSecurityNumber / 1000, currentSecurityNumber % 1000);
         cn->which_payload_variant = meshtastic_ClientNotification_key_verification_number_inform_tag;
@@ -367,6 +394,7 @@ void KeyVerificationModule::processSecurityNumber(uint32_t incomingNumber)
     meshtastic_ClientNotification *cn = clientNotificationPool.allocZeroed();
     if (cn) {
         cn->level = meshtastic_LogRecord_Level_WARNING;
+        cn->type = meshtastic_ClientNotification_NotificationType_KEY_VERIFICATION_FINAL_OUTGOING;
         snprintf(cn->message, sizeof(cn->message), "Final confirmation for outgoing manual key verification %s", message);
         cn->which_payload_variant = meshtastic_ClientNotification_key_verification_final_tag;
         cn->payload_variant.key_verification_final.nonce = currentNonce;
