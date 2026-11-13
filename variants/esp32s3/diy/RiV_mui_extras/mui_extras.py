@@ -1119,10 +1119,6 @@ void TFTView_320x240::attach_failed_message_badge(lv_obj_t *panel, lv_obj_t *tex
 
     edit(tft, "/**\n * display message that has just been written and sent out\n */\nvoid TFTView_320x240::addMessage(", helpers + "/**\n * display message that has just been written and sent out\n */\nvoid TFTView_320x240::addMessage(", "replace")
 
-    # a delivery answer with request id 0 matched the newest received bubble (its panel has no request id) and framed it red
-    edit(tft, "        if (requestId == id) {\n            lv_obj_t *textLabel = panel->spec_attr->children[0];",
-         "        if (id != 0 && requestId == id) {\n            lv_obj_t *textLabel = panel->spec_attr->children[0];", "replace")
-
     old_add_switch = """    switch (status) {
     case LogMessage::eHeard:
         lv_obj_set_style_border_color(textLabel, colorYellow,
@@ -1199,6 +1195,10 @@ void TFTView_320x240::attach_failed_message_badge(lv_obj_t *panel, lv_obj_t *tex
             break;
         }"""
     edit(tft, old_handle_loop, new_handle_loop, "replace")
+
+    # a delivery answer with request id 0 matched the newest received bubble (its panel has no request id) and framed it red
+    edit(tft, "        if (requestId == id) {\n            lv_obj_t *textLabel = panel->spec_attr->children[0];",
+         "        if (id != 0 && requestId == id) {\n            lv_obj_t *textLabel = panel->spec_attr->children[0];", "replace")
 
 
 def main():
