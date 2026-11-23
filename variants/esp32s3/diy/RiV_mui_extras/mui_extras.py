@@ -45,10 +45,25 @@ MENTION_LAMBDA = """    emoji_mention_host([](const char *q, void (*cb)(const ch
 
 MESHBOT_LAMBDA = """    emoji_meshbot_host(
         [](const char *sn, const char *ln) -> uint32_t {
+            // the node number changes, the names are what identifies the bot: the long name only has to contain "meshbot"
+            // (letters and digits compared, so RiV-meshBot, [B-48] RiV meshbot and the like all match), or the short name and the
+            // long name given must both match
+            auto norm = [](const char *x, char *out, size_t n) {
+                size_t k = 0;
+                for (; x && *x && k + 1 < n; x++)
+                    if (isalnum((unsigned char)*x))
+                        out[k++] = (char)tolower((unsigned char)*x);
+                out[k] = 0;
+            };
+            char want[48], have[96];
+            norm(ln, want, sizeof(want));
             for (auto &kv : THIS->nodes) {
                 const char *s = (const char *)&(kv.second->LV_OBJ_IDX(node_lbs_idx)->user_data);
                 const char *l = lv_label_get_text(kv.second->LV_OBJ_IDX(node_lbl_idx));
-                if (sn && sn[0] && strncasecmp(s, sn, 4) == 0 && (!ln || !ln[0] || (l && strcasecmp(l, ln) == 0)))
+                norm(l, have, sizeof(have));
+                if (strstr(have, "meshbot"))
+                    return kv.first;
+                if (sn && sn[0] && strncasecmp(s, sn, 4) == 0 && want[0] && strstr(have, want))
                     return kv.first;
             }
             return 0;
@@ -535,6 +550,46 @@ extern "C" uint32_t emoji_find_node_by_name(const char *shortName, const char *l
         '    }\n'
     )
     edit(tft, "    lv_obj_clear_flag(p, LV_OBJ_FLAG_HIDDEN);\n", set_active_sb, "after")
+    # menu bar on the left (a tall button panel): the nodes list ends at the bottom of the screen, not above a bottom bar
+    edit(tft, "        if (rem_h > 60) lv_obj_set_height(objects.nodes_panel, rem_h);\n    }\n",
+         "    if (objects.nodes_panel && objects.button_panel) {\n"
+         "        lv_obj_update_layout(objects.button_panel);\n"
+         "        if (lv_obj_get_height(objects.button_panel) > lv_obj_get_width(objects.button_panel)) {\n"
+         "            int32_t left_h = (int32_t)v - lv_obj_get_y(objects.nodes_panel);\n"
+         "            if (left_h > 60)\n"
+         "                lv_obj_set_height(objects.nodes_panel, left_h);\n"
+         "        }\n"
+         "    }\n", "after")
+    # a key or the joystick unlocks the blank screen (the sleeping panel only wakes by activity once the unlock was requested)
+    edit(tft_h, "    static void ui_event_NodeButton(lv_event_t *e);\n",
+         "public:\n    static void riv_wake_request_impl(void);\nprotected:\n", "after")
+    edit(tft, "void TFTView_320x240::ui_event_KeyboardButton(lv_event_t *e)\n{",
+         "void TFTView_320x240::riv_wake_request_impl(void)\n{\n    if (THIS && THIS->isScreenLocked())\n        screenUnlockRequest = true;\n}\n\n"
+         "extern \"C\" void riv_wake_request(void)\n{\n    TFTView_320x240::riv_wake_request_impl();\n}\n\n", "before")
+    # closing the keyboard from a key: the message panel slides back and the focus returns to the text field
+    edit(tft_h, "    static void ui_event_NodeButton(lv_event_t *e);\n",
+         "public:\n    static void riv_hide_kb_impl(void);\nprotected:\n", "after")
+    edit(tft, "void TFTView_320x240::ui_event_KeyboardButton(lv_event_t *e)\n{",
+         "void TFTView_320x240::riv_hide_kb_impl(void)\n{\n"
+         "    lv_keyboard_set_mode(objects.keyboard, LV_KEYBOARD_MODE_TEXT_LOWER);\n"
+         "    if (kbdSlideState == eKbdShown) {\n"
+         "        THIS->hideKeyboard(objects.messages_panel);\n"
+         "        return;\n"
+         "    }\n"
+         "    lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);\n"
+         "    lv_group_set_editing(lv_group_get_default(), false);\n"
+         "    lv_obj_t *kta = lv_keyboard_get_textarea(objects.keyboard);\n"
+         "    if (kta)\n"
+         "        lv_group_focus_obj(kta);\n"
+         "}\n\n"
+         "extern \"C\" void riv_hide_keyboard(void)\n{\n    TFTView_320x240::riv_hide_kb_impl();\n}\n\n", "before")
+    # the search bar follows the nodes list when a menu bar on the left takes the first columns
+    edit(tft, "            lv_obj_clear_flag(g_node_search_bar, LV_OBJ_FLAG_HIDDEN);\n",
+         "            lv_obj_update_layout(objects.nodes_panel);\n"
+         "            if (lv_obj_get_x(objects.nodes_panel) > 0) {\n"
+         "                lv_obj_set_x(g_node_search_bar, lv_obj_get_x(objects.nodes_panel));\n"
+         "                lv_obj_set_width(g_node_search_bar, lv_obj_get_width(objects.nodes_panel));\n"
+         "            }\n", "after")
 
     hotfix_extras = (
         '    // Responsive scaling for all settings modal dialogs:\n'
@@ -1542,6 +1597,99 @@ def main():
              "    emoji_bubble_register(msgLabel, 0);\n", "replace")
         edit(tft, "    // place message into container\n    newMessage(from, container, ch, buf);\n",
              "    // place message into container\n    emoji_chip_expect(to == UINT32_MAX);\n    newMessage(from, container, ch, buf);\n", "replace")
+        # the same call with the chat hint block in between (the hint patch runs first on a library that was patched before)
+        edit(tft, "    newMessage(from, container, ch, buf);\n    {\n        uint32_t ci = (to == UINT32_MAX || from == 0) ? ch : from;\n",
+             "    emoji_chip_expect(to == UINT32_MAX);\n", "before")
+        # the group bubbles redraw their name line: the view lends its node list for the names, and tells when a node is added
+        edit(tft, 'extern "C" void emoji_chip_expect(bool);\n',
+             'extern "C" void emoji_names_host(bool (*)(uint32_t, char *, size_t, char *, size_t));\n'
+             'extern "C" void emoji_names_node_changed(uint32_t) __attribute__((weak));\n', "after")
+        edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n",
+             "    emoji_names_host([](uint32_t num, char *s, size_t sn, char *l, size_t lnn) -> bool {\n"
+             "        auto it = THIS->nodes.find(num);\n"
+             "        if (it == THIS->nodes.end() || !it->second)\n"
+             "            return false;\n"
+             "        const char *ud = (const char *)&(it->second->LV_OBJ_IDX(node_lbs_idx)->user_data);\n"
+             "        size_t k = 0;\n"
+             "        for (; k < 4 && k + 1 < sn && ud[k]; k++)\n"
+             "            s[k] = ud[k];\n"
+             "        s[k] = 0;\n"
+             "        const char *ll = lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx));\n"
+             "        snprintf(l, lnn, \"%s\", ll ? ll : \"\");\n"
+             "        return true;\n"
+             "    });\n", "before")
+        edit(tft, "    emoji_tools_record_node(nodeNum, userShort, userLong, lastHeard);\n",
+             "    if (emoji_names_node_changed)\n        emoji_names_node_changed(nodeNum);\n", "after")
+        # the chat names setting covers every chat: direct messages get the sender's name in front like group messages, the view
+        # tells the bubble code how long that name is, the chat list and the chat title follow the mode too
+        edit(tft, 'extern "C" void emoji_chip_expect(bool);\n',
+             'extern "C" void emoji_chip_name_len(int);\n'
+             'extern "C" void emoji_names_format(char *, size_t, const char *, const char *);\n'
+             'extern "C" void emoji_names_chats_host(void (*)(void));\n', "after")
+        edit(tft, "    int pos = 0;\n    char buf[284]; // 237 + 4 + 40 + 2 + 1\n",
+             "    int pos = 0;\n    char buf[284]; // 237 + 4 + 40 + 2 + 1\n    int rivNameLen = -1; // length of the sender's name at the start of buf\n", "replace")
+        edit(tft, "        buf[pos++] = ' ';\n        container = channelGroup[ch];\n",
+             "        buf[pos++] = ' ';\n        rivNameLen = pos - 1;\n        container = channelGroup[ch];\n", "replace")
+        edit(tft, "    } else { // message for us\n        container = messages[from];\n    }\n",
+             "    } else { // message for us\n"
+             "        // the sender's name first, as in a group chat, so the chat names setting covers direct chats too\n"
+             "        if (from != ownNode) {\n"
+             "            auto itd = nodes.find(from);\n"
+             "            if (itd == nodes.end()) {\n"
+             "                pos += sprintf(buf, \"%04x \", from & 0xffff);\n"
+             "            } else {\n"
+             "                char *ud = (char *)&(itd->second->LV_OBJ_IDX(node_lbs_idx)->user_data);\n"
+             "                const char *ln = lv_label_get_text(itd->second->LV_OBJ_IDX(node_lbl_idx));\n"
+             "                if (emoji_long_names() && ln && ln[0]) {\n"
+             "                    while (pos < 18 && ln[pos] != 0) {\n"
+             "                        buf[pos] = ln[pos];\n"
+             "                        pos++;\n"
+             "                    }\n"
+             "                    while (pos > 0 && ln[pos] != 0 && ((unsigned char)ln[pos] & 0xC0) == 0x80)\n"
+             "                        pos--;\n"
+             "                } else {\n"
+             "                    while (pos < 4 && ud[pos] != 0) {\n"
+             "                        buf[pos] = ud[pos];\n"
+             "                        pos++;\n"
+             "                    }\n"
+             "                }\n"
+             "                buf[pos++] = ' ';\n"
+             "            }\n"
+             "            rivNameLen = pos - 1;\n"
+             "        }\n"
+             "        container = messages[from];\n"
+             "    }\n", "replace")
+        # after the older group-only call, which stays so that its own edit keeps finding itself on the next build
+        edit(tft, "    emoji_chip_expect(to == UINT32_MAX);\n",
+             "    emoji_chip_expect(rivNameLen > 0);\n    emoji_chip_name_len(rivNameLen);\n", "after")
+        edit(tft, "            sprintf(buf, \"%s: %s\", lv_label_get_text(it->second->LV_OBJ_IDX(node_lbs_idx)),\n"
+                  "                    lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx)));\n",
+             "            emoji_names_format(buf, sizeof(buf), lv_label_get_text(it->second->LV_OBJ_IDX(node_lbs_idx)),\n"
+             "                               lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx)));\n", "replace")
+        edit(tft, "        lv_label_set_text(objects.top_messages_node_label, lv_label_get_text(p->LV_OBJ_IDX(node_lbl_idx)));\n",
+             "        {\n"
+             "            char rivTitle[64];\n"
+             "            emoji_names_format(rivTitle, sizeof(rivTitle), lv_label_get_text(p->LV_OBJ_IDX(node_lbs_idx)),\n"
+             "                               lv_label_get_text(p->LV_OBJ_IDX(node_lbl_idx)));\n"
+             "            lv_label_set_text(objects.top_messages_node_label, rivTitle);\n"
+             "        }\n", "replace")
+        edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n",
+             "    emoji_names_chats_host([]() {\n"
+             "        for (auto &kv : THIS->chats) {\n"
+             "            if (kv.first < 256 || !kv.second)\n"
+             "                continue; // channels are keyed by their index, direct chats by the node number\n"
+             "            auto it = THIS->nodes.find(kv.first);\n"
+             "            if (it == THIS->nodes.end() || !it->second)\n"
+             "                continue;\n"
+             "            lv_obj_t *lbl = lv_obj_get_child(kv.second, 0);\n"
+             "            if (!lbl)\n"
+             "                continue;\n"
+             "            char b[64];\n"
+             "            emoji_names_format(b, sizeof(b), lv_label_get_text(it->second->LV_OBJ_IDX(node_lbs_idx)),\n"
+             "                               lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx)));\n"
+             "            lv_label_set_text(lbl, b);\n"
+             "        }\n"
+             "    });\n", "before")
         # group bubbles show the long name when the setting is on
         names_old = ("            char *userData = (char *)&(nodes[from]->LV_OBJ_IDX(node_lbs_idx)->user_data);\n"
                      "            while (pos < 4 && userData[pos] != 0) {\n"
@@ -1600,6 +1748,8 @@ def main():
                     "        log.write(LogMessageEnv(p.from, p.to, p.channel, time, LogMessage::eDefault, false, quotedLen,\n"
                     "                                (const uint8_t *)quoted));\n")
         edit(vc, recv_old, recv_new, "replace")
+        edit(vc, "        emoji_record_hops(pHops, p.via_mqtt);\n        view->newMessage(p.from, p.to, p.channel, quoted, time);\n",
+             "        emoji_record_rx_stats(pHops, p.via_mqtt, p.rx_snr, p.rx_rssi);\n        view->newMessage(p.from, p.to, p.channel, quoted, time);\n", "replace")
         edit(vc, "                .want_response = wantRsp}, // FIXME: traceRoute, requestPosition, remote config: true\n",
              "                .want_response = wantRsp,\n"
              "                .reply_id = emoji_send_reply_id(),\n"
@@ -1663,11 +1813,68 @@ def main():
         edit(themes_cpp, "#define THEME(COLOR) (themeColor[COLOR][theme])\n",
              '#include "themes_extra.inc"\n'
              "#define THEME(COLOR) (theme < 2 ? themeColor[COLOR][theme] : themeXform(themeColor[COLOR][0], (int)theme))\n", "replace")
-        edit(themes_cpp, "switch (theme) {", "switch (theme < 2 ? theme : eDark) {", "replace")
+        edit(themes_cpp, "switch (theme) {", "switch (theme < 2 ? theme : (themeIsLight((int)theme) ? eLight : eDark)) {", "replace")
         edit(os.path.join(UI, "include", "graphics", "view", "TFT", "Themes.h"),
-             "enum Theme { eDark, eLight, eRed };", "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple };", "replace")
+             "enum Theme { eDark, eLight, eRed };",
+             "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple, ePaper, eSky, eMidnight, eTerminal, eNord, eSakura, eHighContrast };", "replace")
         for d in ("ui_320x240", "ui_240x320"):
-            edit(os.path.join(UI, "generated", d, "screens.c"), r'_("Dark\nLight")', r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple")', "replace")
+            edit(os.path.join(UI, "generated", d, "screens.c"), r'_("Dark\nLight")',
+                 r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple\nPaper\nSky\nMidnight\nTerminal\nNord\nSakura\nHigh contrast")', "replace")
+
+        # themes 7 to 13 (Paper, Sky, Midnight, Terminal, Nord, Sakura, High contrast) have a palette of their own
+        edit(themes_cpp, "#define THEME(COLOR) (theme < 2 ? themeColor[COLOR][theme] : themeXform(themeColor[COLOR][0], (int)theme))\n",
+             "#define THEME(COLOR) (theme < 2 ? themeColor[COLOR][theme] : (theme < 7 ? themeXform(themeColor[COLOR][0], (int)theme) : themeNew(COLOR, (int)theme)))\n", "replace")
+        edit(os.path.join(UI, "include", "graphics", "view", "TFT", "Themes.h"),
+             "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple };",
+             "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple, ePaper, eSky, eMidnight, eTerminal, eNord, eSakura, eHighContrast };", "replace")
+        for d in ("ui_320x240", "ui_240x320"):
+            edit(os.path.join(UI, "generated", d, "screens.c"), r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple")',
+                 r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple\nPaper\nSky\nMidnight\nTerminal\nNord\nSakura\nHigh contrast")', "replace")
+        # the icon and label recolouring chose its colours with switch (theme) and left them unset for every theme past Light: the
+        # extra themes use the Light colours when their background is light and the Dark colours otherwise
+        if os.path.exists(themes_cpp):
+            ts, tcrlf = read(themes_cpp)
+            tn = ts
+            for a in ("switch (theme) {", "switch (theme < 2 ? theme : eDark) {"):
+                tn = tn.replace(a, "switch (theme < 2 ? theme : (themeIsLight((int)theme) ? eLight : eDark)) {")
+            if tn != ts:
+                write(themes_cpp, tn, tcrlf)
+                print("Patched", themes_cpp)
+
+    # Bahasa Indonesia (feature "indonesian"): a language pack for lv_i18n (lang_id.py) and an entry at the end of the language list
+    if "indonesian" in feat:
+        import importlib.util
+        import re as _re
+        spec = importlib.util.spec_from_file_location("riv_lang_id", os.path.join(HERE, "lang_id.py"))
+        lid = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lid)
+        i18n_c = os.path.join(UI, "locale", "lv_i18n.c")
+        if os.path.exists(i18n_c):
+            s18, c18 = read(i18n_c)
+            if "id_lang" not in s18:
+                mde = _re.search(r"static const lv_i18n_phrase_t de_singulars\[\] = \{(.*?)\n\};", s18, _re.S)
+                pairs = _re.findall(r'\{"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\}', mde.group(1)) if mde else []
+                packanchor = "const lv_i18n_language_pack_t lv_i18n_language_pack[] = {"
+                if pairs and packanchor in s18 and "&zh_cn_lang," in s18:
+                    s18 = s18.replace(packanchor, lid.c_block([k for k, v in pairs]) + "\n" + packanchor, 1)
+                    s18 = s18.replace("&zh_cn_lang,", "&zh_cn_lang, &id_lang,", 1)
+                    write(i18n_c, s18, c18)
+                    print("Patched", i18n_c)
+                else:
+                    print("MUI-EXTRAS WARNING: language pack anchor not found in lv_i18n.c")
+                    MISSES.append("lv_i18n.c: indonesian")
+        for d in ("ui_320x240", "ui_240x320"):
+            edit(os.path.join(UI, "generated", d, "screens.c"), r'Svenska\nTürkçe\nУкраїнська"',
+                 r'Svenska\nTürkçe\nУкраїнська\nBahasa Indonesia"', "replace")
+        edit(tft, "uint32_t TFTView_320x240::language2val(meshtastic_Language lang)\n{",
+             "#ifndef meshtastic_Language_INDONESIAN\n#define meshtastic_Language_INDONESIAN ((meshtastic_Language)22) // not in the protobuf, kept in the config as a number\n#endif\n"
+             "uint32_t TFTView_320x240::language2val(meshtastic_Language lang)\n{", "replace")
+        edit(tft, "    case meshtastic_Language_SIMPLIFIED_CHINESE:\n        return 20;\n    case meshtastic_Language_TRADITIONAL_CHINESE:\n        return 21;\n",
+             "    case meshtastic_Language_INDONESIAN:\n        return 20;\n    case meshtastic_Language_SIMPLIFIED_CHINESE:\n        return 23;\n    case meshtastic_Language_TRADITIONAL_CHINESE:\n        return 24;\n", "replace")
+        edit(tft, "    case 20:\n        return meshtastic_Language_SIMPLIFIED_CHINESE;\n    case 21:\n        return meshtastic_Language_TRADITIONAL_CHINESE;\n",
+             "    case 20:\n        return meshtastic_Language_INDONESIAN;\n    case 23:\n        return meshtastic_Language_SIMPLIFIED_CHINESE;\n    case 24:\n        return meshtastic_Language_TRADITIONAL_CHINESE;\n", "replace")
+        edit(tft, '    default:\n        ILOG_WARN("Language %d not implemented", lang);',
+             '    case meshtastic_Language_INDONESIAN:\n        lv_i18n_set_locale("id");\n        locale = "id_ID.UTF-8";\n        break;\n', "before")
 
     if "compose" in feat:
         themes_cpp2 = os.path.join(UI, "source", "graphics", "TFT", "Themes.cpp")
@@ -1711,6 +1918,49 @@ def main():
             tft_decl += 'extern "C" void emoji_rotate_host(void (*)(bool));\n'
             edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n",
                  "    emoji_rotate_host([](bool land) { THIS->rivSetOrientation(land); });\n", "before")
+        # the tune saved in the ringtone composer shows up as "Composer" in the original Message alert selector
+        tft_decl += ('extern "C" bool emoji_ring_custom_get(void);\n'
+                     'extern "C" void emoji_ring_custom_set(bool);\n'
+                     'extern "C" const char *emoji_ring_custom_text(void);\n')
+        # the tunes of My tunes (MAS TAB) come after the stock ringtones, one entry each; other boards keep the single "Composer"
+        edit(tft, 'extern "C" const char *emoji_ring_custom_text(void);\n',
+             'extern "C" void emoji_ring_custom_options(lv_obj_t *, int);\n'
+             'extern "C" int emoji_ring_custom_index(void);\n'
+             'extern "C" void emoji_ring_custom_pick(int);\n', "after")
+        # a library patched by an earlier build has the single "Composer" entry: turn it into the list first
+        edit(tft, "        if (lv_dropdown_get_option_count(objects.settings_ringtone_dropdown) < (uint32_t)numRingtones)\n"
+                  '            lv_dropdown_add_option(objects.settings_ringtone_dropdown, "Composer", numRingtones);\n'
+                  "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown,\n"
+                  "                                 emoji_ring_custom_get() ? numRingtones - 1 : THIS->db.uiConfig.ring_tone_id - 1);\n",
+             "        emoji_ring_custom_options(objects.settings_ringtone_dropdown, numRingtones);\n"
+             "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown,\n"
+             "                                 emoji_ring_custom_get() ? numRingtones - 1 + emoji_ring_custom_index() : THIS->db.uiConfig.ring_tone_id - 1);\n", "replace")
+        edit(tft, "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown, THIS->db.uiConfig.ring_tone_id - 1);\n",
+             "        emoji_ring_custom_options(objects.settings_ringtone_dropdown, numRingtones);\n"
+             "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown,\n"
+             "                                 emoji_ring_custom_get() ? numRingtones - 1 + emoji_ring_custom_index() : THIS->db.uiConfig.ring_tone_id - 1);\n", "replace")
+        edit(tft, "            THIS->controller->sendConfig(ringtone[silent ? 0 : tone].rtttl, THIS->ownNode);\n            THIS->db.uiConfig.ring_tone_id = tone;\n",
+             "            bool custom = tone >= numRingtones;\n"
+             "            if (!silent)\n"
+             "                emoji_ring_custom_set(custom);\n"
+             "            if (custom && !silent && emoji_ring_custom_text()[0]) {\n"
+             "                char customTune[231];\n"
+             "                strncpy(customTune, emoji_ring_custom_text(), sizeof(customTune) - 1);\n"
+             "                customTune[sizeof(customTune) - 1] = 0;\n"
+             "                THIS->controller->sendConfig(customTune, THIS->ownNode);\n"
+             "            } else {\n"
+             "                THIS->controller->sendConfig(ringtone[silent ? 0 : (custom ? THIS->db.uiConfig.ring_tone_id : tone)].rtttl,\n"
+             "                                             THIS->ownNode);\n"
+             "            }\n"
+             "            if (!custom)\n"
+             "                THIS->db.uiConfig.ring_tone_id = tone;\n", "replace")
+        # the entry picked after the stock ringtones says which of My tunes becomes the alert tune
+        edit(tft, "            bool custom = tone >= numRingtones;\n",
+             "            if (custom)\n                emoji_ring_custom_pick(tone - numRingtones);\n", "after")
+        # the on-screen keyboard can be switched off in Advanced settings (a board with real keys)
+        tft_decl += 'extern "C" bool emoji_osk_enabled(void);\n'
+        edit(tft, "void TFTView_320x240::showKeyboard(lv_obj_t *textArea)\n{\n",
+             "    if (!emoji_osk_enabled()) {\n        lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);\n        return;\n    }\n", "after")
         vc_decl += 'extern "C" void emoji_gps_record(const void *);\n'
         # renaming the node shows "Rebooting ..." but nothing asks the node to reboot, so the screen would wait for ever
         edit(tft, '                THIS->controller->sendConfig(user, THIS->ownNode);\n                THIS->notifyReboot(true);\n',
@@ -2079,6 +2329,11 @@ def main():
 
 if os.path.isdir(UI) and os.path.isdir(LV):
     main()
+    if MISSES:
+        # a library that is patched for the first time: some anchors are declarations that this pass inserts, so a second pass
+        # finds them (what the next build used to do); the patches are written to be repeated
+        MISSES[:] = []
+        main()
 
 if os.path.isdir(UI) and os.path.isdir(LV):
     if MISSES:
@@ -2153,6 +2408,13 @@ if os.path.isdir(UI) and os.path.isdir(LV):
     if os.path.exists(gps_src):
         edit(gps_src, "    new_gps->tx_gpio = _tx_gpio;\n",
              "#if defined(GPS_RX_ONLY)\n    new_gps->gnssModel = GNSS_MODEL_GENERIC_NMEA; // only the module's TX is wired, nothing answers a probe\n#endif\n", "after")
+
+    # these builds set HAS_SCREEN=0 (the UI is device-ui, not the on-screen menus), so the node threw away every "store device-ui config"
+    # message: theme, brightness, timeout and language went back to the defaults at each reboot
+    admin_src = env.subst("$PROJECT_DIR/src/modules/AdminModule.cpp")
+    if os.path.exists(admin_src):
+        edit(admin_src, '#if HAS_SCREEN\n    nodeDB->saveProto("/prefs/uiconfig.proto"',
+             '#if HAS_SCREEN || (defined(HAS_TFT) && HAS_TFT)\n    nodeDB->saveProto("/prefs/uiconfig.proto"', "replace")
 
     phone_src = env.subst("$PROJECT_DIR/src/mesh/PhoneAPI.cpp")
     if os.path.exists(phone_src):

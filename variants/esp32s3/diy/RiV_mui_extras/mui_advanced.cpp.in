@@ -3,6 +3,9 @@
 // up without the phone app.
 
 #include "lvgl.h"
+#ifdef RIV_NOTIF_SIMPLE
+#include "graphics/common/Ringtones.h" // the original MUI ringtones (ringtone[], numRingtones)
+#endif
 
 #include "meshtastic/config.pb.h"
 
@@ -4435,11 +4438,14 @@ extern "C" uint8_t emoji_buzzer_volume(void)
     }
     return g_buzVol;
 }
+static volatile bool g_buzFull = false; // the locator forces full volume while it runs
 // Duty of the tone for the volume. The buzzer is resonant (about 6.4 kHz): it is driven by the harmonics of the square wave near
 // that frequency, and those do not get weaker when the duty only shrinks from 50 % to 10 %. A pulse of fixed WIDTH does: the
 // resonant part follows sin(pi * f_res * width), so the width is chosen from the volume and the duty follows from the note.
 extern "C" float emoji_buzzer_duty(float freq)
 {
+    if (g_buzFull)
+        return 0.5f;
     uint8_t v = emoji_buzzer_volume();
     if (v >= 100)
         return 0.5f;
@@ -4456,12 +4462,21 @@ static void nt_vol_cb(lv_event_t *e)
     lv_label_set_text(g_ntVolLbl, b);
 }
 
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+#include "esp32-hal-periman.h"
+#endif
 static void tone_pin(int pin, float freq, uint32_t ms)
 {
     if (freq < 50.0f) {
         delay(ms);
         return;
     }
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+    // No hardware PWM here: taking LEDC timers for the tones left none for the backlight, and the screen stayed black after it
+    // slept. The pin only has to be a plain output; the node's RTTTL player takes it back with its own PWM when it plays.
+    if (perimanGetPinBusType(pin) != ESP32_BUS_TYPE_GPIO)
+        pinMode(pin, OUTPUT);
+#endif
     // The pitch must not depend on how long digitalWrite takes: the edges follow a time line that advances by exactly one period.
     // The high time is the half period scaled by the buzzer volume, so a lower volume keeps the pitch and only narrows the pulse.
     const float period = 1000000.0f / freq;
@@ -4663,6 +4678,132 @@ static lv_obj_t *g_ntRingDd = nullptr, *g_ntRingTa = nullptr;
 
 static int g_extPin = 48;
 
+// ---- the buzzer for the tools (Sound Signals): one tone, a pause when freq is 0 ----
+extern "C" bool emoji_buzz_ready(void)
+{
+    return g_extPin >= 0;
+}
+extern "C" void emoji_buzz_tone(float freq, uint32_t ms)
+{
+    if (g_extPin < 0 || freq < 50.0f) {
+        delay(ms);
+        return;
+    }
+    tone_pin(g_extPin, freq, ms);
+}
+extern "C" void emoji_buzz_full(bool on)
+{
+    g_buzFull = on;
+}
+
+#ifdef RIV_NOTIF_SIMPLE
+// ---- My tunes: up to 8 named tunes of your own, kept in flash (Preferences "mytunes") ----
+#define MYT_MAX 8
+static int g_mytCount = -1;
+static char g_mytName[MYT_MAX][20];
+static char g_mytTune[MYT_MAX][232];
+static int g_mytSel = -1; // the tune picked as the message alert, -1 none
+static void myt_store(void)
+{
+    Preferences p;
+    if (!p.begin("mytunes", false))
+        return;
+    p.putInt("n", g_mytCount);
+    for (int i = 0; i < MYT_MAX; i++) {
+        char kn[6], kt[6];
+        snprintf(kn, sizeof(kn), "n%d", i);
+        snprintf(kt, sizeof(kt), "t%d", i);
+        if (i < g_mytCount) {
+            p.putString(kn, g_mytName[i]);
+            p.putString(kt, g_mytTune[i]);
+        } else if (p.isKey(kn)) {
+            p.remove(kn);
+            p.remove(kt);
+        }
+    }
+    p.putInt("sel", g_mytSel);
+    p.end();
+}
+static void myt_load(void)
+{
+    if (g_mytCount >= 0)
+        return;
+    g_mytCount = 0;
+    Preferences p;
+    if (p.begin("mytunes", true)) {
+        int n = p.getInt("n", 0);
+        if (n < 0 || n > MYT_MAX)
+            n = 0;
+        for (int i = 0; i < n; i++) {
+            char kn[6], kt[6];
+            snprintf(kn, sizeof(kn), "n%d", i);
+            snprintf(kt, sizeof(kt), "t%d", i);
+            snprintf(g_mytName[i], sizeof(g_mytName[i]), "%s", p.getString(kn, "tune").c_str());
+            snprintf(g_mytTune[i], sizeof(g_mytTune[i]), "%s", p.getString(kt, "").c_str());
+        }
+        g_mytSel = p.getInt("sel", -1);
+        p.end();
+        g_mytCount = n;
+    }
+    if (g_mytCount == 0) {
+        // the single composer tune of the earlier builds becomes the first of My tunes
+        Preferences rp;
+        if (rp.begin("chatui", true)) {
+            bool custom = rp.getBool("ringcustom", false);
+            String old = rp.getString("ring", "");
+            rp.end();
+            if (custom && old.length() > 0) {
+                snprintf(g_mytName[0], sizeof(g_mytName[0]), "My tune");
+                snprintf(g_mytTune[0], sizeof(g_mytTune[0]), "%s", old.c_str());
+                g_mytCount = 1;
+                g_mytSel = 0;
+                myt_store();
+            }
+        }
+    }
+    if (g_mytSel >= g_mytCount)
+        g_mytSel = -1;
+}
+static int myt_find(const char *name)
+{
+    myt_load();
+    for (int i = 0; i < g_mytCount; i++)
+        if (strcasecmp(g_mytName[i], name) == 0)
+            return i;
+    return -1;
+}
+// a new name adds a tune while there is room, the same name replaces it; -1 when full
+static int myt_save(const char *name, const char *tune)
+{
+    int i = myt_find(name);
+    if (i < 0) {
+        if (g_mytCount >= MYT_MAX)
+            return -1;
+        i = g_mytCount++;
+    }
+    snprintf(g_mytName[i], sizeof(g_mytName[i]), "%s", name);
+    snprintf(g_mytTune[i], sizeof(g_mytTune[i]), "%s", tune);
+    myt_store();
+    return i;
+}
+static void myt_delete(int i)
+{
+    myt_load();
+    if (i < 0 || i >= g_mytCount)
+        return;
+    for (int k = i; k + 1 < g_mytCount; k++) {
+        memcpy(g_mytName[k], g_mytName[k + 1], sizeof(g_mytName[k]));
+        memcpy(g_mytTune[k], g_mytTune[k + 1], sizeof(g_mytTune[k]));
+    }
+    g_mytCount--;
+    if (g_mytSel == i)
+        g_mytSel = -1;
+    else if (g_mytSel > i)
+        g_mytSel--;
+    myt_store();
+}
+#endif
+
 
 
 // welcome sound: a ringtone at boot, played from its own task so the screen does not wait for it
@@ -4670,7 +4811,101 @@ static int g_extPin = 48;
 #define RING_COUNT ((int)(sizeof(RING_TUNE) / sizeof(RING_TUNE[0])))
 
 static char g_welTune[232];
-static char g_msgTune[232] = "";
+
+static bool g_ntLedUi = false; // Output mode and LED behaviour only exist on the boards whose notification pin is the status LED (48)
+
+extern "C" bool emoji_ring_custom_get(void)
+{
+    Preferences rp;
+    rp.begin("chatui", true);
+    bool b = rp.getBool("ringcustom", false);
+    rp.end();
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    return b && g_mytSel >= 0;
+#else
+    return b;
+#endif
+}
+
+extern "C" void emoji_ring_custom_set(bool on)
+{
+    Preferences rp;
+    rp.begin("chatui", false);
+    rp.putBool("ringcustom", on);
+    rp.end();
+}
+
+static char g_msgTune[232];
+
+extern "C" const char *emoji_ring_custom_text(void)
+{
+    return g_msgTune;
+}
+
+// the entries after the stock ringtones in the original Ringtone list: one per tune of My tunes ("* name"), or "Composer"
+extern "C" void emoji_ring_custom_options(lv_obj_t *dd, int numStock)
+{
+    if (!dd)
+        return;
+    const char *opts = lv_dropdown_get_options(dd);
+    if (!opts)
+        return;
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    int extra = g_mytCount;
+#else
+    int extra = 1;
+#endif
+    size_t cap = strlen(opts) + (size_t)extra * 24 + 16;
+    char *buf = (char *)malloc(cap);
+    if (!buf)
+        return;
+    size_t o = 0;
+    int lines = 0;
+    for (const char *c = opts; *c && o + 1 < cap; c++) {
+        if (*c == '\n' && ++lines >= numStock - 1)
+            break; // keep the stock entries only
+        buf[o++] = *c;
+    }
+    buf[o] = 0;
+#ifdef RIV_NOTIF_SIMPLE
+    for (int i = 0; i < g_mytCount; i++)
+        o += snprintf(buf + o, cap - o, "\n* %s", g_mytName[i]);
+#else
+    o += snprintf(buf + o, cap - o, "\nComposer");
+#endif
+    lv_dropdown_set_options(dd, buf);
+    free(buf);
+}
+extern "C" int emoji_ring_custom_index(void)
+{
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    return g_mytSel < 0 ? 0 : g_mytSel;
+#else
+    return 0;
+#endif
+}
+// a tune of My tunes picked in the original Ringtone list becomes the message alert tune
+extern "C" void emoji_ring_custom_pick(int k)
+{
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    if (k < 0 || k >= g_mytCount)
+        return;
+    g_mytSel = k;
+    myt_store();
+    snprintf(g_msgTune, sizeof(g_msgTune), "%s", g_mytTune[k]);
+    Preferences rp;
+    if (rp.begin("chatui", false)) {
+        rp.putString("ring", g_msgTune);
+        rp.end();
+    }
+#else
+    (void)k;
+#endif
+}
 
 static void init_msg_tune(void)
 {
@@ -4753,7 +4988,7 @@ static void welcome_start(void)
 
 static lv_obj_t *g_ntWelDd = nullptr;
 
-static lv_obj_t *g_ntPanel = nullptr, *g_ntStatus, *g_ntMode, *g_ntMsg, *g_ntBell, *g_ntLed, *g_ntPinTa = nullptr;
+static lv_obj_t *g_ntPanel = nullptr, *g_ntStatus, *g_ntMode, *g_ntMsg, *g_ntBell, *g_ntLed, *g_ntPinTa = nullptr; // pin field and the two alert switches: not on RIV_NOTIF_SIMPLE builds
 
 static void nt_back_cb(lv_event_t *e)
 
@@ -4786,6 +5021,7 @@ static void nt_save_cb(lv_event_t *e)
         }
     }
 
+#ifndef RIV_NOTIF_SIMPLE
     if (g_ntPinTa) {
 
         const char *pStr = lv_textarea_get_text(g_ntPinTa);
@@ -4815,12 +5051,15 @@ static void nt_save_cb(lv_event_t *e)
         }
 
     }
+#endif
 
     meshtastic_ModuleConfig_ExternalNotificationConfig *c = (meshtastic_ModuleConfig_ExternalNotificationConfig *)g_extCfg();
 
-    uint32_t mode = lv_dropdown_get_selected(g_ntMode);
+    uint32_t mode = g_ntLedUi ? lv_dropdown_get_selected(g_ntMode) : 2; // buzzer
 
+#ifndef RIV_NOTIF_SIMPLE
     bool msg = lv_obj_has_state(g_ntMsg, LV_STATE_CHECKED), bell = lv_obj_has_state(g_ntBell, LV_STATE_CHECKED);
+#endif
 
     if (mode == 0) {
 
@@ -4834,7 +5073,7 @@ static void nt_save_cb(lv_event_t *e)
 
         c->enabled = (c->output || c->output_buzzer || c->output_vibra);
 
-    } else if (mode == 1 && lv_dropdown_get_selected(g_ntLed) > 0) {
+    } else if (mode == 1 && g_ntLedUi && lv_dropdown_get_selected(g_ntLed) > 0) {
 
         // the display firmware drives the LED itself, the module leaves the pin alone
 
@@ -4862,6 +5101,9 @@ static void nt_save_cb(lv_event_t *e)
 
         c->enabled = true;
 
+#ifdef RIV_NOTIF_SIMPLE
+        c->alert_message = true; // LED mode: blink on a new message
+#else
         c->alert_message = msg;
 
         c->alert_bell = bell;
@@ -4869,6 +5111,7 @@ static void nt_save_cb(lv_event_t *e)
         c->alert_message_buzzer = false;
 
         c->alert_bell_buzzer = false;
+#endif
 
         if (c->output_ms == 0)
 
@@ -4886,6 +5129,9 @@ static void nt_save_cb(lv_event_t *e)
 
         c->enabled = true;
 
+#ifdef RIV_NOTIF_SIMPLE
+        // alert_message_buzzer / alert_bell_buzzer are the original Message alert and bell settings: left as they are
+#else
         c->alert_message_buzzer = msg;
 
         c->alert_bell_buzzer = bell;
@@ -4893,6 +5139,7 @@ static void nt_save_cb(lv_event_t *e)
         c->alert_message = false;
 
         c->alert_bell = false;
+#endif
 
         if (c->output_ms == 0)
 
@@ -4902,7 +5149,7 @@ static void nt_save_cb(lv_event_t *e)
 
     if (emoji_ss_cfg_set)
 
-        emoji_ss_cfg_set(12, (mode == 1) ? (int)lv_dropdown_get_selected(g_ntLed) : 0);
+        emoji_ss_cfg_set(12, (mode == 1 && g_ntLedUi) ? (int)lv_dropdown_get_selected(g_ntLed) : 0);
 
     {
 
@@ -4924,43 +5171,35 @@ static void nt_save_cb(lv_event_t *e)
 
     }
 
-    if (g_ntRingTa && lv_textarea_get_text(g_ntRingTa)[0]) {
-
-        const char *rt = lv_textarea_get_text(g_ntRingTa);
-
-        snprintf(g_msgTune, sizeof(g_msgTune), "%s", rt);
-
-        Preferences rp;
-
-        rp.begin("chatui", false);
-
-        rp.putString("ring", rt);
-
-        if (g_ntRingDd)
-
-            rp.putInt("ringidx", (int)lv_dropdown_get_selected(g_ntRingDd));
-
-        rp.end();
-
-        if (g_sendRing)
-
-            g_sendRing(rt);
-
-    }
-
     g_sendExt();
 
     lv_label_set_text(g_ntStatus, "Saved, the node restarts to apply it");
 
 }
 
+#ifdef RIV_NOTIF_SIMPLE
+static lv_obj_t *g_ntMuiDd = nullptr;
+// plays one of the original MUI ringtones on the buzzer, the original Message alert page has no way to hear them
+static void nt_mui_play_cb(lv_event_t *e)
+{
+    if (!g_ntMuiDd)
+        return;
+    int idx = (int)lv_dropdown_get_selected(g_ntMuiDd) + 1; // the list starts at Default, index 0 is Silent
+    if (idx < 1 || idx >= numRingtones)
+        return;
+    pinMode(g_extPin, OUTPUT);
+    rtttl_play(ringtone[idx].rtttl, g_extPin);
+    digitalWrite(g_extPin, LOW);
+}
+#endif
+
 static void nt_test_cb(lv_event_t *e)
 
 {
 
-    uint32_t mode = lv_dropdown_get_selected(g_ntMode);
+    uint32_t mode = g_ntLedUi ? lv_dropdown_get_selected(g_ntMode) : 2;
 
-    if (mode == 0 || (mode == 1 && lv_dropdown_get_selected(g_ntLed) > 0))
+    if (mode == 0 || (mode == 1 && g_ntLedUi && lv_dropdown_get_selected(g_ntLed) > 0))
 
         return; // the status LED modes need no test
 
@@ -5148,7 +5387,7 @@ static int g_cpDur = 8, g_cpOct = 5, g_cpBpm = 140;
 
 static bool g_cpDot = false, g_cpBusy = false;
 
-static char g_cpName[16] = "tune";
+static char g_cpName[20] = "tune";
 
 static lv_obj_t *g_cpPanel = nullptr, *g_cpNameTa = nullptr, *g_cpTextTa = nullptr, *g_cpInfo = nullptr, *g_cpStatus = nullptr;
 
@@ -5222,8 +5461,11 @@ static void cp_labels(void)
 
     lv_label_set_text(lv_obj_get_child(g_cpOctBtn, 0), b);
 
+#ifdef RIV_NOTIF_SIMPLE
+    snprintf(b, sizeof(b), "%d bpm", g_cpBpm);
+#else
     snprintf(b, sizeof(b), "%d +", g_cpBpm);
-
+#endif
     lv_label_set_text(lv_obj_get_child(g_cpBpmBtn, 0), b);
 
 }
@@ -5244,7 +5486,11 @@ static void cp_refresh(void)
 
     char b[64];
 
+#ifdef RIV_NOTIF_SIMPLE
+    snprintf(b, sizeof(b), "%d notes, %d/230. Tap a note to replace it", g_cpCount, (int)strlen(t));
+#else
     snprintf(b, sizeof(b), "%d notes, %d / 230 characters", g_cpCount, (int)strlen(t));
+#endif
 
     lv_label_set_text(g_cpInfo, b);
 
@@ -5471,20 +5717,19 @@ static void cp_key_cb(lv_event_t *e)
 {
 
     int semi = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
-
-    if (g_cpCount >= 60)
-
+#ifdef RIV_NOTIF_SIMPLE
+    int at = (g_cpSel >= 0 && g_cpSel < g_cpCount) ? g_cpSel : g_cpCount; // a selected note is replaced
+#else
+    int at = g_cpCount;
+#endif
+    if (at >= 60)
         return;
-
-    g_cpN[g_cpCount].semi = (int8_t)semi;
-
-    g_cpN[g_cpCount].dur = (uint8_t)g_cpDur;
-
-    g_cpN[g_cpCount].oct = (uint8_t)g_cpOct;
-
-    g_cpN[g_cpCount].dot = g_cpDot;
-
-    g_cpCount++;
+    g_cpN[at].semi = (int8_t)semi;
+    g_cpN[at].dur = (uint8_t)g_cpDur;
+    g_cpN[at].oct = (uint8_t)g_cpOct;
+    g_cpN[at].dot = g_cpDot;
+    if (at == g_cpCount)
+        g_cpCount++;
 
     if (semi >= 0 && g_extPin >= 0) { // a short preview of the key on the buzzer
 
@@ -5626,7 +5871,7 @@ static void cp_name_cb(lv_event_t *e)
 
     rt_title(lv_textarea_get_text(g_cpNameTa), t, sizeof(t));
 
-    snprintf(g_cpName, sizeof(g_cpName), "%.12s", t);
+    snprintf(g_cpName, sizeof(g_cpName), "%.16s", t);
 
     char txt[300];
 
@@ -5724,10 +5969,118 @@ static void cp_load_cb(lv_event_t *e)
 
 }
 
-static void cp_use_cb(lv_event_t *e)
-
+#ifdef RIV_NOTIF_SIMPLE
+static int g_cpEditIdx = -1; // the tune of My tunes being edited, -1 a new one
+static bool g_cpReplaceAsk = false;
+static lv_obj_t *g_cpTextBox = nullptr, *g_cpTextTog = nullptr, *g_cpSdRow = nullptr;
+static void ntm_refresh(void);
+// the name as typed, for My tunes: up to 16 characters, no ':' or ','
+static void cp_display_name(char *out, size_t n)
 {
-
+    const char *s = g_cpNameTa ? lv_textarea_get_text(g_cpNameTa) : "";
+    while (*s == ' ')
+        s++;
+    size_t o = 0;
+    for (; *s && o + 1 < n && o < 16; s++)
+        if (*s != ':' && *s != ',')
+            out[o++] = *s;
+    while (o > 0 && out[o - 1] == ' ')
+        o--;
+    out[o] = 0;
+    if (o == 0)
+        snprintf(out, n, "My tune");
+}
+static bool cp_current(char *t, size_t n)
+{
+    cp_build(t, n);
+    if (g_cpCount == 0) {
+        cp_say("Nothing to save yet, tap some keys");
+        return false;
+    }
+    if (strlen(t) > 230) {
+        cp_say("Too long, 230 characters at most");
+        return false;
+    }
+    return true;
+}
+static void cp_alert_set(int idx)
+{
+    g_mytSel = idx;
+    myt_store();
+    snprintf(g_msgTune, sizeof(g_msgTune), "%s", g_mytTune[idx]);
+    Preferences rp;
+    if (rp.begin("chatui", false)) {
+        rp.putString("ring", g_msgTune);
+        rp.putBool("ringcustom", true);
+        rp.end();
+    }
+    if (g_sendRing)
+        g_sendRing(g_msgTune);
+}
+// Save: into My tunes under the name, a new name adds a tune, the same name replaces it after asking once
+static int cp_store(bool ask)
+{
+    char t[300], nm[20];
+    if (!cp_current(t, sizeof(t)))
+        return -1;
+    cp_display_name(nm, sizeof(nm));
+    int ex = myt_find(nm);
+    if (ask && ex >= 0 && ex != g_cpEditIdx && !g_cpReplaceAsk) {
+        g_cpReplaceAsk = true;
+        cp_say("A tune with this name exists. Press Save again to replace it");
+        return -1;
+    }
+    g_cpReplaceAsk = false;
+    int idx = myt_save(nm, t);
+    if (idx < 0) {
+        cp_say("My tunes is full (8). Delete one on the Notification output page");
+        return -1;
+    }
+    g_cpEditIdx = idx;
+    if (idx == g_mytSel)
+        cp_alert_set(idx); // the alert tune itself changed
+    return idx;
+}
+static void cp_store_cb(lv_event_t *e)
+{
+    int idx = cp_store(true);
+    if (idx < 0)
+        return;
+    char b[64];
+    snprintf(b, sizeof(b), "Saved in My tunes (%d of %d)", g_mytCount, MYT_MAX);
+    cp_say(b);
+    ntm_refresh();
+}
+static void cp_sd_cb(lv_event_t *e)
+{
+    if (lv_obj_has_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN))
+        lv_obj_remove_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+}
+static void cp_texttog_cb(lv_event_t *e)
+{
+    bool hidden = lv_obj_has_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+    if (hidden)
+        lv_obj_remove_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(lv_obj_get_child(g_cpTextTog, 0), hidden ? LV_SYMBOL_DOWN " RTTTL text" : LV_SYMBOL_RIGHT " RTTTL text (tap to edit)");
+}
+#endif
+static void cp_use_cb(lv_event_t *e)
+{
+#ifdef RIV_NOTIF_SIMPLE
+    {
+        int idx = cp_store(false);
+        if (idx < 0)
+            return;
+        cp_alert_set(idx);
+        cp_say("Saved and set as the message alert");
+        ntm_refresh();
+        return;
+    }
+#endif
     char t[300];
 
     cp_build(t, sizeof(t));
@@ -5740,9 +6093,19 @@ static void cp_use_cb(lv_event_t *e)
 
     }
 
-    lv_textarea_set_text(g_ntRingTa, t);
-
-    rt_status("Tune copied to the Ringtone field, press Save to keep it");
+    snprintf(g_msgTune, sizeof(g_msgTune), "%s", t);
+    if (g_ntRingTa)
+        lv_textarea_set_text(g_ntRingTa, t);
+    {
+        Preferences rp;
+        rp.begin("chatui", false);
+        rp.putString("ring", t);
+        rp.putBool("ringcustom", true);
+        rp.end();
+    }
+    if (g_sendRing)
+        g_sendRing(t);
+    rt_status("Saved as the message alert. Pick Composer in Message alert to use it");
 
     close_panel(g_cpPanel);
 
@@ -5934,8 +6297,11 @@ static void cp_piano(lv_obj_t *content)
 
         pw = lv_display_get_horizontal_resolution(NULL) - 16;
 
+#ifdef RIV_NOTIF_SIMPLE
+    int kw = pw / 8; // seven white keys and the rest key
+#else
     int kw = pw / 7;
-
+#endif
     static const char *const wn[7] = {"C", "D", "E", "F", "G", "A", "B"};
 
     static const int ws[7] = {0, 2, 4, 5, 7, 9, 11};
@@ -5974,6 +6340,26 @@ static void cp_piano(lv_obj_t *content)
 
     }
 
+#ifdef RIV_NOTIF_SIMPLE
+    {
+        lv_obj_t *k = lv_button_create(piano);
+        lv_obj_set_size(k, kw - 2, 90);
+        lv_obj_set_pos(k, 7 * kw, 0);
+        lv_obj_set_style_bg_color(k, lv_color_hex(0x5D5D5D), 0);
+        lv_obj_set_style_bg_color(k, lv_color_hex(0x9FD3FF), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(k, 6, 0);
+        lv_obj_set_style_pad_all(k, 0, 0);
+        lv_obj_set_style_shadow_width(k, 0, 0);
+        lv_obj_t *l = lv_label_create(k);
+        lv_label_set_text(l, "rest");
+        lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(0xEEEEEE), 0);
+        lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -4);
+        lv_obj_set_user_data(k, (void *)(intptr_t)-1);
+        lv_obj_add_event_cb(k, cp_key_cb, LV_EVENT_CLICKED, nullptr);
+    }
+#endif
     static const char *const bn[5] = {"C#", "D#", "F#", "G#", "A#"};
 
     static const int bs[5] = {1, 3, 6, 8, 10};
@@ -6025,13 +6411,119 @@ static void cp_piano(lv_obj_t *content)
 }
 
 static void cp_open_cb(lv_event_t *e)
-
 {
-
+#ifdef RIV_NOTIF_SIMPLE
     if (!g_cpPanel) {
-
         lv_obj_t *content;
-
+        g_cpPanel = make_panel("Composer", cp_back_cb, &content);
+        // the name on its own line
+        lv_obj_t *r = cp_eq_row(content);
+        lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_t *nl = lv_label_create(r);
+        lv_label_set_text(nl, "Name");
+        lv_obj_set_style_text_color(nl, lv_color_hex(g_themeAccent), 0);
+        g_cpNameTa = lv_textarea_create(r);
+        lv_textarea_set_one_line(g_cpNameTa, true);
+        lv_textarea_set_max_length(g_cpNameTa, 16);
+        lv_textarea_set_placeholder_text(g_cpNameTa, "My tune");
+        lv_obj_set_width(g_cpNameTa, 1);
+        lv_obj_set_flex_grow(g_cpNameTa, 1);
+        lv_obj_set_style_bg_color(g_cpNameTa, lv_color_hex(COL_FIELD), 0);
+        lv_obj_set_style_text_color(g_cpNameTa, lv_color_hex(0x1F2937), 0);
+        lv_obj_add_event_cb(g_cpNameTa, ta_click_cb, LV_EVENT_CLICKED, nullptr);
+        lv_obj_add_event_cb(g_cpNameTa, cp_name_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        // tempo and octave as two steppers
+        r = cp_eq_row(content);
+        cp_btn_eq(r, "-", COL_BTN, cp_bpm_cb, -10);
+        g_cpBpmBtn = cp_btn_eq(r, "140 bpm", 0x3A4468, cp_bpm_cb, 0);
+        lv_obj_set_flex_grow(g_cpBpmBtn, 2);
+        cp_btn_eq(r, "+", COL_BTN, cp_bpm_cb, 10);
+        cp_btn_eq(r, "-", COL_BTN, cp_oct_cb, -1);
+        g_cpOctBtn = cp_btn_eq(r, "oct 5", 0x3A4468, cp_oct_cb, 0);
+        lv_obj_set_flex_grow(g_cpOctBtn, 2);
+        cp_btn_eq(r, "+", COL_BTN, cp_oct_cb, 1);
+        // note length and dotted on one bar
+        r = cp_eq_row(content);
+        for (int i = 0; i < 6; i++) {
+            char l[8];
+            if (CP_DUR[i] == 1)
+                snprintf(l, sizeof(l), "1");
+            else
+                snprintf(l, sizeof(l), "1/%d", CP_DUR[i]);
+            g_cpDurBtn[i] = cp_btn_eq(r, l, COL_BTN, cp_dur_cb, CP_DUR[i]);
+            lv_obj_set_style_text_font(lv_obj_get_child(g_cpDurBtn[i], 0), &ui_font_montserrat_12, 0);
+        }
+        g_cpDotBtn = cp_btn_eq(r, "dot", COL_BTN, cp_dot_cb, 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(g_cpDotBtn, 0), &ui_font_montserrat_12, 0);
+        // the piano, with the rest key
+        cp_piano(content);
+        // the notes: tap one to select it, the next key replaces it, Delete removes it
+        g_cpSeq = lv_obj_create(content);
+        lv_obj_remove_style_all(g_cpSeq);
+        lv_obj_set_size(g_cpSeq, lv_pct(100), 64);
+        lv_obj_set_style_bg_color(g_cpSeq, lv_color_hex(0x101830), 0);
+        lv_obj_set_style_bg_opa(g_cpSeq, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(g_cpSeq, 8, 0);
+        lv_obj_set_style_pad_all(g_cpSeq, 5, 0);
+        lv_obj_set_style_pad_column(g_cpSeq, 4, 0);
+        lv_obj_set_style_pad_row(g_cpSeq, 4, 0);
+        lv_obj_set_flex_flow(g_cpSeq, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_scroll_dir(g_cpSeq, LV_DIR_VER);
+        g_cpInfo = lv_label_create(content);
+        lv_label_set_text(g_cpInfo, "");
+        lv_obj_set_style_text_color(g_cpInfo, lv_color_hex(0xB8BEE6), 0);
+        lv_obj_set_style_text_font(g_cpInfo, &ui_font_montserrat_12, 0);
+        r = cp_eq_row(content);
+        cp_btn_eq(r, LV_SYMBOL_BACKSPACE " Delete", 0x8A2F36, cp_del_cb, 0);
+        cp_btn_eq(r, "Clear", 0x8A2F36, cp_clear_cb, 0);
+        cp_btn_eq(r, LV_SYMBOL_PLAY " Play", 0x2F7D4F, cp_play_cb, 0);
+        // the RTTTL text, folded
+        g_cpTextTog = make_label_button(content, LV_SYMBOL_RIGHT " RTTTL text (tap to edit)", COL_BG, cp_texttog_cb);
+        lv_obj_set_style_text_color(lv_obj_get_child(g_cpTextTog, 0), lv_color_hex(g_themeAccent), 0);
+        lv_obj_set_style_pad_ver(g_cpTextTog, 4, 0);
+        g_cpTextBox = lv_obj_create(content);
+        lv_obj_remove_style_all(g_cpTextBox);
+        lv_obj_set_size(g_cpTextBox, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(g_cpTextBox, LV_FLEX_FLOW_COLUMN);
+        lv_obj_remove_flag(g_cpTextBox, LV_OBJ_FLAG_SCROLLABLE);
+        g_cpTextTa = make_field(g_cpTextBox, "Ringtone (RTTTL)", 230, false);
+        lv_obj_add_event_cb(g_cpTextTa, cp_text_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        lv_obj_add_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+        // Save, Use as alert, SD card
+        r = cp_eq_row(content);
+        cp_btn_eq(r, "Save", 0x3B82F6, cp_store_cb, 0);
+        cp_btn_eq(r, "Use as alert", 0x2F7D4F, cp_use_cb, 0);
+        cp_btn_eq(r, "SD", COL_BTN, cp_sd_cb, 0);
+        g_cpSdRow = cp_eq_row(content);
+        cp_btn_eq(g_cpSdRow, "Export to SD", COL_BTN, cp_save_cb, 0);
+        cp_btn_eq(g_cpSdRow, "Import from SD", COL_BTN, cp_load_cb, 0);
+        lv_obj_add_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+        g_cpStatus = make_status(content);
+        lv_obj_t *pad = lv_obj_create(content);
+        lv_obj_remove_style_all(pad);
+        lv_obj_set_size(pad, 10, 150);
+    }
+    myt_load();
+    char dn[20] = "";
+    if (g_cpEditIdx >= 0 && g_cpEditIdx < g_mytCount && cp_parse(g_mytTune[g_cpEditIdx])) {
+        snprintf(dn, sizeof(dn), "%s", g_mytName[g_cpEditIdx]);
+    } else {
+        g_cpEditIdx = -1;
+        g_cpCount = 0;
+        snprintf(g_cpName, sizeof(g_cpName), "tune");
+    }
+    g_cpBusy = true;
+    lv_textarea_set_text(g_cpNameTa, dn);
+    g_cpBusy = false;
+    g_cpReplaceAsk = false;
+    lv_obj_add_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(g_cpStatus, "");
+    cp_refresh();
+    open_panel(g_cpPanel);
+    return;
+#endif
+    if (!g_cpPanel) {
+        lv_obj_t *content;
         g_cpPanel = make_panel("Ringtone composer", cp_back_cb, &content);
 
         // name and tempo
@@ -6144,7 +6636,7 @@ static void cp_open_cb(lv_event_t *e)
 
         cp_btn_eq(r, "Load from SD", COL_BTN, cp_load_cb, 0);
 
-        cp_btn_eq(r, "Use", 0x2F7D4F, cp_use_cb, 0);
+        cp_btn_eq(r, "Save as alert", 0x2F7D4F, cp_use_cb, 0);
 
         g_cpStatus = make_status(content);
 
@@ -6440,9 +6932,297 @@ static void rt_save_cb(lv_event_t *e)
 
 
 
+#ifdef RIV_NOTIF_SIMPLE
+// ---- Notification output, MAS TAB layout: My tunes, try the MUI ringtones, the buzzer ----
+static lv_obj_t *g_ntmPanel = nullptr, *g_ntmList = nullptr, *g_ntmHead = nullptr, *g_ntmMuiDd = nullptr, *g_ntmWelDd = nullptr;
+static lv_obj_t *g_ntmVolLbl = nullptr, *g_ntmStatus = nullptr;
+static int g_ntmDelAsk = -1;
+static void ntm_say(const char *t)
+{
+    if (g_ntmStatus)
+        lv_label_set_text(g_ntmStatus, t);
+}
+static void ntm_play_text(const char *t)
+{
+    if (g_extPin < 0 || !t || !t[0])
+        return;
+    rtttl_play(t, g_extPin);
+}
+static void ntm_back_cb(lv_event_t *e)
+{
+    close_panel(g_ntmPanel);
+}
+static void ntm_tune_play_cb(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    myt_load();
+    if (i >= 0 && i < g_mytCount)
+        ntm_play_text(g_mytTune[i]);
+}
+static void ntm_tune_edit_cb(lv_event_t *e)
+{
+    g_cpEditIdx = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    cp_open_cb(nullptr);
+}
+static void ntm_tune_del_cb(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    myt_load();
+    if (i < 0 || i >= g_mytCount)
+        return;
+    if (g_ntmDelAsk != i) {
+        g_ntmDelAsk = i;
+        char b[64];
+        snprintf(b, sizeof(b), "Press " LV_SYMBOL_CLOSE " again to delete %s", g_mytName[i]);
+        ntm_say(b);
+        return;
+    }
+    g_ntmDelAsk = -1;
+    bool wasAlert = (i == g_mytSel);
+    myt_delete(i);
+    if (wasAlert) {
+        // the alert falls back to the stock Default
+        Preferences rp;
+        if (rp.begin("chatui", false)) {
+            rp.putBool("ringcustom", false);
+            rp.end();
+        }
+        if (g_sendRing)
+            g_sendRing(ringtone[1].rtttl);
+    }
+    ntm_say(wasAlert ? "Deleted. The message alert is back to Default" : "Deleted");
+    ntm_refresh();
+}
+static void ntm_new_cb(lv_event_t *e)
+{
+    g_cpEditIdx = -1;
+    cp_open_cb(nullptr);
+}
+static void ntm_mui_play_cb(lv_event_t *e)
+{
+    int idx = (int)lv_dropdown_get_selected(g_ntmMuiDd) + 1; // the list starts at Default, index 0 is Silent
+    if (idx >= 1 && idx < numRingtones)
+        ntm_play_text(ringtone[idx].rtttl);
+}
+static void ntm_wel_cb(lv_event_t *e)
+{
+    Preferences wp;
+    if (wp.begin("chatui", false)) {
+        wp.putInt("welidx", (int)lv_dropdown_get_selected(g_ntmWelDd));
+        wp.putBool("welbuz", true);
+        wp.end();
+    }
+    ntm_say("Saved");
+}
+static void ntm_wel_play_cb(lv_event_t *e)
+{
+    int sel = (int)lv_dropdown_get_selected(g_ntmWelDd);
+    if (sel > 0 && sel <= RING_COUNT)
+        ntm_play_text(RING_TUNE[sel - 1]);
+}
+static void ntm_vol_cb(lv_event_t *e)
+{
+    g_buzVol = (uint8_t)lv_slider_get_value((lv_obj_t *)lv_event_get_target(e));
+    g_buzVolLoaded = true;
+    char b[8];
+    snprintf(b, sizeof(b), "%d%%", (int)g_buzVol);
+    lv_label_set_text(g_ntmVolLbl, b);
+}
+static void ntm_vol_save_cb(lv_event_t *e)
+{
+    Preferences vp;
+    if (vp.begin("chatui", false)) {
+        vp.putInt("bzvol", (int)g_buzVol);
+        vp.end();
+    }
+    ntm_say("Saved");
+}
+static lv_obj_t *ntm_section(lv_obj_t *content, const char *text)
+{
+    lv_obj_t *l = lv_label_create(content);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_color(l, lv_color_hex(g_themeAccent), 0);
+    lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_pad_left(l, 4, 0);
+    lv_obj_set_style_pad_top(l, 8, 0);
+    return l;
+}
+static lv_obj_t *ntm_card(lv_obj_t *content)
+{
+    lv_obj_t *c = lv_obj_create(content);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_color(c, lv_color_hex(COL_FIELD), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, 10, 0);
+    lv_obj_set_style_pad_all(c, 6, 0);
+    lv_obj_set_style_pad_row(c, 4, 0);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    return c;
+}
+static lv_obj_t *ntm_icon(lv_obj_t *row, const char *sym, uint32_t col, lv_event_cb_t cb, intptr_t ud)
+{
+    lv_obj_t *b = make_label_button(row, sym, col, cb);
+    lv_obj_set_style_pad_hor(b, 9, 0);
+    lv_obj_set_style_pad_ver(b, 6, 0);
+    lv_obj_set_user_data(b, (void *)ud);
+    return b;
+}
+static lv_obj_t *ntm_row(lv_obj_t *parent)
+{
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, 4, 0);
+    lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    return r;
+}
+// the list of My tunes, each with play, edit and delete; the alert tune is marked
+static void ntm_refresh(void)
+{
+    if (!g_ntmList)
+        return;
+    myt_load();
+    char h[40];
+    snprintf(h, sizeof(h), "MY TUNES (%d OF %d)", g_mytCount, MYT_MAX);
+    lv_label_set_text(g_ntmHead, h);
+    lv_obj_clean(g_ntmList);
+    g_ntmDelAsk = -1;
+    bool alertOn = emoji_ring_custom_get();
+    for (int i = 0; i < g_mytCount; i++) {
+        lv_obj_t *r = ntm_row(g_ntmList);
+        lv_obj_t *l = lv_label_create(r);
+        char nm[48];
+        snprintf(nm, sizeof(nm), "%s%s", g_mytName[i], (alertOn && i == g_mytSel) ? "  " LV_SYMBOL_OK " alert" : "");
+        lv_label_set_text(l, nm);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(l, 1);
+        lv_obj_set_flex_grow(l, 1);
+        lv_obj_set_style_text_color(l, lv_color_hex(g_themeItemText), 0);
+        ntm_icon(r, LV_SYMBOL_PLAY, 0x2F7D4F, ntm_tune_play_cb, i);
+        ntm_icon(r, LV_SYMBOL_EDIT, COL_BTN, ntm_tune_edit_cb, i);
+        ntm_icon(r, LV_SYMBOL_CLOSE, 0x8A2F36, ntm_tune_del_cb, i);
+    }
+    if (g_mytCount == 0) {
+        lv_obj_t *l = lv_label_create(g_ntmList);
+        lv_label_set_text(l, "No tunes yet");
+        lv_obj_set_style_text_color(l, lv_color_hex(0xB8BEE6), 0);
+    }
+    lv_group_t *g = lv_group_get_default();
+    if (g)
+        panel_group_add(g_ntmList, g);
+}
+static void ntm_open(void)
+{
+    if (!g_ntmPanel) {
+        lv_obj_t *content;
+        g_ntmPanel = make_panel("Notification output", ntm_back_cb, &content);
+        // My tunes
+        g_ntmHead = ntm_section(content, "MY TUNES");
+        lv_obj_t *card = ntm_card(content);
+        g_ntmList = lv_obj_create(card);
+        lv_obj_remove_style_all(g_ntmList);
+        lv_obj_set_size(g_ntmList, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(g_ntmList, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(g_ntmList, 4, 0);
+        lv_obj_remove_flag(g_ntmList, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t *nb = make_label_button(card, LV_SYMBOL_PLUS " New tune (composer)", 0x2F7D4F, ntm_new_cb);
+        lv_obj_set_width(nb, lv_pct(100));
+        lv_obj_t *hint = lv_label_create(card);
+        lv_label_set_text(hint, "Pick one in Settings > Message Alert > Ringtone");
+        lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(hint, lv_pct(100));
+        lv_obj_set_style_text_font(hint, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(hint, lv_color_hex(0xB8BEE6), 0);
+        // try the MUI ringtones
+        ntm_section(content, "TRY MUI RINGTONES");
+        card = ntm_card(content);
+        lv_obj_t *r = ntm_row(card);
+        {
+            static char muiOpts[1024];
+            muiOpts[0] = 0;
+            for (int i = 1; i < numRingtones; i++)
+                snprintf(muiOpts + strlen(muiOpts), sizeof(muiOpts) - strlen(muiOpts), "%s%s", i > 1 ? "\n" : "", ringtone[i].name);
+            g_ntmMuiDd = lv_dropdown_create(r);
+            lv_dropdown_set_options(g_ntmMuiDd, muiOpts);
+            lv_obj_set_width(g_ntmMuiDd, 1);
+            lv_obj_set_flex_grow(g_ntmMuiDd, 1);
+            lv_obj_set_style_bg_color(g_ntmMuiDd, lv_color_hex(g_themeItemBg), 0);
+        }
+        ntm_icon(r, LV_SYMBOL_PLAY, 0x2F7D4F, ntm_mui_play_cb, 0);
+        // the buzzer: volume and the boot sound, saved as they change
+        ntm_section(content, "BUZZER");
+        card = ntm_card(content);
+        r = ntm_row(card);
+        lv_obj_t *vl = lv_label_create(r);
+        lv_label_set_text(vl, "Volume");
+        lv_obj_set_style_text_color(vl, lv_color_hex(g_themeItemText), 0);
+        lv_obj_t *vol = lv_slider_create(r);
+        lv_obj_set_height(vol, 14);
+        lv_obj_set_width(vol, 1);
+        lv_obj_set_flex_grow(vol, 1);
+        lv_slider_set_range(vol, 10, 100);
+        lv_slider_set_value(vol, emoji_buzzer_volume(), LV_ANIM_OFF);
+        lv_obj_add_event_cb(vol, ntm_vol_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        lv_obj_add_event_cb(vol, ntm_vol_save_cb, LV_EVENT_RELEASED, nullptr);
+        g_ntmVolLbl = lv_label_create(r);
+        {
+            char vb[8];
+            snprintf(vb, sizeof(vb), "%d%%", (int)emoji_buzzer_volume());
+            lv_label_set_text(g_ntmVolLbl, vb);
+        }
+        lv_obj_set_style_text_color(g_ntmVolLbl, lv_color_hex(g_themeItemText), 0);
+        r = ntm_row(card);
+        lv_obj_t *bl = lv_label_create(r);
+        lv_label_set_text(bl, "Boot sound");
+        lv_obj_set_style_text_color(bl, lv_color_hex(g_themeItemText), 0);
+        {
+            static char welOpts[640];
+            snprintf(welOpts, sizeof(welOpts), "Off");
+            for (int i = 0; i < RING_COUNT; i++)
+                snprintf(welOpts + strlen(welOpts), sizeof(welOpts) - strlen(welOpts), "\n%s", RING_NAME[i]);
+            g_ntmWelDd = lv_dropdown_create(r);
+            lv_dropdown_set_options(g_ntmWelDd, welOpts);
+            lv_obj_set_width(g_ntmWelDd, 1);
+            lv_obj_set_flex_grow(g_ntmWelDd, 1);
+            lv_obj_set_style_bg_color(g_ntmWelDd, lv_color_hex(g_themeItemBg), 0);
+            lv_obj_add_event_cb(g_ntmWelDd, ntm_wel_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        }
+        ntm_icon(r, LV_SYMBOL_PLAY, 0x2F7D4F, ntm_wel_play_cb, 0);
+        g_ntmStatus = make_status(content);
+        lv_obj_t *pad = lv_obj_create(content);
+        lv_obj_remove_style_all(pad);
+        lv_obj_set_size(pad, 10, 150);
+    }
+    {
+        Preferences wp;
+        int idx = 0;
+        bool buz = false;
+        if (wp.begin("chatui", true)) {
+            idx = wp.getInt("welidx", 0);
+            buz = wp.getBool("welbuz", false);
+            wp.end();
+        }
+        if (!buz || idx < 0 || idx > RING_COUNT)
+            idx = 0;
+        lv_dropdown_set_selected(g_ntmWelDd, (uint32_t)idx);
+    }
+    ntm_say("");
+    ntm_refresh();
+    open_panel(g_ntmPanel);
+}
+#endif
+
 static void nt_open_cb(lv_event_t *e)
 
 {
+#ifdef RIV_NOTIF_SIMPLE
+    ntm_open();
+    return;
+#endif
 
     if (!g_ntPanel) {
 
@@ -6450,28 +7230,27 @@ static void nt_open_cb(lv_event_t *e)
 
         g_ntPanel = make_panel("Notification output", nt_back_cb, &content);
 
+#ifndef RIV_NOTIF_SIMPLE
         g_ntPinTa = make_field(content, "GPIO output pin", 6, false);
+#endif
 
-        g_ntMode = make_dropdown(content, "Output mode", "Off\nLED\nBuzzer");
-
-        g_ntLed = make_dropdown(content, "LED behaviour", "Incoming chat\nAlways on\nGPS fix\nUnread messages\nLow battery\nCharging");
-
-        g_ntRingDd = make_dropdown(content, "Buzzer ringtone", "Beep\nAlert\nChime\nSiren\nKnock\nPing\nDoorbell\nSOS\nRising\nFalling\nArpeggio\nCuckoo\nOde to Joy\nTwinkle\nFur Elise\nJingle Bells\nCustom");
-
-        lv_obj_add_event_cb(g_ntRingDd, nt_ring_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-
-        g_ntRingTa = make_field(content, "Ringtone (RTTTL, 230 characters at most)", 230, false);
+        if (g_ntLedUi) {
+            g_ntMode = make_dropdown(content, "Output mode", "Off\nLED\nBuzzer");
+            g_ntLed = make_dropdown(content, "LED behaviour", "Incoming chat\nAlways on\nGPS fix\nUnread messages\nLow battery\nCharging");
+        }
 
         {
+            // the tune lives in a hidden field (the composer, the welcome sound and the test read it); the message alert is picked in
+            // the original Message alert settings, where the composer's tune shows up as "Composer"
+            lv_obj_t *hid = lv_obj_create(content);
+            lv_obj_remove_style_all(hid);
+            lv_obj_set_size(hid, 1, 1);
+            lv_obj_add_flag(hid, LV_OBJ_FLAG_HIDDEN);
+            g_ntRingTa = make_field(hid, "Ringtone", 230, false);
 
             lv_obj_t *rr = rt_row(content);
 
-            cp_btn(rr, "Load", COL_BTN, rt_load_cb, 0);
-
-            cp_btn(rr, "Save", COL_BTN, rt_save_cb, 0);
-
-            cp_btn(rr, "Composer", 0x2F7D4F, cp_open_cb, 0);
-
+            cp_btn(rr, "Ringtone composer", 0x2F7D4F, cp_open_cb, 0);
         }
         {
             lv_obj_t *cap = lv_label_create(content);
@@ -6510,9 +7289,24 @@ static void nt_open_cb(lv_event_t *e)
 
         }
 
+
+
+#ifdef RIV_NOTIF_SIMPLE
+        {
+            static char muiOpts[1024];
+            muiOpts[0] = 0;
+            for (int i = 1; i < numRingtones; i++)
+                snprintf(muiOpts + strlen(muiOpts), sizeof(muiOpts) - strlen(muiOpts), "%s%s", i > 1 ? "\n" : "", ringtone[i].name);
+            g_ntMuiDd = make_dropdown(content, "MUI ringtones (to try)", muiOpts);
+            make_action_button(content, "Play selected MUI ringtone", nt_mui_play_cb);
+        }
+#endif
+
+#ifndef RIV_NOTIF_SIMPLE
         g_ntMsg = make_switch_row(content, "Alert on new message");
 
         g_ntBell = make_switch_row(content, "Alert on bell");
+#endif
 
         lv_obj_t *test = make_action_button(content, "Test output", nt_test_cb);
 
@@ -6528,6 +7322,7 @@ static void nt_open_cb(lv_event_t *e)
 
     }
 
+#ifndef RIV_NOTIF_SIMPLE
     {
 
         Preferences rp;
@@ -6545,26 +7340,24 @@ static void nt_open_cb(lv_event_t *e)
         lv_textarea_set_text(g_ntPinTa, pinStr);
 
     }
+#endif
 
     meshtastic_ModuleConfig_ExternalNotificationConfig *c = (meshtastic_ModuleConfig_ExternalNotificationConfig *)g_extCfg();
 
-    uint32_t mode = 0;
+    uint32_t mode = 2;
 
-    int ledMode = emoji_ss_cfg_get ? emoji_ss_cfg_get(12) : 0;
+    int ledMode = (g_ntLedUi && emoji_ss_cfg_get) ? emoji_ss_cfg_get(12) : 0;
 
-    if (ledMode > 0)
-
-        mode = 1;
-
-    else if (c->enabled && c->output == (uint32_t)g_extPin)
-
-        mode = 1;
-
-    else if (c->enabled && c->output_buzzer == (uint32_t)g_extPin)
-
-        mode = 2;
-
-    lv_dropdown_set_selected(g_ntMode, mode);
+    if (g_ntLedUi) {
+        mode = 0;
+        if (ledMode > 0)
+            mode = 1;
+        else if (c->enabled && c->output == (uint32_t)g_extPin)
+            mode = 1;
+        else if (c->enabled && c->output_buzzer == (uint32_t)g_extPin)
+            mode = 2;
+        lv_dropdown_set_selected(g_ntMode, mode);
+    }
 
     {
 
@@ -6578,11 +7371,14 @@ static void nt_open_cb(lv_event_t *e)
 
     }
 
-    lv_dropdown_set_selected(g_ntLed, ledMode > 0 ? ledMode : 0);
+    if (g_ntLedUi)
+        lv_dropdown_set_selected(g_ntLed, ledMode > 0 ? ledMode : 0);
 
+#ifndef RIV_NOTIF_SIMPLE
     set_switch(g_ntMsg, c->alert_message || c->alert_message_buzzer);
 
     set_switch(g_ntBell, c->alert_bell || c->alert_bell_buzzer);
+#endif
 
     {
 
@@ -6624,9 +7420,7 @@ static void nt_open_cb(lv_event_t *e)
 
             lv_textarea_set_text(g_ntRingTa, saved.c_str());
 
-        if (g_ntRingDd)
-
-            lv_dropdown_set_selected(g_ntRingDd, (uint32_t)savedIdx);
+        (void)savedIdx;
 
     }
 
@@ -6646,12 +7440,17 @@ extern "C" void emoji_settings_host2(void *(*ext)(void), void (*sendExt)(void), 
 
     g_sendRing = sendRing;
 
+    g_ntLedUi = (pin == 48);
+
     g_extCfg = ext;
 
     g_sendExt = sendExt;
 
     init_msg_tune();
 
+#ifdef RIV_NOTIF_SIMPLE
+    g_extPin = pin; // the pin is the board's (custom_riv_mui_notify_pin), not a setting
+#else
     {
 
         Preferences rp;
@@ -6663,6 +7462,7 @@ extern "C" void emoji_settings_host2(void *(*ext)(void), void (*sendExt)(void), 
         rp.end();
 
     }
+#endif
 
     if (emoji_led_set_pin)
 
@@ -6827,6 +7627,99 @@ static void names_cb(lv_event_t *e)
 
 
 
+// on-screen keyboard: on or off, kept in NVS (a board with real keys starts with it off, RIV_OSK_DEFAULT_OFF)
+static int g_oskOn = -1;
+static bool g_oskForce = false;
+extern "C" bool emoji_osk_enabled(void)
+{
+    if (g_oskOn < 0) {
+#ifdef RIV_OSK_DEFAULT_OFF
+        g_oskOn = 0;
+#else
+        g_oskOn = 1;
+#endif
+        Preferences p;
+        if (p.begin("rivui", true)) {
+            g_oskOn = p.getInt("osk", g_oskOn) ? 1 : 0;
+            p.end();
+        }
+    }
+    return g_oskOn != 0 || g_oskForce;
+}
+// physical key: show only the emoji page of the keyboard for the focused message box, again to hide it
+extern "C" void riv_hide_keyboard(void);
+extern "C" void emoji_board_key(void)
+{
+    if (!g_kb || !g_showKb)
+        return;
+    if (!lv_obj_has_flag(g_kb, LV_OBJ_FLAG_HIDDEN) && lv_keyboard_get_mode(g_kb) == LV_KEYBOARD_MODE_USER_1) {
+        riv_hide_keyboard();
+        return;
+    }
+    lv_group_t *grp = lv_group_get_default();
+    lv_obj_t *f = grp ? lv_group_get_focused(grp) : nullptr;
+    lv_obj_t *ta = (f && lv_obj_check_type(f, &lv_textarea_class)) ? f : lv_keyboard_get_textarea(g_kb);
+    if (!ta)
+        return;
+    g_oskForce = true;
+    lv_obj_remove_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(g_kb);
+    lv_keyboard_set_textarea(g_kb, ta);
+    g_showKb(ta);
+    g_oskForce = false;
+    lv_keyboard_set_mode(g_kb, LV_KEYBOARD_MODE_USER_1);
+    // the joystick picks the emoji: the keyboard takes the focus now, not only when the slide animation ends
+    if (grp) {
+        if (!lv_obj_get_group(g_kb))
+            lv_group_add_obj(grp, g_kb);
+        lv_group_focus_obj(g_kb);
+        lv_group_set_editing(grp, true);
+    }
+}
+// keyboard shortcuts list (boards with a physical keyboard)
+extern "C" int riv_kb_lock(void) __attribute__((weak));
+static lv_obj_t *g_keysPanel = nullptr;
+static void keys_back_cb(lv_event_t *e)
+{
+    close_panel(g_keysPanel);
+}
+static void keys_open_cb(lv_event_t *e)
+{
+    if (!g_keysPanel) {
+        lv_obj_t *content;
+        g_keysPanel = make_panel("Keyboard shortcuts", keys_back_cb, &content);
+        lv_obj_t *l = make_status(content);
+        lv_obj_set_style_text_color(l, lv_color_hex(0xFFFFFF), 0);
+        lv_label_set_text(l,
+                          "Mic key: emoji board (in a message)\n"
+                          "Alt + Space: bold, italic, strike bar\n"
+                          "Alt + $: alert bell\n"
+                          "Sym: tap for punctuation, hold to lock\n"
+                          "Alt + right Shift: caps lock\n"
+                          "Alt + left Shift: number lock\n"
+                          "Shift alone: locks off\n"
+                          "Alt + key: the small symbol on it\n"
+                          "Hold Delete: clear the text field");
+    }
+    open_panel(g_keysPanel);
+}
+static lv_obj_t *g_oskLabel = nullptr;
+static void osk_text(void)
+{
+    if (!g_oskLabel) return;
+    lv_label_set_text(lv_obj_get_child(g_oskLabel, 0), emoji_osk_enabled() ? "On-screen keyboard: On" : "On-screen keyboard: Off");
+}
+static void osk_cb(lv_event_t *e)
+{
+    g_oskOn = emoji_osk_enabled() ? 0 : 1;
+    Preferences p;
+    if (p.begin("rivui", false)) {
+        p.putInt("osk", g_oskOn);
+        p.end();
+    }
+    if (!g_oskOn && g_kb) lv_obj_add_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+    osk_text();
+}
 #ifdef RIV_ROTATE
 // screen orientation: 0 portrait, 1 landscape. Not kept over a restart: the board always starts in portrait
 static int g_rivLand = 0;
@@ -7858,6 +8751,10 @@ static void build_adv_panel(void)
 
     logger_text();
 
+    g_oskLabel = make_nav(content, "", osk_cb);
+    if (riv_kb_lock)
+        make_nav(content, "Keyboard shortcuts >", keys_open_cb);
+    osk_text();
 #ifdef RIV_ROTATE
     g_rotLabel = make_nav(content, "", rot_cb);
     rot_text();
@@ -7926,7 +8823,9 @@ static void build_adv_panel(void)
 
         make_nav(content, "Quiet Hours", qh_open_cb);
 
+#ifndef RIV_NO_POWER_I2C
         make_nav(content, "Power & I2C", i2c_open_cb);
+#endif
 
         if (g_extCfg)
 
@@ -8045,6 +8944,14 @@ extern "C" void emoji_message_alert(void)
 {
     if (g_extPin < 0) return;
     if (emoji_quiet_now && emoji_quiet_now()) return;
+    if (g_extCfg) {
+        // the node's External notification module already plays its ringtone (the one picked in Message alert) on the buzzer with
+        // the hardware PWM; playing ours as well put two tunes on the same pin at once and the melody came out wrong
+        const meshtastic_ModuleConfig_ExternalNotificationConfig *c =
+            (const meshtastic_ModuleConfig_ExternalNotificationConfig *)g_extCfg();
+        if (c && c->enabled && c->alert_message_buzzer && (c->use_pwm || c->output_buzzer == (uint32_t)g_extPin))
+            return;
+    }
     static volatile bool s_alertBusy = false;
     if (s_alertBusy) return;
     s_alertBusy = true;

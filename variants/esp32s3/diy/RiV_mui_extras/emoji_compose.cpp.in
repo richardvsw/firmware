@@ -715,6 +715,84 @@ static void follow_cb(lv_timer_t *t)
     }
 }
 
+// ---- physical keyboard: lock badge in the focused text field and a shortcut hint above the message box ----
+extern "C" int riv_kb_lock(void) __attribute__((weak));
+static lv_obj_t *g_lockBadge = nullptr;
+static lv_obj_t *g_hintBox = nullptr;
+static lv_obj_t *g_lastFocus = nullptr;
+static int g_hintShown = 0;
+
+static void lock_timer_cb(lv_timer_t *t)
+{
+    if (!riv_kb_lock || !g_ta)
+        return;
+    lv_group_t *grp = lv_group_get_default();
+    lv_obj_t *f = grp ? lv_group_get_focused(grp) : nullptr;
+    bool onTa = f && lv_obj_check_type(f, &lv_textarea_class) && lv_obj_is_visible(f);
+    int lk = riv_kb_lock();
+    if (g_lockBadge) {
+        if (onTa && lk) {
+            static const char *const txt[4] = {"", "ABC", "123", "#+="};
+            static const uint32_t col[4] = {0, 0xFFC107, 0x4CD964, 0xFF7AB6};
+            lv_label_set_text(g_lockBadge, txt[lk]);
+            lv_obj_set_style_bg_color(g_lockBadge, lv_color_hex(col[lk]), 0);
+            lv_obj_update_layout(g_lockBadge);
+            lv_area_t a;
+            lv_obj_get_coords(f, &a);
+            lv_obj_set_pos(g_lockBadge, a.x2 - lv_obj_get_width(g_lockBadge) - 4, a.y1 + 3);
+            lv_obj_remove_flag(g_lockBadge, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(g_lockBadge, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    if (g_hintBox) {
+        bool kbHidden = !g_kb || lv_obj_has_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+        bool show = f == g_ta && kbHidden && lv_obj_is_visible(g_ta);
+        if (show && g_lastFocus != g_ta && g_hintShown >= 6)
+            show = false;
+        if (show) {
+            if (g_lastFocus != g_ta)
+                g_hintShown++;
+            lv_area_t a;
+            lv_obj_get_coords(g_ta, &a);
+            lv_obj_set_width(g_hintBox, a.x2 - a.x1 + 1);
+            lv_obj_update_layout(g_hintBox);
+            lv_obj_set_pos(g_hintBox, a.x1, a.y1 - lv_obj_get_height(g_hintBox) - 3);
+            lv_obj_remove_flag(g_hintBox, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(g_hintBox, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    g_lastFocus = f;
+}
+
+static void lock_hint_init(void)
+{
+    if (!riv_kb_lock)
+        return;
+    lv_obj_t *top = lv_layer_top();
+    g_lockBadge = lv_label_create(top);
+    lv_obj_set_style_bg_opa(g_lockBadge, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(g_lockBadge, lv_color_hex(0x14161C), 0);
+    lv_obj_set_style_radius(g_lockBadge, 5, 0);
+    lv_obj_set_style_pad_hor(g_lockBadge, 6, 0);
+    lv_obj_set_style_pad_ver(g_lockBadge, 1, 0);
+    lv_obj_remove_flag(g_lockBadge, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(g_lockBadge, LV_OBJ_FLAG_HIDDEN);
+    g_hintBox = lv_label_create(top);
+    lv_label_set_long_mode(g_hintBox, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(g_hintBox, "Mic: emoji   Alt+Space: format   Alt+$: alert");
+    lv_obj_set_style_text_align(g_hintBox, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(g_hintBox, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_color(g_hintBox, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(g_hintBox, LV_OPA_70, 0);
+    lv_obj_set_style_radius(g_hintBox, 6, 0);
+    lv_obj_set_style_pad_all(g_hintBox, 3, 0);
+    lv_obj_remove_flag(g_hintBox, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(g_hintBox, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_create(lock_timer_cb, 120, nullptr);
+}
+
 extern "C" void emoji_compose_init(lv_obj_t *ta, lv_obj_t *screen, lv_obj_t *keyboard, void (*showKb)(lv_obj_t *))
 {
     if (g_screen || !ta || !screen || !keyboard)
@@ -762,6 +840,7 @@ extern "C" void emoji_compose_init(lv_obj_t *ta, lv_obj_t *screen, lv_obj_t *key
     rec_refresh();
     lv_obj_add_flag(g_strip, LV_OBJ_FLAG_HIDDEN);
     lv_timer_create(follow_cb, 30, nullptr);
+    lock_hint_init();
 
     g_clipBar = lv_obj_create(screen);
     lv_obj_remove_style_all(g_clipBar);

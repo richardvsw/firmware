@@ -4,6 +4,10 @@ from SCons.Script import Import
 Import("env")
 
 DRIVER = os.path.join(env.subst("$PROJECT_DIR"), "variants", "esp32s3", "diy", "RiV_meshnode_s3_joystick", "EncoderInputDriver.cpp.in")
+# an env can install its own driver (RiV_xiao-s3-deck reads its keys and joystick from a PCF8575)
+_custom = str(env.GetProjectOption("custom_riv_joy_driver", "")).strip()
+if _custom:
+    DRIVER = os.path.join(env.subst("$PROJECT_DIR"), *_custom.split("/"))
 
 
 def patch_joystick(source, target, env):
@@ -177,7 +181,7 @@ void TFTView_320x240::hideKeyboard"""
                 "extern lv_obj_t *joyMessagesPanel;\n"
                 "extern lv_obj_t *joyMessageInput;\n"
                 "extern lv_obj_t *joyKeyboardButton;\n"
-                "extern \"C\" int emoji_strip_height(void);\n",
+                "extern \"C\" int emoji_strip_height(void) __attribute__((weak));\n",
             ),
             (
                 "    setInputButtonLabel();\n    lv_group_focus_obj(objects.home_button);\n",
@@ -276,7 +280,7 @@ void TFTView_320x240::hideKeyboard"""
 
         # scroll messages_panel up enough to keep textarea visible above the emoji strip
         old_panel_anim = "lv_anim_set_values(&a1, panelY, kbdPanelBaseY - kb_h);"
-        new_panel_anim = "lv_anim_set_values(&a1, panelY, kbdPanelBaseY - kb_h - emoji_strip_height());"
+        new_panel_anim = "lv_anim_set_values(&a1, panelY, kbdPanelBaseY - kb_h - (emoji_strip_height ? emoji_strip_height() : 0));"
         if old_panel_anim in content and new_panel_anim not in content:
             content = content.replace(old_panel_anim, new_panel_anim, 1)
             changed = True

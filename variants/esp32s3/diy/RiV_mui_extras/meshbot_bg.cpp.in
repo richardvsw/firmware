@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <strings.h>
+#include <ctype.h>
 #include "MuiPrefs.h"
 
 #include "meshbot_logo.inc"
@@ -70,11 +71,28 @@ static void bot_deleted_cb(lv_event_t *e)
         g_bot = nullptr;
 }
 
+// the node number changes between runs, so the bot is told by its long name: it only has to contain "meshbot" (letters and digits
+// compared); the exact short and long name still match as before
+static bool bot_names_match(const char *shortName, const char *longName)
+{
+    if (!longName)
+        return false;
+    if (shortName && strcasecmp(shortName, BOT_SHORT) == 0 && strcasecmp(longName, BOT_LONG) == 0)
+        return true;
+    char have[96];
+    size_t k = 0;
+    for (const char *x = longName; *x && k + 1 < sizeof(have); x++)
+        if (isalnum((unsigned char)*x))
+            have[k++] = (char)tolower((unsigned char)*x);
+    have[k] = 0;
+    return strstr(have, "meshbot") != nullptr;
+}
+
 extern "C" void emoji_chat_hint(lv_obj_t *container, const char *shortName, const char *longName)
 {
     if (!container || container == g_botKnown || !shortName || !longName)
         return;
-    if (strcasecmp(shortName, BOT_SHORT) == 0 && strcasecmp(longName, BOT_LONG) == 0) {
+    if (bot_names_match(shortName, longName)) {
         g_botKnown = container;
         lv_obj_add_event_cb(container, bot_deleted_cb, LV_EVENT_DELETE, nullptr);
     }
@@ -162,7 +180,7 @@ static void restyle_existing(lv_obj_t *container)
 // called when a chat is opened, container is nullptr for channel chats
 extern "C" void emoji_chat_style(lv_obj_t *container, const char *shortName, const char *longName)
 {
-    bool isBot = container && shortName && longName && strcasecmp(shortName, BOT_SHORT) == 0 && strcasecmp(longName, BOT_LONG) == 0;
+    bool isBot = container && bot_names_match(shortName, longName);
     if (!isBot) {
         g_bot = nullptr;
         if (g_bg)
