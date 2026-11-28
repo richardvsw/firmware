@@ -3,6 +3,9 @@
 // up without the phone app.
 
 #include "lvgl.h"
+#ifdef RIV_NOTIF_SIMPLE
+#include "graphics/common/Ringtones.h" // the original MUI ringtones (ringtone[], numRingtones)
+#endif
 
 #include "meshtastic/config.pb.h"
 
@@ -414,7 +417,8 @@ static lv_obj_t *g_panelStack[8];
 
 static int g_panelDepth = 0;
 
-static lv_obj_t *g_savedGrp[200];
+#include <vector>
+static std::vector<lv_obj_t *> g_savedGrp;
 
 static int g_savedN = 0;
 
@@ -438,7 +442,11 @@ static void hl_init(void)
 
     lv_style_init(&g_hl);
 
+    #if defined(RIV_FOCUS_FRAME) || defined(INPUTDRIVER_ENCODER_TYPE) || defined(INPUTDRIVER_ENCODER_UP) || defined(INPUTDRIVER_ENCODER_BTN)
     lv_style_set_outline_width(&g_hl, 3);
+#else
+    lv_style_set_outline_width(&g_hl, 0); // touch only builds: no yellow focus frame
+#endif
 
     lv_style_set_outline_color(&g_hl, lv_color_hex(0xFFD54A));
 
@@ -456,7 +464,11 @@ static bool focusable(lv_obj_t *o)
 
     return lv_obj_check_type(o, &lv_button_class) || lv_obj_check_type(o, &lv_switch_class) || lv_obj_check_type(o, &lv_textarea_class) ||
 
-           lv_obj_check_type(o, &lv_dropdown_class);
+           lv_obj_check_type(o, &lv_dropdown_class) ||
+
+           lv_obj_check_type(o, &lv_slider_class) ||
+
+           (lv_obj_check_type(o, &lv_label_class) && lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)); // popup choices are clickable labels
 
 }
 
@@ -491,6 +503,7 @@ static void panel_group_remove(lv_obj_t *obj)
     if (focusable(obj)) {
 
         lv_group_remove_obj(obj);
+        lv_obj_remove_state(obj, (lv_state_t)(LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY));
 
         lv_obj_remove_style(obj, &g_hl, LV_STATE_FOCUSED);
 
@@ -573,14 +586,15 @@ static void group_isolate(lv_group_t *g)
     g_savedFocus = lv_group_get_focused(g);
 
     uint32_t n = lv_group_get_obj_count(g);
+    g_savedGrp.clear();
 
-    if (n > 200)
-
-        n = 200;
 
     for (uint32_t i = 0; i < n; i++)
 
-        g_savedGrp[g_savedN++] = lv_group_get_obj_by_index(g, i);
+        {
+        g_savedGrp.push_back(lv_group_get_obj_by_index(g, i));
+        g_savedN++;
+    }
 
     for (int i = 0; i < g_savedN; i++)
 
@@ -612,6 +626,8 @@ static void group_restore(lv_group_t *g)
 
 
 
+static lv_obj_t *g_panelFocus[8]; // the focused row of each screen that has another one on top
+
 static void open_panel(lv_obj_t *p)
 
 {
@@ -630,9 +646,10 @@ static void open_panel(lv_obj_t *p)
 
             group_isolate(g);
 
-        else
-
+        else {
+            g_panelFocus[g_panelDepth - 1] = lv_group_get_focused(g);
             panel_group_remove(g_panelStack[g_panelDepth - 1]); // the panel below stays visible but is not navigable
+        }
 
         panel_group_add(p, g);
 
@@ -669,6 +686,9 @@ static void close_panel(lv_obj_t *p)
             panel_group_add(g_panelStack[g_panelDepth - 1], g);
 
             panel_focus_first(g_panelStack[g_panelDepth - 1]);
+            lv_obj_t *was = g_panelFocus[g_panelDepth - 1];
+            if (was && lv_obj_is_valid(was) && lv_obj_get_group(was) == g)
+                lv_group_focus_obj(was);
 
         } else {
 
@@ -683,6 +703,96 @@ static void close_panel(lv_obj_t *p)
 }
 
 
+
+extern "C" lv_obj_t *riv_panel_back(lv_obj_t *root)
+{
+    for (auto &p : g_panelRecords)
+        if (p.root == root)
+            return p.back;
+    return nullptr;
+}
+
+// Esc handling (riv_nav_view.cpp.in): the extras screen on top
+extern "C" lv_obj_t *riv_top_panel(void)
+{
+    return g_panelDepth > 0 ? g_panelStack[g_panelDepth - 1] : nullptr;
+}
+
+// ---- screens and popups built in other files join the same joystick navigation ----
+extern "C" void emoji_joy_screen_open(lv_obj_t *root)
+{
+    lv_group_t *g = lv_group_get_default();
+    if (!g || !root || !lv_obj_is_valid(root))
+        return;
+    hl_init();
+    if (g_panelDepth == 0)
+        group_isolate(g);
+    else {
+        g_panelFocus[g_panelDepth - 1] = lv_group_get_focused(g);
+        panel_group_remove(g_panelStack[g_panelDepth - 1]);
+    }
+    panel_group_add(root, g);
+    if (g_panelDepth < 8)
+        g_panelStack[g_panelDepth++] = root;
+    panel_focus_first(root);
+}
+
+extern "C" void emoji_joy_screen_closed(lv_obj_t *root)
+{
+    lv_group_t *g = lv_group_get_default();
+    if (!g || !root)
+        return;
+    int at = -1;
+    for (int i = 0; i < g_panelDepth; i++)
+        if (g_panelStack[i] == root)
+            at = i;
+    if (at < 0)
+        return;
+    bool top = at == g_panelDepth - 1;
+    for (int i = at; i < g_panelDepth - 1; i++)
+        g_panelStack[i] = g_panelStack[i + 1];
+    g_panelDepth--;
+    if (!top)
+        return;
+    if (lv_obj_is_valid(root))
+        panel_group_remove(root);
+    if (g_panelDepth > 0) {
+        panel_group_add(g_panelStack[g_panelDepth - 1], g);
+        panel_focus_first(g_panelStack[g_panelDepth - 1]);
+        lv_obj_t *was = g_panelFocus[g_panelDepth - 1];
+        if (was && lv_obj_is_valid(was) && lv_obj_get_group(was) == g)
+            lv_group_focus_obj(was);
+    } else {
+        group_restore(g);
+    }
+}
+
+// controls that were built after the screen opened (a list that was rebuilt) get into the group too
+extern "C" void emoji_joy_refresh(lv_obj_t *container)
+{
+    lv_group_t *g = lv_group_get_default();
+    if (!g || g_panelDepth == 0 || !container || !lv_obj_is_valid(container))
+        return;
+    lv_obj_t *top = g_panelStack[g_panelDepth - 1];
+    bool inside = false;
+    for (lv_obj_t *p = container; p; p = lv_obj_get_parent(p))
+        if (p == top)
+            inside = true;
+    if (!inside)
+        return;
+    panel_group_add(container, g);
+    bool held = false;
+    for (lv_obj_t *p = lv_group_get_focused(g); p; p = lv_obj_get_parent(p))
+        if (p == top)
+            held = true;
+    if (!held) {
+        lv_obj_t *n = first_focusable(container);
+        if (!n)
+            n = first_focusable(top);
+        if (n)
+            lv_group_focus_obj(n);
+    }
+}
 
 // returns the lv_button; child 0 is the lv_label (use lv_obj_get_child(btn,0) to set text)
 
@@ -719,6 +829,8 @@ static lv_obj_t *make_label_button(lv_obj_t *parent, const char *text, uint32_t 
 
 
 // full screen panel with a title bar, a back button and a scrolling column for the content
+
+extern "C" int riv_kb_lock(void) __attribute__((weak));
 
 static lv_obj_t *make_panel(const char *title, lv_event_cb_t backCb, lv_obj_t **contentOut)
 
@@ -827,7 +939,26 @@ static lv_obj_t *make_panel(const char *title, lv_event_cb_t backCb, lv_obj_t **
     lv_obj_set_scroll_dir(content, LV_DIR_VER);
 
     lv_obj_set_scrollbar_mode(content, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_clear_flag(content, LV_OBJ_FLAG_SCROLL_ELASTIC);
+    lv_obj_add_event_cb(content, [](lv_event_t *ev) { lv_obj_invalidate((lv_obj_t *)lv_event_get_target(ev)); }, LV_EVENT_SCROLL, nullptr);
 
+#ifdef RIV_CZ
+    if (riv_kb_lock) {
+        lv_obj_set_height(bar, 22);
+        lv_obj_set_style_pad_all(bar, 0, 0);
+        lv_obj_add_flag(back, LV_OBJ_FLAG_HIDDEN); // still there: Esc presses it
+        lv_label_set_text(t, title);
+        lv_obj_align(t, LV_ALIGN_LEFT_MID, 8, 0);
+        lv_obj_t *hint = lv_label_create(bar);
+        lv_label_set_text(hint, "Esc back");
+        lv_obj_set_style_text_color(hint, lv_color_hex(g_themeTopText), 0);
+        lv_obj_set_style_text_font(hint, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_opa(hint, LV_OPA_70, 0);
+        lv_obj_align(hint, LV_ALIGN_RIGHT_MID, -8, 0);
+        lv_obj_set_style_pad_top(content, 4, 0);
+        lv_obj_set_style_pad_bottom(content, 4, 0);
+    }
+#endif
     *contentOut = content;
 
 
@@ -1635,29 +1766,16 @@ static lv_obj_t *make_nav(lv_obj_t *content, const char *text, lv_event_cb_t cb)
 
 
 static lv_obj_t *make_section_header(lv_obj_t *content, const char *title)
-
 {
-
-    lv_obj_t *sep = lv_obj_create(content);
-
-    lv_obj_remove_style_all(sep);
-
-    lv_obj_set_size(sep, LV_PCT(95), 26);
-
-    lv_obj_set_style_align(sep, LV_ALIGN_TOP_MID, 0);
-
-    lv_obj_set_style_pad_top(sep, 8, 0);
-
-    lv_obj_t *lbl = lv_label_create(sep);
-
+    // one self-sized label: the old 26 px container was shorter than its label, which stuck out and ghosted while scrolling
+    lv_obj_t *lbl = lv_label_create(content);
     lv_label_set_text(lbl, title);
-
+    lv_obj_set_width(lbl, LV_PCT(95));
     lv_obj_set_style_text_color(lbl, lv_color_hex(g_themeAccent), 0);
-
-    lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 2, 0);
-
-    return sep;
-
+    lv_obj_set_style_pad_top(lbl, 10, 0);
+    lv_obj_set_style_pad_bottom(lbl, 3, 0);
+    lv_obj_set_style_pad_left(lbl, 2, 0);
+    return lbl;
 }
 
 
@@ -2481,99 +2599,139 @@ static void radio_open_cb(lv_event_t *e) {
 // LoRa
 
 static lv_obj_t *g_loraPanel = nullptr, *g_loraStatus, *g_swTx, *g_swIgnoreMqtt = nullptr, *g_swOkToMqtt = nullptr, *g_ddHop, *g_ddPower;
+static lv_obj_t *g_ddRegion = nullptr, *g_swPreset = nullptr, *g_ddPreset = nullptr, *g_ddBw = nullptr, *g_ddSf = nullptr, *g_ddCr = nullptr;
+static lv_obj_t *g_swDuty = nullptr, *g_swBoost = nullptr, *g_taSlot = nullptr, *g_taFreq = nullptr;
 
-static void lora_back_cb(lv_event_t *e)
+// same order as the protobuf enums, so the dropdown index is the enum value
+static const char *LORA_REGIONS = "Unset\nUS\nEU 433\nEU 868\nCN\nJP\nANZ\nKR\nTW\nRU\nIN\nNZ 865\nTH\nLoRa 2.4 GHz\nUA 433\nUA 868\nMY 433\nMY 919\n"
+                                  "SG 923\nPH 433\nPH 868\nPH 915\nANZ 433\nKZ 433\nKZ 863\nNP 865\nBR 902\nITU1 2m\nITU2 2m\nEU 866\nEU 874\nEU 917\n"
+                                  "EU N 868\nITU3 2m\nITU1 70cm\nITU2 70cm\nITU3 70cm\nITU2 125cm";
+static const char *LORA_PRESETS = "Long Fast\nLong Slow\nVery Long Slow\nMedium Slow\nMedium Fast\nShort Slow\nShort Fast\nLong Moderate\n"
+                                  "Short Turbo\nLong Turbo\nLite Fast\nLite Slow\nNarrow Fast\nNarrow Slow\nTiny Fast\nTiny Slow";
+static const uint16_t LORA_BW[] = {31, 62, 125, 250, 500};
 
+static void lora_hide_pair(lv_obj_t *dd, bool hide)
 {
-
-    close_panel(g_loraPanel);
-
+    // make_dropdown puts its caption label right before the dropdown
+    lv_obj_t *cap = lv_obj_get_child(lv_obj_get_parent(dd), (int32_t)lv_obj_get_index(dd) - 1);
+    if (hide) {
+        lv_obj_add_flag(dd, LV_OBJ_FLAG_HIDDEN);
+        if (cap) lv_obj_add_flag(cap, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_clear_flag(dd, LV_OBJ_FLAG_HIDDEN);
+        if (cap) lv_obj_clear_flag(cap, LV_OBJ_FLAG_HIDDEN);
+    }
 }
-
-static void lora_save_cb(lv_event_t *e)
-
+static void lora_apply_mode(void)
 {
-
+    bool preset = lv_obj_has_state(g_swPreset, LV_STATE_CHECKED);
+    lora_hide_pair(g_ddPreset, !preset);
+    lora_hide_pair(g_ddBw, preset);
+    lora_hide_pair(g_ddSf, preset);
+}
+static void lora_mode_cb(lv_event_t *e)
+{
+    lora_apply_mode();
+}
+static void lora_back_cb(lv_event_t *e)
+{
+    close_panel(g_loraPanel);
+}
+static void lora_save_cb(lv_event_t *e)
+{
     meshtastic_Config_LoRaConfig *c = (meshtastic_Config_LoRaConfig *)g_loraCfg();
-
     c->tx_enabled = lv_obj_has_state(g_swTx, LV_STATE_CHECKED);
-
     if (g_swIgnoreMqtt)
-
         c->ignore_mqtt = lv_obj_has_state(g_swIgnoreMqtt, LV_STATE_CHECKED);
-
     if (g_swOkToMqtt)
-
         c->config_ok_to_mqtt = lv_obj_has_state(g_swOkToMqtt, LV_STATE_CHECKED);
-
     c->hop_limit = lv_dropdown_get_selected(g_ddHop) + 1;
-
     c->tx_power = lv_dropdown_get_selected(g_ddPower);
 
-    g_sendLora();
-
-    lv_label_set_text(g_loraStatus, "Saved, the node applies it after a restart");
-
-}
-
-static void lora_open_cb(lv_event_t *e)
-
-{
-
-    if (!g_loraPanel) {
-
-        lv_obj_t *content;
-
-        g_loraPanel = make_panel("LoRa Config", lora_back_cb, &content);
-
-        make_section_header(content, "MQTT & ROUTING");
-
-        g_swIgnoreMqtt = make_switch_row(content, "Ignore MQTT");
-
-        g_swOkToMqtt = make_switch_row(content, "Ok to MQTT");
-
-        g_swTx = make_switch_row(content, "Transmit Enabled");
-
-        make_section_header(content, "RADIO PARAMETERS");
-
-        g_ddHop = make_dropdown(content, "Hop limit", "1\n2\n3\n4\n5\n6\n7");
-
-        g_ddPower = make_dropdown(content, "TX power in dBm, 0 is the region maximum",
-
-                                  "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30");
-
-        g_loraStatus = make_status(content);
-
-        make_save_cancel(content, lora_save_cb, lora_back_cb);
-
+    uint32_t region = lv_dropdown_get_selected(g_ddRegion);
+    bool preset = lv_obj_has_state(g_swPreset, LV_STATE_CHECKED);
+    bool radioChange = region != (uint32_t)c->region || preset != c->use_preset;
+    c->region = (meshtastic_Config_LoRaConfig_RegionCode)region;
+    c->use_preset = preset;
+    uint32_t cr = lv_dropdown_get_selected(g_ddCr); // 0 = preset default, else 4/5..4/8
+    if (preset) {
+        uint32_t mp = lv_dropdown_get_selected(g_ddPreset);
+        radioChange = radioChange || mp != (uint32_t)c->modem_preset;
+        c->modem_preset = (meshtastic_Config_LoRaConfig_ModemPreset)mp;
+        c->coding_rate = cr ? (uint8_t)(cr + 4) : 0;
+    } else {
+        uint32_t bi = lv_dropdown_get_selected(g_ddBw);
+        c->bandwidth = LORA_BW[bi < 5 ? bi : 3];
+        c->spread_factor = lv_dropdown_get_selected(g_ddSf) + 7;
+        c->coding_rate = cr ? (uint8_t)(cr + 4) : 5; // a manual setup needs an explicit rate
     }
-
-    meshtastic_Config_LoRaConfig *c = (meshtastic_Config_LoRaConfig *)g_loraCfg();
-
-    set_switch(g_swTx, c->tx_enabled);
-
-    if (g_swIgnoreMqtt)
-
-        set_switch(g_swIgnoreMqtt, c->ignore_mqtt);
-
-    if (g_swOkToMqtt)
-
-        set_switch(g_swOkToMqtt, c->config_ok_to_mqtt);
-
-    lv_dropdown_set_selected(g_ddHop, (c->hop_limit >= 1 && c->hop_limit <= 7) ? c->hop_limit - 1 : 2);
-
-    lv_dropdown_set_selected(g_ddPower, c->tx_power <= 30 ? c->tx_power : 0);
-
-    lv_label_set_text(g_loraStatus, "");
-
-    open_panel(g_loraPanel);
-
+    c->override_duty_cycle = lv_obj_has_state(g_swDuty, LV_STATE_CHECKED);
+    c->sx126x_rx_boosted_gain = lv_obj_has_state(g_swBoost, LV_STATE_CHECKED);
+    c->channel_num = (uint16_t)atoi(lv_textarea_get_text(g_taSlot));
+    c->override_frequency = (float)atof(lv_textarea_get_text(g_taFreq));
+    g_sendLora();
+    lv_label_set_text(g_loraStatus, radioChange ? "Saved. Region or preset changed, the node reboots to apply it"
+                                                : "Saved, the node applies it after a restart");
 }
-
-
-
+static void lora_open_cb(lv_event_t *e)
+{
+    if (!g_loraPanel) {
+        lv_obj_t *content;
+        g_loraPanel = make_panel("LoRa Config", lora_back_cb, &content);
+        make_section_header(content, "OPTIONS");
+        g_ddRegion = make_dropdown(content, "Region", LORA_REGIONS);
+        g_swPreset = make_switch_row(content, "Use preset");
+        lv_obj_add_event_cb(g_swPreset, lora_mode_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        g_ddPreset = make_dropdown(content, "Preset", LORA_PRESETS);
+        g_ddBw = make_dropdown(content, "Bandwidth in kHz", "31\n62\n125\n250\n500");
+        g_ddSf = make_dropdown(content, "Spread factor", "7\n8\n9\n10\n11\n12");
+        g_ddCr = make_dropdown(content, "Coding rate override", "Preset default\n4/5\n4/6\n4/7\n4/8");
+        make_section_header(content, "MQTT & ROUTING");
+        g_swIgnoreMqtt = make_switch_row(content, "Ignore MQTT");
+        g_swOkToMqtt = make_switch_row(content, "Ok to MQTT");
+        make_section_header(content, "ADVANCED");
+        g_swTx = make_switch_row(content, "Transmit Enabled");
+        g_swDuty = make_switch_row(content, "Override duty cycle");
+        g_ddHop = make_dropdown(content, "Hop limit", "1\n2\n3\n4\n5\n6\n7");
+        g_taSlot = make_field(content, "Frequency slot (0 = automatic)", 5, false);
+        lv_textarea_set_accepted_chars(g_taSlot, "0123456789");
+        g_swBoost = make_switch_row(content, "RX boosted gain (SX126x)");
+        g_taFreq = make_field(content, "Frequency override in MHz (0 = automatic)", 9, false);
+        lv_textarea_set_accepted_chars(g_taFreq, "0123456789.");
+        g_ddPower = make_dropdown(content, "TX power in dBm, 0 is the region maximum",
+                                  "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30");
+        g_loraStatus = make_status(content);
+        make_save_cancel(content, lora_save_cb, lora_back_cb);
+    }
+    meshtastic_Config_LoRaConfig *c = (meshtastic_Config_LoRaConfig *)g_loraCfg();
+    set_switch(g_swTx, c->tx_enabled);
+    if (g_swIgnoreMqtt)
+        set_switch(g_swIgnoreMqtt, c->ignore_mqtt);
+    if (g_swOkToMqtt)
+        set_switch(g_swOkToMqtt, c->config_ok_to_mqtt);
+    lv_dropdown_set_selected(g_ddHop, (c->hop_limit >= 1 && c->hop_limit <= 7) ? c->hop_limit - 1 : 2);
+    lv_dropdown_set_selected(g_ddPower, c->tx_power >= 0 && c->tx_power <= 30 ? c->tx_power : 0);
+    lv_dropdown_set_selected(g_ddRegion, (uint32_t)c->region <= (uint32_t)_meshtastic_Config_LoRaConfig_RegionCode_MAX ? (uint32_t)c->region : 0);
+    set_switch(g_swPreset, c->use_preset);
+    lv_dropdown_set_selected(g_ddPreset, (uint32_t)c->modem_preset <= 15 ? (uint32_t)c->modem_preset : 0);
+    uint32_t bi = 3;
+    for (uint32_t i = 0; i < 5; i++)
+        if (LORA_BW[i] == c->bandwidth) bi = i;
+    lv_dropdown_set_selected(g_ddBw, bi);
+    lv_dropdown_set_selected(g_ddSf, (c->spread_factor >= 7 && c->spread_factor <= 12) ? c->spread_factor - 7 : 4);
+    lv_dropdown_set_selected(g_ddCr, (c->coding_rate >= 5 && c->coding_rate <= 8) ? c->coding_rate - 4 : 0);
+    set_switch(g_swDuty, c->override_duty_cycle);
+    set_switch(g_swBoost, c->sx126x_rx_boosted_gain);
+    char b[24];
+    snprintf(b, sizeof(b), "%u", (unsigned)c->channel_num);
+    lv_textarea_set_text(g_taSlot, b);
+    snprintf(b, sizeof(b), "%.3f", (double)c->override_frequency);
+    lv_textarea_set_text(g_taFreq, b);
+    lora_apply_mode();
+    lv_label_set_text(g_loraStatus, "");
+    open_panel(g_loraPanel);
+}
 // position
-
 static const uint32_t POS_SECS[] = {0, 900, 1800, 3600, 7200, 21600, 43200, 86400};
 
 static lv_obj_t *g_posPanel = nullptr, *g_posStatus, *g_ddGps, *g_ddInt;
@@ -3194,9 +3352,11 @@ static void ck_msg(const char *m)
 
 {
 
-    if (g_ckMsg)
-
+    if (g_ckMsg) {
         lv_label_set_text(g_ckMsg, m);
+        if (m[0])
+            lv_obj_scroll_to_view(g_ckMsg, LV_ANIM_OFF);
+    }
 
 }
 
@@ -3366,24 +3526,17 @@ static void ck_ntp_cb(lv_event_t *e)
 
 
 
-    if (sendto(sock, packet, sizeof(packet), 0, res->ai_addr, res->ai_addrlen) < 0) {
-
-        close(sock);
-
-        freeaddrinfo(res);
-
-        ck_msg("Failed to send NTP request packet.");
-
-        return;
-
+    // one UDP packet can get lost: ask up to three times
+    const uint8_t request = packet[0];
+    int rec = -1;
+    for (int attempt = 0; attempt < 3 && rec < 48; attempt++) {
+        memset(packet, 0, sizeof(packet));
+        packet[0] = request;
+        if (sendto(sock, packet, sizeof(packet), 0, res->ai_addr, res->ai_addrlen) < 0)
+            continue;
+        rec = recv(sock, packet, sizeof(packet), 0);
     }
-
     freeaddrinfo(res);
-
-
-
-    int rec = recv(sock, packet, sizeof(packet), 0);
-
     close(sock);
 
     if (rec < 48) {
@@ -4310,40 +4463,114 @@ static const char *const RING_TUNE[16] = {
 
 
 
-static void tone_pin(int pin, float freq, uint32_t ms)
-
+// buzzer volume 10..100 %: a passive buzzer has no gain, so the level is the duty of the tone (100 % = the full 50 % square wave)
+static uint8_t g_buzVol = 100;
+static bool g_buzVolLoaded = false;
+static lv_obj_t *g_ntVol = nullptr, *g_ntVolLbl = nullptr;
+extern "C" uint8_t emoji_buzzer_volume(void)
 {
+    if (!g_buzVolLoaded) {
+        g_buzVolLoaded = true;
+        Preferences p;
+        if (p.begin("chatui", true)) {
+            int v = p.getInt("bzvol", 100);
+            p.end();
+            if (v >= 10 && v <= 100) g_buzVol = (uint8_t)v;
+        }
+    }
+    return g_buzVol;
+}
+static volatile bool g_buzFull = false; // the locator forces full volume while it runs
+// Duty of the tone for the volume. The buzzer is resonant (about 6.4 kHz): it is driven by the harmonics of the square wave near
+// that frequency, and those do not get weaker when the duty only shrinks from 50 % to 10 %. A pulse of fixed WIDTH does: the
+// resonant part follows sin(pi * f_res * width), so the width is chosen from the volume and the duty follows from the note.
+extern "C" float emoji_buzzer_duty(float freq)
+{
+    if (g_buzFull)
+        return 0.5f;
+    uint8_t v = emoji_buzzer_volume();
+    if (v >= 100)
+        return 0.5f;
+    float w = asinf((float)v / 100.0f) / (3.14159265f * 6400.0f);
+    float d = w * freq;
+    return d > 0.5f ? 0.5f : d;
+}
+static void nt_vol_cb(lv_event_t *e)
+{
+    g_buzVol = (uint8_t)lv_slider_get_value(g_ntVol);
+    g_buzVolLoaded = true;
+    char b[8];
+    snprintf(b, sizeof(b), "%d%%", (int)g_buzVol);
+    lv_label_set_text(g_ntVolLbl, b);
+}
 
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+#include "esp32-hal-periman.h"
+#endif
+static void tone_pin(int pin, float freq, uint32_t ms)
+{
     if (freq < 50.0f) {
-
         delay(ms);
-
         return;
-
     }
-
-    uint32_t halfUs = (uint32_t)(500000.0f / freq);
-
-    uint32_t cycles = (uint32_t)((float)ms * 1000.0f / (2.0f * (float)halfUs));
-
-    for (uint32_t i = 0; i < cycles; i++) {
-
-        digitalWrite(pin, HIGH);
-
-        delayMicroseconds(halfUs);
-
-        digitalWrite(pin, LOW);
-
-        delayMicroseconds(halfUs);
-
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+    // No hardware PWM here: taking LEDC timers for the tones left none for the backlight, and the screen stayed black after it
+    // slept. The pin only has to be a plain output; the node's RTTTL player takes it back with its own PWM when it plays.
+    if (perimanGetPinBusType(pin) != ESP32_BUS_TYPE_GPIO)
+        pinMode(pin, OUTPUT);
+#endif
+    // The pitch must not depend on how long digitalWrite takes: the edges follow a time line that advances by exactly one period.
+    // The high time is the half period scaled by the buzzer volume, so a lower volume keeps the pitch and only narrows the pulse.
+    const float period = 1000000.0f / freq;
+    const float highUs = period * emoji_buzzer_duty(freq);
+    const uint32_t total = ms * 1000UL;
+    const uint32_t t0 = micros();
+    float riseAt = 0.0f, fallAt = highUs;
+    bool level = false;
+    for (;;) {
+        uint32_t el = micros() - t0;
+        if (el >= total)
+            break;
+        if (!level && (float)el >= riseAt) {
+            digitalWrite(pin, HIGH);
+            level = true;
+            riseAt += period;
+        } else if (level && (float)el >= fallAt) {
+            digitalWrite(pin, LOW);
+            level = false;
+            fallAt += period;
+        }
     }
-
+    digitalWrite(pin, LOW);
 }
 
 
 
-static void rtttl_play(const char *s, int pin)
+#if defined(ARCH_PORTDUINO)
+// a Linux board has a speaker and no buzzer pin: the tune is turned into a sound file and played by the sound system
+#include <stdio.h>
+#include <stdlib.h>
+#include <vector>
+#define RIV_SPK_RATE 22050
+static std::vector<int16_t> *g_spkOut = nullptr; // set while a tune is being turned into samples
 
+static void riv_spk_add(float freq, uint32_t ms)
+{
+    uint32_t n = ms * RIV_SPK_RATE / 1000;
+    uint32_t edge = RIV_SPK_RATE / 200; // 5 ms fade in and out, otherwise every note clicks
+    for (uint32_t i = 0; i < n; i++) {
+        float gain = 1.0f;
+        if (i < edge)
+            gain = (float)i / edge;
+        else if (n - i < edge)
+            gain = (float)(n - i) / edge;
+        float v = freq > 0 ? (sinf(6.2831853f * freq * i / RIV_SPK_RATE) >= 0 ? 1.0f : -1.0f) : 0.0f; // buzzer-like
+        g_spkOut->push_back((int16_t)(v * gain * 9000));
+    }
+}
+#endif
+
+static void rtttl_play(const char *s, int pin)
 {
 
     int d = 4, o = 6, b = 63;
@@ -4398,7 +4625,7 @@ static void rtttl_play(const char *s, int pin)
 
     uint32_t whole = 240000 / (uint32_t)b;
 
-    for (int count = 0; *p && count < 60; count++) {
+    for (int count = 0; *p && count < 120; count++) {
 
         int dur = 0;
 
@@ -4478,14 +4705,23 @@ static void rtttl_play(const char *s, int pin)
 
             float freq = 440.0f * powf(2.0f, (float)((oct + 1) * 12 + note - 69) / 12.0f);
 
-            tone_pin(pin, freq, ms * 9 / 10);
-
-            delay(ms / 10);
-
+#if defined(ARCH_PORTDUINO)
+            if (g_spkOut) {
+                riv_spk_add(freq, ms * 9 / 10);
+                riv_spk_add(0, ms / 10);
+            } else
+#endif
+            {
+                tone_pin(pin, freq, ms * 9 / 10);
+                delay(ms / 10);
+            }
         } else {
-
-            delay(ms);
-
+#if defined(ARCH_PORTDUINO)
+            if (g_spkOut)
+                riv_spk_add(0, ms);
+            else
+#endif
+                delay(ms);
         }
 
         while (*p && *p != ',')
@@ -4514,7 +4750,137 @@ static RingFn g_sendRing = nullptr;
 
 static lv_obj_t *g_ntRingDd = nullptr, *g_ntRingTa = nullptr;
 
+#if defined(ARCH_ESP32) || defined(ARDUINO_ARCH_ESP32) || defined(ESP32)
 static int g_extPin = 48;
+#else
+static int g_extPin = -1; // Linux boards have no GPIO 48, driving it aborts meshtasticd
+#endif
+
+// ---- the buzzer for the tools (Sound Signals): one tone, a pause when freq is 0 ----
+extern "C" bool emoji_buzz_ready(void)
+{
+    return g_extPin >= 0;
+}
+extern "C" void emoji_buzz_tone(float freq, uint32_t ms)
+{
+    if (g_extPin < 0 || freq < 50.0f) {
+        delay(ms);
+        return;
+    }
+    tone_pin(g_extPin, freq, ms);
+}
+extern "C" void emoji_buzz_full(bool on)
+{
+    g_buzFull = on;
+}
+
+#ifdef RIV_NOTIF_SIMPLE
+// ---- My tunes: up to 8 named tunes of your own, kept in flash (Preferences "mytunes") ----
+#define MYT_MAX 8
+static int g_mytCount = -1;
+static char g_mytName[MYT_MAX][20];
+static char g_mytTune[MYT_MAX][232];
+static int g_mytSel = -1; // the tune picked as the message alert, -1 none
+static void myt_store(void)
+{
+    Preferences p;
+    if (!p.begin("mytunes", false))
+        return;
+    p.putInt("n", g_mytCount);
+    for (int i = 0; i < MYT_MAX; i++) {
+        char kn[6], kt[6];
+        snprintf(kn, sizeof(kn), "n%d", i);
+        snprintf(kt, sizeof(kt), "t%d", i);
+        if (i < g_mytCount) {
+            p.putString(kn, g_mytName[i]);
+            p.putString(kt, g_mytTune[i]);
+        } else if (p.isKey(kn)) {
+            p.remove(kn);
+            p.remove(kt);
+        }
+    }
+    p.putInt("sel", g_mytSel);
+    p.end();
+}
+static void myt_load(void)
+{
+    if (g_mytCount >= 0)
+        return;
+    g_mytCount = 0;
+    Preferences p;
+    if (p.begin("mytunes", true)) {
+        int n = p.getInt("n", 0);
+        if (n < 0 || n > MYT_MAX)
+            n = 0;
+        for (int i = 0; i < n; i++) {
+            char kn[6], kt[6];
+            snprintf(kn, sizeof(kn), "n%d", i);
+            snprintf(kt, sizeof(kt), "t%d", i);
+            snprintf(g_mytName[i], sizeof(g_mytName[i]), "%s", p.getString(kn, "tune").c_str());
+            snprintf(g_mytTune[i], sizeof(g_mytTune[i]), "%s", p.getString(kt, "").c_str());
+        }
+        g_mytSel = p.getInt("sel", -1);
+        p.end();
+        g_mytCount = n;
+    }
+    if (g_mytCount == 0) {
+        // the single composer tune of the earlier builds becomes the first of My tunes
+        Preferences rp;
+        if (rp.begin("chatui", true)) {
+            bool custom = rp.getBool("ringcustom", false);
+            String old = rp.getString("ring", "");
+            rp.end();
+            if (custom && old.length() > 0) {
+                snprintf(g_mytName[0], sizeof(g_mytName[0]), "My tune");
+                snprintf(g_mytTune[0], sizeof(g_mytTune[0]), "%s", old.c_str());
+                g_mytCount = 1;
+                g_mytSel = 0;
+                myt_store();
+            }
+        }
+    }
+    if (g_mytSel >= g_mytCount)
+        g_mytSel = -1;
+}
+static int myt_find(const char *name)
+{
+    myt_load();
+    for (int i = 0; i < g_mytCount; i++)
+        if (strcasecmp(g_mytName[i], name) == 0)
+            return i;
+    return -1;
+}
+// a new name adds a tune while there is room, the same name replaces it; -1 when full
+static int myt_save(const char *name, const char *tune)
+{
+    int i = myt_find(name);
+    if (i < 0) {
+        if (g_mytCount >= MYT_MAX)
+            return -1;
+        i = g_mytCount++;
+    }
+    snprintf(g_mytName[i], sizeof(g_mytName[i]), "%s", name);
+    snprintf(g_mytTune[i], sizeof(g_mytTune[i]), "%s", tune);
+    myt_store();
+    return i;
+}
+static void myt_delete(int i)
+{
+    myt_load();
+    if (i < 0 || i >= g_mytCount)
+        return;
+    for (int k = i; k + 1 < g_mytCount; k++) {
+        memcpy(g_mytName[k], g_mytName[k + 1], sizeof(g_mytName[k]));
+        memcpy(g_mytTune[k], g_mytTune[k + 1], sizeof(g_mytTune[k]));
+    }
+    g_mytCount--;
+    if (g_mytSel == i)
+        g_mytSel = -1;
+    else if (g_mytSel > i)
+        g_mytSel--;
+    myt_store();
+}
+#endif
 
 
 
@@ -4523,7 +4889,101 @@ static int g_extPin = 48;
 #define RING_COUNT ((int)(sizeof(RING_TUNE) / sizeof(RING_TUNE[0])))
 
 static char g_welTune[232];
-static char g_msgTune[232] = "";
+
+static bool g_ntLedUi = false; // Output mode and LED behaviour only exist on the boards whose notification pin is the status LED (48)
+
+extern "C" bool emoji_ring_custom_get(void)
+{
+    Preferences rp;
+    rp.begin("chatui", true);
+    bool b = rp.getBool("ringcustom", false);
+    rp.end();
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    return b && g_mytSel >= 0;
+#else
+    return b;
+#endif
+}
+
+extern "C" void emoji_ring_custom_set(bool on)
+{
+    Preferences rp;
+    rp.begin("chatui", false);
+    rp.putBool("ringcustom", on);
+    rp.end();
+}
+
+static char g_msgTune[232];
+
+extern "C" const char *emoji_ring_custom_text(void)
+{
+    return g_msgTune;
+}
+
+// the entries after the stock ringtones in the original Ringtone list: one per tune of My tunes ("* name"), or "Composer"
+extern "C" void emoji_ring_custom_options(lv_obj_t *dd, int numStock)
+{
+    if (!dd)
+        return;
+    const char *opts = lv_dropdown_get_options(dd);
+    if (!opts)
+        return;
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    int extra = g_mytCount;
+#else
+    int extra = 1;
+#endif
+    size_t cap = strlen(opts) + (size_t)extra * 24 + 16;
+    char *buf = (char *)malloc(cap);
+    if (!buf)
+        return;
+    size_t o = 0;
+    int lines = 0;
+    for (const char *c = opts; *c && o + 1 < cap; c++) {
+        if (*c == '\n' && ++lines >= numStock - 1)
+            break; // keep the stock entries only
+        buf[o++] = *c;
+    }
+    buf[o] = 0;
+#ifdef RIV_NOTIF_SIMPLE
+    for (int i = 0; i < g_mytCount; i++)
+        o += snprintf(buf + o, cap - o, "\n* %s", g_mytName[i]);
+#else
+    o += snprintf(buf + o, cap - o, "\nComposer");
+#endif
+    lv_dropdown_set_options(dd, buf);
+    free(buf);
+}
+extern "C" int emoji_ring_custom_index(void)
+{
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    return g_mytSel < 0 ? 0 : g_mytSel;
+#else
+    return 0;
+#endif
+}
+// a tune of My tunes picked in the original Ringtone list becomes the message alert tune
+extern "C" void emoji_ring_custom_pick(int k)
+{
+#ifdef RIV_NOTIF_SIMPLE
+    myt_load();
+    if (k < 0 || k >= g_mytCount)
+        return;
+    g_mytSel = k;
+    myt_store();
+    snprintf(g_msgTune, sizeof(g_msgTune), "%s", g_mytTune[k]);
+    Preferences rp;
+    if (rp.begin("chatui", false)) {
+        rp.putString("ring", g_msgTune);
+        rp.end();
+    }
+#else
+    (void)k;
+#endif
+}
 
 static void init_msg_tune(void)
 {
@@ -4533,6 +4993,40 @@ static void init_msg_tune(void)
     rp.end();
     snprintf(g_msgTune, sizeof(g_msgTune), "%s", saved.c_str());
 }
+
+#if defined(ARCH_PORTDUINO)
+// returns at once, the sound system plays the file in the background
+static void riv_speaker_tune(const char *tune)
+{
+    std::vector<int16_t> pcm;
+    g_spkOut = &pcm;
+    rtttl_play(tune, -1);
+    g_spkOut = nullptr;
+    if (pcm.empty())
+        return;
+    FILE *f = fopen("/tmp/riv_alert.wav", "wb");
+    if (!f)
+        return;
+    uint32_t bytes = pcm.size() * 2, riff = 36 + bytes, fmtLen = 16, rate = RIV_SPK_RATE, byteRate = RIV_SPK_RATE * 2;
+    uint16_t pcmFormat = 1, channels = 1, align = 2, bits = 16;
+    fwrite("RIFF", 1, 4, f);
+    fwrite(&riff, 4, 1, f);
+    fwrite("WAVEfmt ", 1, 8, f);
+    fwrite(&fmtLen, 4, 1, f);
+    fwrite(&pcmFormat, 2, 1, f);
+    fwrite(&channels, 2, 1, f);
+    fwrite(&rate, 4, 1, f);
+    fwrite(&byteRate, 4, 1, f);
+    fwrite(&align, 2, 1, f);
+    fwrite(&bits, 2, 1, f);
+    fwrite("data", 1, 4, f);
+    fwrite(&bytes, 4, 1, f);
+    fwrite(pcm.data(), 2, pcm.size(), f);
+    fclose(f);
+    if (system("(pw-play /tmp/riv_alert.wav || aplay -q /tmp/riv_alert.wav) >/dev/null 2>&1 &") != 0)
+        fprintf(stderr, "riv speaker: could not start a player\n");
+}
+#endif
 
 #if defined(ARCH_ESP32) || defined(ARDUINO_ARCH_ESP32) || defined(ESP32)
 
@@ -4586,7 +5080,7 @@ static void welcome_start(void)
 
     wp.end();
 
-    if (idx <= 0 || !buz)
+    if (idx <= 0 || !buz || g_extPin < 0)
 
         return;
 
@@ -4606,7 +5100,7 @@ static void welcome_start(void)
 
 static lv_obj_t *g_ntWelDd = nullptr;
 
-static lv_obj_t *g_ntPanel = nullptr, *g_ntStatus, *g_ntMode, *g_ntMsg, *g_ntBell, *g_ntLed, *g_ntPinTa = nullptr;
+static lv_obj_t *g_ntPanel = nullptr, *g_ntStatus, *g_ntMode, *g_ntMsg, *g_ntBell, *g_ntLed, *g_ntPinTa = nullptr; // pin field and the two alert switches: not on RIV_NOTIF_SIMPLE builds
 
 static void nt_back_cb(lv_event_t *e)
 
@@ -4631,7 +5125,15 @@ static void nt_ring_cb(lv_event_t *e)
 static void nt_save_cb(lv_event_t *e)
 
 {
+    {
+        Preferences vp;
+        if (vp.begin("chatui", false)) {
+            vp.putInt("bzvol", (int)emoji_buzzer_volume());
+            vp.end();
+        }
+    }
 
+#ifndef RIV_NOTIF_SIMPLE
     if (g_ntPinTa) {
 
         const char *pStr = lv_textarea_get_text(g_ntPinTa);
@@ -4661,12 +5163,15 @@ static void nt_save_cb(lv_event_t *e)
         }
 
     }
+#endif
 
     meshtastic_ModuleConfig_ExternalNotificationConfig *c = (meshtastic_ModuleConfig_ExternalNotificationConfig *)g_extCfg();
 
-    uint32_t mode = lv_dropdown_get_selected(g_ntMode);
+    uint32_t mode = g_ntLedUi ? lv_dropdown_get_selected(g_ntMode) : 2; // buzzer
 
+#ifndef RIV_NOTIF_SIMPLE
     bool msg = lv_obj_has_state(g_ntMsg, LV_STATE_CHECKED), bell = lv_obj_has_state(g_ntBell, LV_STATE_CHECKED);
+#endif
 
     if (mode == 0) {
 
@@ -4680,7 +5185,7 @@ static void nt_save_cb(lv_event_t *e)
 
         c->enabled = (c->output || c->output_buzzer || c->output_vibra);
 
-    } else if (mode == 1 && lv_dropdown_get_selected(g_ntLed) > 0) {
+    } else if (mode == 1 && g_ntLedUi && lv_dropdown_get_selected(g_ntLed) > 0) {
 
         // the display firmware drives the LED itself, the module leaves the pin alone
 
@@ -4708,6 +5213,9 @@ static void nt_save_cb(lv_event_t *e)
 
         c->enabled = true;
 
+#ifdef RIV_NOTIF_SIMPLE
+        c->alert_message = true; // LED mode: blink on a new message
+#else
         c->alert_message = msg;
 
         c->alert_bell = bell;
@@ -4715,6 +5223,7 @@ static void nt_save_cb(lv_event_t *e)
         c->alert_message_buzzer = false;
 
         c->alert_bell_buzzer = false;
+#endif
 
         if (c->output_ms == 0)
 
@@ -4732,6 +5241,9 @@ static void nt_save_cb(lv_event_t *e)
 
         c->enabled = true;
 
+#ifdef RIV_NOTIF_SIMPLE
+        // alert_message_buzzer / alert_bell_buzzer are the original Message alert and bell settings: left as they are
+#else
         c->alert_message_buzzer = msg;
 
         c->alert_bell_buzzer = bell;
@@ -4739,6 +5251,7 @@ static void nt_save_cb(lv_event_t *e)
         c->alert_message = false;
 
         c->alert_bell = false;
+#endif
 
         if (c->output_ms == 0)
 
@@ -4748,7 +5261,7 @@ static void nt_save_cb(lv_event_t *e)
 
     if (emoji_ss_cfg_set)
 
-        emoji_ss_cfg_set(12, (mode == 1) ? (int)lv_dropdown_get_selected(g_ntLed) : 0);
+        emoji_ss_cfg_set(12, (mode == 1 && g_ntLedUi) ? (int)lv_dropdown_get_selected(g_ntLed) : 0);
 
     {
 
@@ -4770,43 +5283,35 @@ static void nt_save_cb(lv_event_t *e)
 
     }
 
-    if (g_ntRingTa && lv_textarea_get_text(g_ntRingTa)[0]) {
-
-        const char *rt = lv_textarea_get_text(g_ntRingTa);
-
-        snprintf(g_msgTune, sizeof(g_msgTune), "%s", rt);
-
-        Preferences rp;
-
-        rp.begin("chatui", false);
-
-        rp.putString("ring", rt);
-
-        if (g_ntRingDd)
-
-            rp.putInt("ringidx", (int)lv_dropdown_get_selected(g_ntRingDd));
-
-        rp.end();
-
-        if (g_sendRing)
-
-            g_sendRing(rt);
-
-    }
-
     g_sendExt();
 
     lv_label_set_text(g_ntStatus, "Saved, the node restarts to apply it");
 
 }
 
+#ifdef RIV_NOTIF_SIMPLE
+static lv_obj_t *g_ntMuiDd = nullptr;
+// plays one of the original MUI ringtones on the buzzer, the original Message alert page has no way to hear them
+static void nt_mui_play_cb(lv_event_t *e)
+{
+    if (!g_ntMuiDd)
+        return;
+    int idx = (int)lv_dropdown_get_selected(g_ntMuiDd) + 1; // the list starts at Default, index 0 is Silent
+    if (idx < 1 || idx >= numRingtones)
+        return;
+    pinMode(g_extPin, OUTPUT);
+    rtttl_play(ringtone[idx].rtttl, g_extPin);
+    digitalWrite(g_extPin, LOW);
+}
+#endif
+
 static void nt_test_cb(lv_event_t *e)
 
 {
 
-    uint32_t mode = lv_dropdown_get_selected(g_ntMode);
+    uint32_t mode = g_ntLedUi ? lv_dropdown_get_selected(g_ntMode) : 2;
 
-    if (mode == 0 || (mode == 1 && lv_dropdown_get_selected(g_ntLed) > 0))
+    if (mode == 0 || (mode == 1 && g_ntLedUi && lv_dropdown_get_selected(g_ntLed) > 0))
 
         return; // the status LED modes need no test
 
@@ -4994,7 +5499,7 @@ static int g_cpDur = 8, g_cpOct = 5, g_cpBpm = 140;
 
 static bool g_cpDot = false, g_cpBusy = false;
 
-static char g_cpName[16] = "tune";
+static char g_cpName[20] = "tune";
 
 static lv_obj_t *g_cpPanel = nullptr, *g_cpNameTa = nullptr, *g_cpTextTa = nullptr, *g_cpInfo = nullptr, *g_cpStatus = nullptr;
 
@@ -5068,8 +5573,11 @@ static void cp_labels(void)
 
     lv_label_set_text(lv_obj_get_child(g_cpOctBtn, 0), b);
 
+#ifdef RIV_NOTIF_SIMPLE
+    snprintf(b, sizeof(b), "%d bpm", g_cpBpm);
+#else
     snprintf(b, sizeof(b), "%d +", g_cpBpm);
-
+#endif
     lv_label_set_text(lv_obj_get_child(g_cpBpmBtn, 0), b);
 
 }
@@ -5090,7 +5598,11 @@ static void cp_refresh(void)
 
     char b[64];
 
+#ifdef RIV_NOTIF_SIMPLE
+    snprintf(b, sizeof(b), "%d notes, %d/230. Tap a note to replace it", g_cpCount, (int)strlen(t));
+#else
     snprintf(b, sizeof(b), "%d notes, %d / 230 characters", g_cpCount, (int)strlen(t));
+#endif
 
     lv_label_set_text(g_cpInfo, b);
 
@@ -5317,20 +5829,19 @@ static void cp_key_cb(lv_event_t *e)
 {
 
     int semi = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
-
-    if (g_cpCount >= 60)
-
+#ifdef RIV_NOTIF_SIMPLE
+    int at = (g_cpSel >= 0 && g_cpSel < g_cpCount) ? g_cpSel : g_cpCount; // a selected note is replaced
+#else
+    int at = g_cpCount;
+#endif
+    if (at >= 60)
         return;
-
-    g_cpN[g_cpCount].semi = (int8_t)semi;
-
-    g_cpN[g_cpCount].dur = (uint8_t)g_cpDur;
-
-    g_cpN[g_cpCount].oct = (uint8_t)g_cpOct;
-
-    g_cpN[g_cpCount].dot = g_cpDot;
-
-    g_cpCount++;
+    g_cpN[at].semi = (int8_t)semi;
+    g_cpN[at].dur = (uint8_t)g_cpDur;
+    g_cpN[at].oct = (uint8_t)g_cpOct;
+    g_cpN[at].dot = g_cpDot;
+    if (at == g_cpCount)
+        g_cpCount++;
 
     if (semi >= 0 && g_extPin >= 0) { // a short preview of the key on the buzzer
 
@@ -5441,11 +5952,16 @@ static void cp_clear_cb(lv_event_t *e)
 }
 
 static void cp_play_cb(lv_event_t *e)
-
 {
-
+#if defined(ARCH_PORTDUINO)
+    if (g_extPin < 0 && g_cpCount != 0) {
+        char spk[300];
+        cp_build(spk, sizeof(spk));
+        riv_speaker_tune(spk);
+        return;
+    }
+#endif
     if (g_extPin < 0 || g_cpCount == 0)
-
         return;
 
     char t[300];
@@ -5472,7 +5988,7 @@ static void cp_name_cb(lv_event_t *e)
 
     rt_title(lv_textarea_get_text(g_cpNameTa), t, sizeof(t));
 
-    snprintf(g_cpName, sizeof(g_cpName), "%.12s", t);
+    snprintf(g_cpName, sizeof(g_cpName), "%.16s", t);
 
     char txt[300];
 
@@ -5570,10 +6086,118 @@ static void cp_load_cb(lv_event_t *e)
 
 }
 
-static void cp_use_cb(lv_event_t *e)
-
+#ifdef RIV_NOTIF_SIMPLE
+static int g_cpEditIdx = -1; // the tune of My tunes being edited, -1 a new one
+static bool g_cpReplaceAsk = false;
+static lv_obj_t *g_cpTextBox = nullptr, *g_cpTextTog = nullptr, *g_cpSdRow = nullptr;
+static void ntm_refresh(void);
+// the name as typed, for My tunes: up to 16 characters, no ':' or ','
+static void cp_display_name(char *out, size_t n)
 {
-
+    const char *s = g_cpNameTa ? lv_textarea_get_text(g_cpNameTa) : "";
+    while (*s == ' ')
+        s++;
+    size_t o = 0;
+    for (; *s && o + 1 < n && o < 16; s++)
+        if (*s != ':' && *s != ',')
+            out[o++] = *s;
+    while (o > 0 && out[o - 1] == ' ')
+        o--;
+    out[o] = 0;
+    if (o == 0)
+        snprintf(out, n, "My tune");
+}
+static bool cp_current(char *t, size_t n)
+{
+    cp_build(t, n);
+    if (g_cpCount == 0) {
+        cp_say("Nothing to save yet, tap some keys");
+        return false;
+    }
+    if (strlen(t) > 230) {
+        cp_say("Too long, 230 characters at most");
+        return false;
+    }
+    return true;
+}
+static void cp_alert_set(int idx)
+{
+    g_mytSel = idx;
+    myt_store();
+    snprintf(g_msgTune, sizeof(g_msgTune), "%s", g_mytTune[idx]);
+    Preferences rp;
+    if (rp.begin("chatui", false)) {
+        rp.putString("ring", g_msgTune);
+        rp.putBool("ringcustom", true);
+        rp.end();
+    }
+    if (g_sendRing)
+        g_sendRing(g_msgTune);
+}
+// Save: into My tunes under the name, a new name adds a tune, the same name replaces it after asking once
+static int cp_store(bool ask)
+{
+    char t[300], nm[20];
+    if (!cp_current(t, sizeof(t)))
+        return -1;
+    cp_display_name(nm, sizeof(nm));
+    int ex = myt_find(nm);
+    if (ask && ex >= 0 && ex != g_cpEditIdx && !g_cpReplaceAsk) {
+        g_cpReplaceAsk = true;
+        cp_say("A tune with this name exists. Press Save again to replace it");
+        return -1;
+    }
+    g_cpReplaceAsk = false;
+    int idx = myt_save(nm, t);
+    if (idx < 0) {
+        cp_say("My tunes is full (8). Delete one on the Notification output page");
+        return -1;
+    }
+    g_cpEditIdx = idx;
+    if (idx == g_mytSel)
+        cp_alert_set(idx); // the alert tune itself changed
+    return idx;
+}
+static void cp_store_cb(lv_event_t *e)
+{
+    int idx = cp_store(true);
+    if (idx < 0)
+        return;
+    char b[64];
+    snprintf(b, sizeof(b), "Saved in My tunes (%d of %d)", g_mytCount, MYT_MAX);
+    cp_say(b);
+    ntm_refresh();
+}
+static void cp_sd_cb(lv_event_t *e)
+{
+    if (lv_obj_has_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN))
+        lv_obj_remove_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+}
+static void cp_texttog_cb(lv_event_t *e)
+{
+    bool hidden = lv_obj_has_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+    if (hidden)
+        lv_obj_remove_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(lv_obj_get_child(g_cpTextTog, 0), hidden ? LV_SYMBOL_DOWN " RTTTL text" : LV_SYMBOL_RIGHT " RTTTL text (tap to edit)");
+}
+#endif
+static void cp_use_cb(lv_event_t *e)
+{
+#ifdef RIV_NOTIF_SIMPLE
+    {
+        int idx = cp_store(false);
+        if (idx < 0)
+            return;
+        cp_alert_set(idx);
+        cp_say("Saved and set as the message alert");
+        ntm_refresh();
+        return;
+    }
+#endif
     char t[300];
 
     cp_build(t, sizeof(t));
@@ -5586,9 +6210,19 @@ static void cp_use_cb(lv_event_t *e)
 
     }
 
-    lv_textarea_set_text(g_ntRingTa, t);
-
-    rt_status("Tune copied to the Ringtone field, press Save to keep it");
+    snprintf(g_msgTune, sizeof(g_msgTune), "%s", t);
+    if (g_ntRingTa)
+        lv_textarea_set_text(g_ntRingTa, t);
+    {
+        Preferences rp;
+        rp.begin("chatui", false);
+        rp.putString("ring", t);
+        rp.putBool("ringcustom", true);
+        rp.end();
+    }
+    if (g_sendRing)
+        g_sendRing(t);
+    rt_status("Saved as the message alert. Pick Composer in Message alert to use it");
 
     close_panel(g_cpPanel);
 
@@ -5780,8 +6414,11 @@ static void cp_piano(lv_obj_t *content)
 
         pw = lv_display_get_horizontal_resolution(NULL) - 16;
 
+#ifdef RIV_NOTIF_SIMPLE
+    int kw = pw / 8; // seven white keys and the rest key
+#else
     int kw = pw / 7;
-
+#endif
     static const char *const wn[7] = {"C", "D", "E", "F", "G", "A", "B"};
 
     static const int ws[7] = {0, 2, 4, 5, 7, 9, 11};
@@ -5820,6 +6457,26 @@ static void cp_piano(lv_obj_t *content)
 
     }
 
+#ifdef RIV_NOTIF_SIMPLE
+    {
+        lv_obj_t *k = lv_button_create(piano);
+        lv_obj_set_size(k, kw - 2, 90);
+        lv_obj_set_pos(k, 7 * kw, 0);
+        lv_obj_set_style_bg_color(k, lv_color_hex(0x5D5D5D), 0);
+        lv_obj_set_style_bg_color(k, lv_color_hex(0x9FD3FF), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(k, 6, 0);
+        lv_obj_set_style_pad_all(k, 0, 0);
+        lv_obj_set_style_shadow_width(k, 0, 0);
+        lv_obj_t *l = lv_label_create(k);
+        lv_label_set_text(l, "rest");
+        lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(0xEEEEEE), 0);
+        lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -4);
+        lv_obj_set_user_data(k, (void *)(intptr_t)-1);
+        lv_obj_add_event_cb(k, cp_key_cb, LV_EVENT_CLICKED, nullptr);
+    }
+#endif
     static const char *const bn[5] = {"C#", "D#", "F#", "G#", "A#"};
 
     static const int bs[5] = {1, 3, 6, 8, 10};
@@ -5871,13 +6528,119 @@ static void cp_piano(lv_obj_t *content)
 }
 
 static void cp_open_cb(lv_event_t *e)
-
 {
-
+#ifdef RIV_NOTIF_SIMPLE
     if (!g_cpPanel) {
-
         lv_obj_t *content;
-
+        g_cpPanel = make_panel("Composer", cp_back_cb, &content);
+        // the name on its own line
+        lv_obj_t *r = cp_eq_row(content);
+        lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_t *nl = lv_label_create(r);
+        lv_label_set_text(nl, "Name");
+        lv_obj_set_style_text_color(nl, lv_color_hex(g_themeAccent), 0);
+        g_cpNameTa = lv_textarea_create(r);
+        lv_textarea_set_one_line(g_cpNameTa, true);
+        lv_textarea_set_max_length(g_cpNameTa, 16);
+        lv_textarea_set_placeholder_text(g_cpNameTa, "My tune");
+        lv_obj_set_width(g_cpNameTa, 1);
+        lv_obj_set_flex_grow(g_cpNameTa, 1);
+        lv_obj_set_style_bg_color(g_cpNameTa, lv_color_hex(COL_FIELD), 0);
+        lv_obj_set_style_text_color(g_cpNameTa, lv_color_hex(0x1F2937), 0);
+        lv_obj_add_event_cb(g_cpNameTa, ta_click_cb, LV_EVENT_CLICKED, nullptr);
+        lv_obj_add_event_cb(g_cpNameTa, cp_name_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        // tempo and octave as two steppers
+        r = cp_eq_row(content);
+        cp_btn_eq(r, "-", COL_BTN, cp_bpm_cb, -10);
+        g_cpBpmBtn = cp_btn_eq(r, "140 bpm", 0x3A4468, cp_bpm_cb, 0);
+        lv_obj_set_flex_grow(g_cpBpmBtn, 2);
+        cp_btn_eq(r, "+", COL_BTN, cp_bpm_cb, 10);
+        cp_btn_eq(r, "-", COL_BTN, cp_oct_cb, -1);
+        g_cpOctBtn = cp_btn_eq(r, "oct 5", 0x3A4468, cp_oct_cb, 0);
+        lv_obj_set_flex_grow(g_cpOctBtn, 2);
+        cp_btn_eq(r, "+", COL_BTN, cp_oct_cb, 1);
+        // note length and dotted on one bar
+        r = cp_eq_row(content);
+        for (int i = 0; i < 6; i++) {
+            char l[8];
+            if (CP_DUR[i] == 1)
+                snprintf(l, sizeof(l), "1");
+            else
+                snprintf(l, sizeof(l), "1/%d", CP_DUR[i]);
+            g_cpDurBtn[i] = cp_btn_eq(r, l, COL_BTN, cp_dur_cb, CP_DUR[i]);
+            lv_obj_set_style_text_font(lv_obj_get_child(g_cpDurBtn[i], 0), &ui_font_montserrat_12, 0);
+        }
+        g_cpDotBtn = cp_btn_eq(r, "dot", COL_BTN, cp_dot_cb, 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(g_cpDotBtn, 0), &ui_font_montserrat_12, 0);
+        // the piano, with the rest key
+        cp_piano(content);
+        // the notes: tap one to select it, the next key replaces it, Delete removes it
+        g_cpSeq = lv_obj_create(content);
+        lv_obj_remove_style_all(g_cpSeq);
+        lv_obj_set_size(g_cpSeq, lv_pct(100), 64);
+        lv_obj_set_style_bg_color(g_cpSeq, lv_color_hex(0x101830), 0);
+        lv_obj_set_style_bg_opa(g_cpSeq, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(g_cpSeq, 8, 0);
+        lv_obj_set_style_pad_all(g_cpSeq, 5, 0);
+        lv_obj_set_style_pad_column(g_cpSeq, 4, 0);
+        lv_obj_set_style_pad_row(g_cpSeq, 4, 0);
+        lv_obj_set_flex_flow(g_cpSeq, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_scroll_dir(g_cpSeq, LV_DIR_VER);
+        g_cpInfo = lv_label_create(content);
+        lv_label_set_text(g_cpInfo, "");
+        lv_obj_set_style_text_color(g_cpInfo, lv_color_hex(0xB8BEE6), 0);
+        lv_obj_set_style_text_font(g_cpInfo, &ui_font_montserrat_12, 0);
+        r = cp_eq_row(content);
+        cp_btn_eq(r, LV_SYMBOL_BACKSPACE " Delete", 0x8A2F36, cp_del_cb, 0);
+        cp_btn_eq(r, "Clear", 0x8A2F36, cp_clear_cb, 0);
+        cp_btn_eq(r, LV_SYMBOL_PLAY " Play", 0x2F7D4F, cp_play_cb, 0);
+        // the RTTTL text, folded
+        g_cpTextTog = make_label_button(content, LV_SYMBOL_RIGHT " RTTTL text (tap to edit)", COL_BG, cp_texttog_cb);
+        lv_obj_set_style_text_color(lv_obj_get_child(g_cpTextTog, 0), lv_color_hex(g_themeAccent), 0);
+        lv_obj_set_style_pad_ver(g_cpTextTog, 4, 0);
+        g_cpTextBox = lv_obj_create(content);
+        lv_obj_remove_style_all(g_cpTextBox);
+        lv_obj_set_size(g_cpTextBox, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(g_cpTextBox, LV_FLEX_FLOW_COLUMN);
+        lv_obj_remove_flag(g_cpTextBox, LV_OBJ_FLAG_SCROLLABLE);
+        g_cpTextTa = make_field(g_cpTextBox, "Ringtone (RTTTL)", 230, false);
+        lv_obj_add_event_cb(g_cpTextTa, cp_text_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        lv_obj_add_flag(g_cpTextBox, LV_OBJ_FLAG_HIDDEN);
+        // Save, Use as alert, SD card
+        r = cp_eq_row(content);
+        cp_btn_eq(r, "Save", 0x3B82F6, cp_store_cb, 0);
+        cp_btn_eq(r, "Use as alert", 0x2F7D4F, cp_use_cb, 0);
+        cp_btn_eq(r, "SD", COL_BTN, cp_sd_cb, 0);
+        g_cpSdRow = cp_eq_row(content);
+        cp_btn_eq(g_cpSdRow, "Export to SD", COL_BTN, cp_save_cb, 0);
+        cp_btn_eq(g_cpSdRow, "Import from SD", COL_BTN, cp_load_cb, 0);
+        lv_obj_add_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+        g_cpStatus = make_status(content);
+        lv_obj_t *pad = lv_obj_create(content);
+        lv_obj_remove_style_all(pad);
+        lv_obj_set_size(pad, 10, 150);
+    }
+    myt_load();
+    char dn[20] = "";
+    if (g_cpEditIdx >= 0 && g_cpEditIdx < g_mytCount && cp_parse(g_mytTune[g_cpEditIdx])) {
+        snprintf(dn, sizeof(dn), "%s", g_mytName[g_cpEditIdx]);
+    } else {
+        g_cpEditIdx = -1;
+        g_cpCount = 0;
+        snprintf(g_cpName, sizeof(g_cpName), "tune");
+    }
+    g_cpBusy = true;
+    lv_textarea_set_text(g_cpNameTa, dn);
+    g_cpBusy = false;
+    g_cpReplaceAsk = false;
+    lv_obj_add_flag(g_cpSdRow, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(g_cpStatus, "");
+    cp_refresh();
+    open_panel(g_cpPanel);
+    return;
+#endif
+    if (!g_cpPanel) {
+        lv_obj_t *content;
         g_cpPanel = make_panel("Ringtone composer", cp_back_cb, &content);
 
         // name and tempo
@@ -5990,7 +6753,7 @@ static void cp_open_cb(lv_event_t *e)
 
         cp_btn_eq(r, "Load from SD", COL_BTN, cp_load_cb, 0);
 
-        cp_btn_eq(r, "Use", 0x2F7D4F, cp_use_cb, 0);
+        cp_btn_eq(r, "Save as alert", 0x2F7D4F, cp_use_cb, 0);
 
         g_cpStatus = make_status(content);
 
@@ -6286,9 +7049,303 @@ static void rt_save_cb(lv_event_t *e)
 
 
 
+#ifdef RIV_NOTIF_SIMPLE
+// ---- Notification output, MAS TAB layout: My tunes, try the MUI ringtones, the buzzer ----
+static lv_obj_t *g_ntmPanel = nullptr, *g_ntmList = nullptr, *g_ntmHead = nullptr, *g_ntmMuiDd = nullptr, *g_ntmWelDd = nullptr;
+static lv_obj_t *g_ntmVolLbl = nullptr, *g_ntmStatus = nullptr;
+static int g_ntmDelAsk = -1;
+static void ntm_say(const char *t)
+{
+    if (g_ntmStatus)
+        lv_label_set_text(g_ntmStatus, t);
+}
+static void ntm_play_text(const char *t)
+{
+#if defined(ARCH_PORTDUINO)
+    if (g_extPin < 0 && t && t[0]) {
+        riv_speaker_tune(t);
+        return;
+    }
+#endif
+    if (g_extPin < 0 || !t || !t[0])
+        return;
+    rtttl_play(t, g_extPin);
+}
+static void ntm_back_cb(lv_event_t *e)
+{
+    close_panel(g_ntmPanel);
+}
+static void ntm_tune_play_cb(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    myt_load();
+    if (i >= 0 && i < g_mytCount)
+        ntm_play_text(g_mytTune[i]);
+}
+static void ntm_tune_edit_cb(lv_event_t *e)
+{
+    g_cpEditIdx = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    cp_open_cb(nullptr);
+}
+static void ntm_tune_del_cb(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    myt_load();
+    if (i < 0 || i >= g_mytCount)
+        return;
+    if (g_ntmDelAsk != i) {
+        g_ntmDelAsk = i;
+        char b[64];
+        snprintf(b, sizeof(b), "Press " LV_SYMBOL_CLOSE " again to delete %s", g_mytName[i]);
+        ntm_say(b);
+        return;
+    }
+    g_ntmDelAsk = -1;
+    bool wasAlert = (i == g_mytSel);
+    myt_delete(i);
+    if (wasAlert) {
+        // the alert falls back to the stock Default
+        Preferences rp;
+        if (rp.begin("chatui", false)) {
+            rp.putBool("ringcustom", false);
+            rp.end();
+        }
+        if (g_sendRing)
+            g_sendRing(ringtone[1].rtttl);
+    }
+    ntm_say(wasAlert ? "Deleted. The message alert is back to Default" : "Deleted");
+    ntm_refresh();
+}
+static void ntm_new_cb(lv_event_t *e)
+{
+    g_cpEditIdx = -1;
+    cp_open_cb(nullptr);
+}
+static void ntm_mui_play_cb(lv_event_t *e)
+{
+    int idx = (int)lv_dropdown_get_selected(g_ntmMuiDd) + 1; // the list starts at Default, index 0 is Silent
+    if (idx >= 1 && idx < numRingtones)
+        ntm_play_text(ringtone[idx].rtttl);
+}
+static void ntm_wel_cb(lv_event_t *e)
+{
+    Preferences wp;
+    if (wp.begin("chatui", false)) {
+        wp.putInt("welidx", (int)lv_dropdown_get_selected(g_ntmWelDd));
+        wp.putBool("welbuz", true);
+        wp.end();
+    }
+    ntm_say("Saved");
+}
+static void ntm_wel_play_cb(lv_event_t *e)
+{
+    int sel = (int)lv_dropdown_get_selected(g_ntmWelDd);
+    if (sel > 0 && sel <= RING_COUNT)
+        ntm_play_text(RING_TUNE[sel - 1]);
+}
+static void ntm_vol_cb(lv_event_t *e)
+{
+    g_buzVol = (uint8_t)lv_slider_get_value((lv_obj_t *)lv_event_get_target(e));
+    g_buzVolLoaded = true;
+    char b[8];
+    snprintf(b, sizeof(b), "%d%%", (int)g_buzVol);
+    lv_label_set_text(g_ntmVolLbl, b);
+}
+static void ntm_vol_save_cb(lv_event_t *e)
+{
+    Preferences vp;
+    if (vp.begin("chatui", false)) {
+        vp.putInt("bzvol", (int)g_buzVol);
+        vp.end();
+    }
+    ntm_say("Saved");
+}
+static lv_obj_t *ntm_section(lv_obj_t *content, const char *text)
+{
+    lv_obj_t *l = lv_label_create(content);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_color(l, lv_color_hex(g_themeAccent), 0);
+    lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_pad_left(l, 4, 0);
+    lv_obj_set_style_pad_top(l, 8, 0);
+    return l;
+}
+static lv_obj_t *ntm_card(lv_obj_t *content)
+{
+    lv_obj_t *c = lv_obj_create(content);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_color(c, lv_color_hex(COL_FIELD), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, 10, 0);
+    lv_obj_set_style_pad_all(c, 6, 0);
+    lv_obj_set_style_pad_row(c, 4, 0);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    return c;
+}
+static lv_obj_t *ntm_icon(lv_obj_t *row, const char *sym, uint32_t col, lv_event_cb_t cb, intptr_t ud)
+{
+    lv_obj_t *b = make_label_button(row, sym, col, cb);
+    lv_obj_set_style_pad_hor(b, 9, 0);
+    lv_obj_set_style_pad_ver(b, 6, 0);
+    lv_obj_set_user_data(b, (void *)ud);
+    return b;
+}
+static lv_obj_t *ntm_row(lv_obj_t *parent)
+{
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, 4, 0);
+    lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    return r;
+}
+// the list of My tunes, each with play, edit and delete; the alert tune is marked
+static void ntm_refresh(void)
+{
+    if (!g_ntmList)
+        return;
+    myt_load();
+    char h[40];
+    snprintf(h, sizeof(h), "MY TUNES (%d OF %d)", g_mytCount, MYT_MAX);
+    lv_label_set_text(g_ntmHead, h);
+    lv_obj_clean(g_ntmList);
+    g_ntmDelAsk = -1;
+    bool alertOn = emoji_ring_custom_get();
+    for (int i = 0; i < g_mytCount; i++) {
+        lv_obj_t *r = ntm_row(g_ntmList);
+        lv_obj_t *l = lv_label_create(r);
+        char nm[48];
+        snprintf(nm, sizeof(nm), "%s%s", g_mytName[i], (alertOn && i == g_mytSel) ? "  " LV_SYMBOL_OK " alert" : "");
+        lv_label_set_text(l, nm);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(l, 1);
+        lv_obj_set_flex_grow(l, 1);
+        lv_obj_set_style_text_color(l, lv_color_hex(g_themeItemText), 0);
+        ntm_icon(r, LV_SYMBOL_PLAY, 0x2F7D4F, ntm_tune_play_cb, i);
+        ntm_icon(r, LV_SYMBOL_EDIT, COL_BTN, ntm_tune_edit_cb, i);
+        ntm_icon(r, LV_SYMBOL_CLOSE, 0x8A2F36, ntm_tune_del_cb, i);
+    }
+    if (g_mytCount == 0) {
+        lv_obj_t *l = lv_label_create(g_ntmList);
+        lv_label_set_text(l, "No tunes yet");
+        lv_obj_set_style_text_color(l, lv_color_hex(0xB8BEE6), 0);
+    }
+    lv_group_t *g = lv_group_get_default();
+    if (g)
+        panel_group_add(g_ntmList, g);
+}
+static void ntm_open(void)
+{
+    if (!g_ntmPanel) {
+        lv_obj_t *content;
+        g_ntmPanel = make_panel("Notification output", ntm_back_cb, &content);
+        // My tunes
+        g_ntmHead = ntm_section(content, "MY TUNES");
+        lv_obj_t *card = ntm_card(content);
+        g_ntmList = lv_obj_create(card);
+        lv_obj_remove_style_all(g_ntmList);
+        lv_obj_set_size(g_ntmList, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(g_ntmList, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(g_ntmList, 4, 0);
+        lv_obj_remove_flag(g_ntmList, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t *nb = make_label_button(card, LV_SYMBOL_PLUS " New tune (composer)", 0x2F7D4F, ntm_new_cb);
+        lv_obj_set_width(nb, lv_pct(100));
+        lv_obj_t *hint = lv_label_create(card);
+        lv_label_set_text(hint, "Pick one in Settings > Message Alert > Ringtone");
+        lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(hint, lv_pct(100));
+        lv_obj_set_style_text_font(hint, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(hint, lv_color_hex(0xB8BEE6), 0);
+        // try the MUI ringtones
+        ntm_section(content, "TRY MUI RINGTONES");
+        card = ntm_card(content);
+        lv_obj_t *r = ntm_row(card);
+        {
+            static char muiOpts[1024];
+            muiOpts[0] = 0;
+            for (int i = 1; i < numRingtones; i++)
+                snprintf(muiOpts + strlen(muiOpts), sizeof(muiOpts) - strlen(muiOpts), "%s%s", i > 1 ? "\n" : "", ringtone[i].name);
+            g_ntmMuiDd = lv_dropdown_create(r);
+            lv_dropdown_set_options(g_ntmMuiDd, muiOpts);
+            lv_obj_set_width(g_ntmMuiDd, 1);
+            lv_obj_set_flex_grow(g_ntmMuiDd, 1);
+            lv_obj_set_style_bg_color(g_ntmMuiDd, lv_color_hex(g_themeItemBg), 0);
+        }
+        ntm_icon(r, LV_SYMBOL_PLAY, 0x2F7D4F, ntm_mui_play_cb, 0);
+        // the buzzer: volume and the boot sound, saved as they change
+        ntm_section(content, "BUZZER");
+        card = ntm_card(content);
+        r = ntm_row(card);
+        lv_obj_t *vl = lv_label_create(r);
+        lv_label_set_text(vl, "Volume");
+        lv_obj_set_style_text_color(vl, lv_color_hex(g_themeItemText), 0);
+        lv_obj_t *vol = lv_slider_create(r);
+        lv_obj_set_height(vol, 14);
+        lv_obj_set_width(vol, 1);
+        lv_obj_set_flex_grow(vol, 1);
+        lv_slider_set_range(vol, 10, 100);
+        lv_slider_set_value(vol, emoji_buzzer_volume(), LV_ANIM_OFF);
+        lv_obj_add_event_cb(vol, ntm_vol_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        lv_obj_add_event_cb(vol, ntm_vol_save_cb, LV_EVENT_RELEASED, nullptr);
+        g_ntmVolLbl = lv_label_create(r);
+        {
+            char vb[8];
+            snprintf(vb, sizeof(vb), "%d%%", (int)emoji_buzzer_volume());
+            lv_label_set_text(g_ntmVolLbl, vb);
+        }
+        lv_obj_set_style_text_color(g_ntmVolLbl, lv_color_hex(g_themeItemText), 0);
+        r = ntm_row(card);
+        lv_obj_t *bl = lv_label_create(r);
+        lv_label_set_text(bl, "Boot sound");
+        lv_obj_set_style_text_color(bl, lv_color_hex(g_themeItemText), 0);
+        {
+            static char welOpts[640];
+            snprintf(welOpts, sizeof(welOpts), "Off");
+            for (int i = 0; i < RING_COUNT; i++)
+                snprintf(welOpts + strlen(welOpts), sizeof(welOpts) - strlen(welOpts), "\n%s", RING_NAME[i]);
+            g_ntmWelDd = lv_dropdown_create(r);
+            lv_dropdown_set_options(g_ntmWelDd, welOpts);
+            lv_obj_set_width(g_ntmWelDd, 1);
+            lv_obj_set_flex_grow(g_ntmWelDd, 1);
+            lv_obj_set_style_bg_color(g_ntmWelDd, lv_color_hex(g_themeItemBg), 0);
+            lv_obj_add_event_cb(g_ntmWelDd, ntm_wel_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+        }
+        ntm_icon(r, LV_SYMBOL_PLAY, 0x2F7D4F, ntm_wel_play_cb, 0);
+        g_ntmStatus = make_status(content);
+        lv_obj_t *pad = lv_obj_create(content);
+        lv_obj_remove_style_all(pad);
+        lv_obj_set_size(pad, 10, 150);
+    }
+    {
+        Preferences wp;
+        int idx = 0;
+        bool buz = false;
+        if (wp.begin("chatui", true)) {
+            idx = wp.getInt("welidx", 0);
+            buz = wp.getBool("welbuz", false);
+            wp.end();
+        }
+        if (!buz || idx < 0 || idx > RING_COUNT)
+            idx = 0;
+        lv_dropdown_set_selected(g_ntmWelDd, (uint32_t)idx);
+    }
+    ntm_say("");
+    ntm_refresh();
+    open_panel(g_ntmPanel);
+}
+#endif
+
 static void nt_open_cb(lv_event_t *e)
 
 {
+#ifdef RIV_NOTIF_SIMPLE
+    ntm_open();
+    return;
+#endif
 
     if (!g_ntPanel) {
 
@@ -6296,28 +7353,45 @@ static void nt_open_cb(lv_event_t *e)
 
         g_ntPanel = make_panel("Notification output", nt_back_cb, &content);
 
+#ifndef RIV_NOTIF_SIMPLE
         g_ntPinTa = make_field(content, "GPIO output pin", 6, false);
+#endif
 
-        g_ntMode = make_dropdown(content, "Output mode", "Off\nLED\nBuzzer");
-
-        g_ntLed = make_dropdown(content, "LED behaviour", "Incoming chat\nAlways on\nGPS fix\nUnread messages\nLow battery\nCharging");
-
-        g_ntRingDd = make_dropdown(content, "Buzzer ringtone", "Beep\nAlert\nChime\nSiren\nKnock\nPing\nDoorbell\nSOS\nRising\nFalling\nArpeggio\nCuckoo\nOde to Joy\nTwinkle\nFur Elise\nJingle Bells\nCustom");
-
-        lv_obj_add_event_cb(g_ntRingDd, nt_ring_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-
-        g_ntRingTa = make_field(content, "Ringtone (RTTTL, 230 characters at most)", 230, false);
+        if (g_ntLedUi) {
+            g_ntMode = make_dropdown(content, "Output mode", "Off\nLED\nBuzzer");
+            g_ntLed = make_dropdown(content, "LED behaviour", "Incoming chat\nAlways on\nGPS fix\nUnread messages\nLow battery\nCharging");
+        }
 
         {
+            // the tune lives in a hidden field (the composer, the welcome sound and the test read it); the message alert is picked in
+            // the original Message alert settings, where the composer's tune shows up as "Composer"
+            lv_obj_t *hid = lv_obj_create(content);
+            lv_obj_remove_style_all(hid);
+            lv_obj_set_size(hid, 1, 1);
+            lv_obj_add_flag(hid, LV_OBJ_FLAG_HIDDEN);
+            g_ntRingTa = make_field(hid, "Ringtone", 230, false);
 
             lv_obj_t *rr = rt_row(content);
 
-            cp_btn(rr, "Load", COL_BTN, rt_load_cb, 0);
-
-            cp_btn(rr, "Save", COL_BTN, rt_save_cb, 0);
-
-            cp_btn(rr, "Composer", 0x2F7D4F, cp_open_cb, 0);
-
+            cp_btn(rr, "Ringtone composer", 0x2F7D4F, cp_open_cb, 0);
+        }
+        {
+            lv_obj_t *cap = lv_label_create(content);
+            lv_label_set_text(cap, "Buzzer volume");
+            lv_obj_set_style_text_color(cap, lv_color_hex(g_themeAccent), 0);
+            lv_obj_set_style_pad_left(cap, 4, 0);
+            lv_obj_set_style_pad_top(cap, 4, 0);
+            g_ntVol = lv_slider_create(content);
+            lv_obj_set_size(g_ntVol, LV_PCT(88), 14);
+            lv_obj_set_style_pad_all(g_ntVol, 0, 0);
+            lv_slider_set_range(g_ntVol, 10, 100);
+            lv_slider_set_value(g_ntVol, emoji_buzzer_volume(), LV_ANIM_OFF);
+            lv_obj_add_event_cb(g_ntVol, nt_vol_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+            g_ntVolLbl = lv_label_create(content);
+            char vb[8];
+            snprintf(vb, sizeof(vb), "%d%%", (int)emoji_buzzer_volume());
+            lv_label_set_text(g_ntVolLbl, vb);
+            lv_obj_set_style_text_color(g_ntVolLbl, lv_color_hex(g_themeItemText), 0);
         }
 
 
@@ -6338,9 +7412,24 @@ static void nt_open_cb(lv_event_t *e)
 
         }
 
+
+
+#ifdef RIV_NOTIF_SIMPLE
+        {
+            static char muiOpts[1024];
+            muiOpts[0] = 0;
+            for (int i = 1; i < numRingtones; i++)
+                snprintf(muiOpts + strlen(muiOpts), sizeof(muiOpts) - strlen(muiOpts), "%s%s", i > 1 ? "\n" : "", ringtone[i].name);
+            g_ntMuiDd = make_dropdown(content, "MUI ringtones (to try)", muiOpts);
+            make_action_button(content, "Play selected MUI ringtone", nt_mui_play_cb);
+        }
+#endif
+
+#ifndef RIV_NOTIF_SIMPLE
         g_ntMsg = make_switch_row(content, "Alert on new message");
 
         g_ntBell = make_switch_row(content, "Alert on bell");
+#endif
 
         lv_obj_t *test = make_action_button(content, "Test output", nt_test_cb);
 
@@ -6356,6 +7445,7 @@ static void nt_open_cb(lv_event_t *e)
 
     }
 
+#ifndef RIV_NOTIF_SIMPLE
     {
 
         Preferences rp;
@@ -6373,26 +7463,24 @@ static void nt_open_cb(lv_event_t *e)
         lv_textarea_set_text(g_ntPinTa, pinStr);
 
     }
+#endif
 
     meshtastic_ModuleConfig_ExternalNotificationConfig *c = (meshtastic_ModuleConfig_ExternalNotificationConfig *)g_extCfg();
 
-    uint32_t mode = 0;
+    uint32_t mode = 2;
 
-    int ledMode = emoji_ss_cfg_get ? emoji_ss_cfg_get(12) : 0;
+    int ledMode = (g_ntLedUi && emoji_ss_cfg_get) ? emoji_ss_cfg_get(12) : 0;
 
-    if (ledMode > 0)
-
-        mode = 1;
-
-    else if (c->enabled && c->output == (uint32_t)g_extPin)
-
-        mode = 1;
-
-    else if (c->enabled && c->output_buzzer == (uint32_t)g_extPin)
-
-        mode = 2;
-
-    lv_dropdown_set_selected(g_ntMode, mode);
+    if (g_ntLedUi) {
+        mode = 0;
+        if (ledMode > 0)
+            mode = 1;
+        else if (c->enabled && c->output == (uint32_t)g_extPin)
+            mode = 1;
+        else if (c->enabled && c->output_buzzer == (uint32_t)g_extPin)
+            mode = 2;
+        lv_dropdown_set_selected(g_ntMode, mode);
+    }
 
     {
 
@@ -6406,11 +7494,14 @@ static void nt_open_cb(lv_event_t *e)
 
     }
 
-    lv_dropdown_set_selected(g_ntLed, ledMode > 0 ? ledMode : 0);
+    if (g_ntLedUi)
+        lv_dropdown_set_selected(g_ntLed, ledMode > 0 ? ledMode : 0);
 
+#ifndef RIV_NOTIF_SIMPLE
     set_switch(g_ntMsg, c->alert_message || c->alert_message_buzzer);
 
     set_switch(g_ntBell, c->alert_bell || c->alert_bell_buzzer);
+#endif
 
     {
 
@@ -6452,9 +7543,7 @@ static void nt_open_cb(lv_event_t *e)
 
             lv_textarea_set_text(g_ntRingTa, saved.c_str());
 
-        if (g_ntRingDd)
-
-            lv_dropdown_set_selected(g_ntRingDd, (uint32_t)savedIdx);
+        (void)savedIdx;
 
     }
 
@@ -6474,12 +7563,17 @@ extern "C" void emoji_settings_host2(void *(*ext)(void), void (*sendExt)(void), 
 
     g_sendRing = sendRing;
 
+    g_ntLedUi = (pin == 48);
+
     g_extCfg = ext;
 
     g_sendExt = sendExt;
 
     init_msg_tune();
 
+#ifdef RIV_NOTIF_SIMPLE
+    g_extPin = pin; // the pin is the board's (custom_riv_mui_notify_pin), not a setting
+#else
     {
 
         Preferences rp;
@@ -6491,6 +7585,7 @@ extern "C" void emoji_settings_host2(void *(*ext)(void), void (*sendExt)(void), 
         rp.end();
 
     }
+#endif
 
     if (emoji_led_set_pin)
 
@@ -6628,6 +7723,26 @@ extern "C" void emoji_settings_host(void *(*lora)(void), void *(*pos)(void), voi
 
 
 
+// rows of the Advanced groups: child 0 = name, child 1 = value text, ">" or a switch picture
+static void riv_row_value(lv_obj_t *row, const char *value)
+{
+    lv_label_set_text(lv_obj_get_child(row, 1), value);
+}
+
+static void riv_row_switch(lv_obj_t *row, bool on)
+{
+    lv_obj_t *pill = lv_obj_get_child(row, 1);
+    lv_obj_set_style_bg_color(pill, lv_color_hex(on ? 0x67EA94 : 0x77797F), 0);
+    lv_obj_align(lv_obj_get_child(pill, 0), on ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, on ? -2 : 2, 0);
+}
+
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void names_text(void)
+{
+    if (g_namesLabel)
+        riv_row_value(g_namesLabel, emoji_name_mode() == 1 ? "Long" : (emoji_name_mode() == 2 ? "Both" : "Short"));
+}
+#else // every other board: the layout as it was
 static void names_text(void)
 
 {
@@ -6639,6 +7754,7 @@ static void names_text(void)
                           emoji_name_mode() == 1 ? "Chat names: long" : (emoji_name_mode() == 2 ? "Chat names: both" : "Chat names: short"));
 
 }
+#endif
 
 
 
@@ -6655,8 +7771,225 @@ static void names_cb(lv_event_t *e)
 
 
 
+// on-screen keyboard: on or off, kept in NVS (a board with real keys starts with it off, RIV_OSK_DEFAULT_OFF)
+static int g_oskOn = -1;
+static bool g_oskForce = false;
+extern "C" bool emoji_osk_enabled(void)
+{
+    if (g_oskOn < 0) {
+#ifdef RIV_OSK_DEFAULT_OFF
+        g_oskOn = 0;
+#else
+        g_oskOn = 1;
+#endif
+        Preferences p;
+        if (p.begin("rivui", true)) {
+            g_oskOn = p.getInt("osk", g_oskOn) ? 1 : 0;
+            p.end();
+        }
+    }
+    return g_oskOn != 0 || g_oskForce;
+}
+// physical key: show only the emoji page of the keyboard for the focused message box, again to hide it
+extern "C" void riv_hide_keyboard(void);
+// boards with a real keyboard: the emoji page needs no "abc", no keyboard switch and no on-screen backspace
+extern "C" int riv_kb_lock(void) __attribute__((weak));
+
+static void riv_board_trim(void)
+{
+    static const char *map[48];
+    static lv_buttonmatrix_ctrl_t ctrl[48];
+    const char *const *cur = lv_buttonmatrix_get_map(g_kb);
+    int m = 0, n = 0;
+    bool trimmed = false;
+    for (int i = 0; cur && cur[i] && cur[i][0] && m < 47; i++) {
+        const char *t = cur[i];
+        if (strcmp(t, "abc") == 0 || strcmp(t, LV_SYMBOL_BACKSPACE) == 0 || strcmp(t, LV_SYMBOL_KEYBOARD) == 0) {
+            trimmed = true;
+            continue;
+        }
+        map[m++] = t;
+        if (strcmp(t, "\n") == 0)
+            continue;
+        bool symbol = strcmp(t, LV_SYMBOL_LEFT) == 0 || strcmp(t, LV_SYMBOL_RIGHT) == 0 || strcmp(t, LV_SYMBOL_OK) == 0;
+        ctrl[n++] = (lv_buttonmatrix_ctrl_t)(symbol ? (LV_BUTTONMATRIX_CTRL_CHECKED | 2) : strcmp(t, " ") == 0 ? 6 : 4);
+    }
+    if (!trimmed) // already done, the map in use is this one
+        return;
+    map[m] = "";
+    lv_keyboard_set_map(g_kb, LV_KEYBOARD_MODE_USER_1, map, ctrl);
+}
+
+// the real keys still type and delete while the emoji page has the focus
+static void riv_board_keys_cb(lv_event_t *e)
+{
+    if (lv_keyboard_get_mode(g_kb) != LV_KEYBOARD_MODE_USER_1)
+        return;
+    lv_obj_t *ta = lv_keyboard_get_textarea(g_kb);
+    uint32_t key = lv_event_get_key(e);
+    if (!ta)
+        return;
+    if (key == LV_KEY_BACKSPACE)
+        lv_textarea_delete_char(ta);
+    else if (key >= 32 && key < 127)
+        lv_textarea_add_char(ta, key);
+}
+
+extern "C" void emoji_board_key(void)
+{
+    if (!g_kb || !g_showKb)
+        return;
+    if (!lv_obj_has_flag(g_kb, LV_OBJ_FLAG_HIDDEN) && lv_keyboard_get_mode(g_kb) == LV_KEYBOARD_MODE_USER_1) {
+        riv_hide_keyboard();
+        return;
+    }
+    lv_group_t *grp = lv_group_get_default();
+    lv_obj_t *f = grp ? lv_group_get_focused(grp) : nullptr;
+    lv_obj_t *ta = (f && lv_obj_check_type(f, &lv_textarea_class)) ? f : lv_keyboard_get_textarea(g_kb);
+    if (!ta)
+        return;
+    g_oskForce = true;
+    lv_obj_remove_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(g_kb);
+    lv_keyboard_set_textarea(g_kb, ta);
+    g_showKb(ta);
+    g_oskForce = false;
+    lv_keyboard_set_mode(g_kb, LV_KEYBOARD_MODE_USER_1);
+    if (riv_kb_lock) {
+        riv_board_trim();
+        static bool keys = false;
+        if (!keys) {
+            keys = true;
+            lv_obj_add_event_cb(g_kb, riv_board_keys_cb, LV_EVENT_KEY, nullptr);
+        }
+    }
+    // the joystick picks the emoji: the keyboard takes the focus now, not only when the slide animation ends
+    if (grp) {
+        if (!lv_obj_get_group(g_kb))
+            lv_group_add_obj(grp, g_kb);
+        lv_group_focus_obj(g_kb);
+        lv_group_set_editing(grp, true);
+    }
+}
+// keyboard shortcuts list (boards with a physical keyboard)
+extern "C" int riv_kb_lock(void) __attribute__((weak));
+static lv_obj_t *g_keysPanel = nullptr;
+static void keys_back_cb(lv_event_t *e)
+{
+    close_panel(g_keysPanel);
+}
+static void keys_open_cb(lv_event_t *e)
+{
+    if (!g_keysPanel) {
+        lv_obj_t *content;
+        g_keysPanel = make_panel("Keyboard shortcuts", keys_back_cb, &content);
+        lv_obj_t *l = make_status(content);
+        lv_obj_set_style_text_color(l, lv_color_hex(0xFFFFFF), 0);
+        #ifdef RIV_CZ
+        lv_label_set_text(l,
+                          "4 - 8: Home, Nodes, Chats, Map, Settings\n"
+                          "6 again: Channels\n"
+                          "Esc: back   hold 3 s: quit\n"
+                          "F Z X C: move (Fn + key while typing)\n"
+                          "sym + key: the blue symbol\n"
+                          "Fn + A / S / D: mute, quieter, louder\n"
+                          "In a chat, Alt + V: record voice\n"
+                          "  then Enter sends, Esc cancels\n"
+                          "Alt + Space: bold, italic, strike\n"
+                          "Alt + 4: alert bell\n"
+                          "Shift + Tab: previous item");
+#else
+        lv_label_set_text(l,
+                          "Mic key: emoji board (in a message)\n"
+                          "Alt + Space: bold, italic, strike bar\n"
+                          "Alt + $: alert bell\n"
+                          "Sym: tap for punctuation, hold to lock\n"
+                          "Alt + right Shift: caps lock\n"
+                          "Alt + left Shift: number lock\n"
+                          "Shift alone: locks off\n"
+                          "Alt + key: the small symbol on it\n"
+                          "Hold Delete: clear the text field");
+#endif
+    }
+    open_panel(g_keysPanel);
+}
+static lv_obj_t *g_oskLabel = nullptr;
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void osk_text(void)
+{
+    if (g_oskLabel)
+        riv_row_switch(g_oskLabel, emoji_osk_enabled());
+}
+#else // every other board: the layout as it was
+static void osk_text(void)
+{
+    if (!g_oskLabel) return;
+    lv_label_set_text(lv_obj_get_child(g_oskLabel, 0), emoji_osk_enabled() ? "On-screen keyboard: On" : "On-screen keyboard: Off");
+}
+#endif
+static void osk_cb(lv_event_t *e)
+{
+    g_oskOn = emoji_osk_enabled() ? 0 : 1;
+    Preferences p;
+    if (p.begin("rivui", false)) {
+        p.putInt("osk", g_oskOn);
+        p.end();
+    }
+    if (!g_oskOn && g_kb) lv_obj_add_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+    osk_text();
+}
+#ifdef RIV_ROTATE
+// screen orientation: 0 portrait, 1 landscape. Not kept over a restart: the board always starts in portrait
+static int g_rivLand = 0;
+extern "C" int riv_landscape(void)
+{
+    return g_rivLand;
+}
+static void (*g_rotHost)(bool) = nullptr;
+extern "C" void emoji_rotate_host(void (*f)(bool))
+{
+    g_rotHost = f;
+}
+static lv_obj_t *g_rotLabel = nullptr;
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void rot_text(void)
+{
+    if (g_rotLabel)
+        riv_row_value(g_rotLabel, riv_landscape() ? "Landscape" : "Portrait");
+}
+#else // every other board: the layout as it was
+static void rot_text(void)
+{
+    if (!g_rotLabel) return;
+    lv_label_set_text(lv_obj_get_child(g_rotLabel, 0), riv_landscape() ? "Screen orientation: Landscape (tap to turn)" : "Screen orientation: Portrait (tap to turn)");
+}
+#endif
+static void rot_cb(lv_event_t *e)
+{
+    int land = riv_landscape() ? 0 : 1;
+    g_rivLand = land;
+    if (g_rotHost) {
+        g_rotHost(land != 0); // turns the screen at once
+        rot_text();
+        return;
+    }
+    if (g_rotLabel) lv_label_set_text(lv_obj_get_child(g_rotLabel, 0), "Restarting...");
+    lv_refr_now(NULL);
+    delay(700);
+    ESP.restart();
+}
+#endif
 static lv_obj_t *g_proxyLabel = nullptr;
 
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void proxy_text(void)
+{
+    if (g_proxyLabel) {
+        int m = emoji_mqtt_proxy_mode();
+        riv_row_value(g_proxyLabel, m == 1 ? "On" : (m == 2 ? "Off" : "Auto"));
+    }
+}
+#else // every other board: the layout as it was
 static void proxy_text(void)
 {
     if (!g_proxyLabel) return;
@@ -6666,6 +7999,7 @@ static void proxy_text(void)
     else if (m == 2) txt = "MQTT Proxy: Force OFF (Disabled)";
     lv_label_set_text(lv_obj_get_child(g_proxyLabel, 0), txt);
 }
+#endif
 
 static void proxy_cb(lv_event_t *e)
 {
@@ -6675,12 +8009,20 @@ static void proxy_cb(lv_event_t *e)
 
 static lv_obj_t *g_hopsLabel = nullptr;
 
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void hops_text(void)
+{
+    if (g_hopsLabel)
+        riv_row_switch(g_hopsLabel, emoji_hops_enabled());
+}
+#else // every other board: the layout as it was
 static void hops_text(void)
 {
     if (g_hopsLabel)
         lv_label_set_text(lv_obj_get_child(g_hopsLabel, 0),
                           emoji_hops_enabled() ? "Message Hops/MQTT: Show" : "Message Hops/MQTT: Hide");
 }
+#endif
 
 
 static lv_obj_t *g_distLabel = nullptr;
@@ -6694,12 +8036,20 @@ extern "C" bool emoji_distance_enabled(void)
     return en;
 }
 
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void dist_text(void)
+{
+    if (g_distLabel)
+        riv_row_switch(g_distLabel, emoji_distance_enabled());
+}
+#else // every other board: the layout as it was
 static void dist_text(void)
 {
     if (g_distLabel)
         lv_label_set_text(lv_obj_get_child(g_distLabel, 0),
                           emoji_distance_enabled() ? "Message Distance: Show" : "Message Distance: Hide");
 }
+#endif
 
 static lv_obj_t *g_loggerLabel = nullptr;
 
@@ -6713,6 +8063,13 @@ extern "C" bool emoji_logger_enabled(void)
     return enabled;
 }
 
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void logger_text(void)
+{
+    if (g_loggerLabel)
+        riv_row_switch(g_loggerLabel, emoji_logger_enabled());
+}
+#else // every other board: the layout as it was
 static void logger_text(void)
 {
     if (!g_loggerLabel) return;
@@ -6722,6 +8079,7 @@ static void logger_text(void)
     lv_obj_t *lbl = g_loggerLabel ? lv_obj_get_child(g_loggerLabel, 0) : nullptr;
     if (lbl) lv_label_set_text(lbl, buf);
 }
+#endif
 
 static void logger_cb(lv_event_t *e)
 {
@@ -6758,6 +8116,13 @@ static void hops_cb(lv_event_t *e)
 
 static lv_obj_t *g_snrLabel = nullptr;
 
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void snr_text(void)
+{
+    if (g_snrLabel)
+        riv_row_switch(g_snrLabel, emoji_snr_enabled());
+}
+#else // every other board: the layout as it was
 static void snr_text(void)
 
 {
@@ -6769,6 +8134,7 @@ static void snr_text(void)
                           emoji_snr_enabled() ? "Message SNR/RSSI: Show" : "Message SNR/RSSI: Hide");
 
 }
+#endif
 
 
 
@@ -7236,6 +8602,19 @@ extern "C" void emoji_wifi_vault_add(const char *ssid, const char *psk)
                 return;
             }
         }
+        if (cnt >= 12) {
+            // full: drop the oldest entry so the newest network is always kept
+            for (int i = 1; i < 12; i++) {
+                char ks[16], kp[16], kd[16], kq[16];
+                snprintf(ks, sizeof(ks), "s%d", i);
+                snprintf(kp, sizeof(kp), "p%d", i);
+                snprintf(kd, sizeof(kd), "s%d", i - 1);
+                snprintf(kq, sizeof(kq), "p%d", i - 1);
+                p.putString(kd, p.getString(ks, ""));
+                p.putString(kq, p.getString(kp, ""));
+            }
+            cnt = 11;
+        }
         if (cnt < 12) {
             char k[16]; snprintf(k, sizeof(k), "s%d", cnt);
             p.putString(k, ssid);
@@ -7247,14 +8626,218 @@ extern "C" void emoji_wifi_vault_add(const char *ssid, const char *psk)
     }
 }
 
+// ---- saved Wi-Fi networks: up to 12 SSID/password pairs kept in NVS "wifi_vault" (passwords are never shown) ----
+static lv_obj_t *g_wvPanel = nullptr, *g_wvList = nullptr, *g_wvSsid = nullptr, *g_wvPsk = nullptr, *g_wvMsg = nullptr;
+static int g_wvArm = -1;
+static void wv_refresh();
+static void wv_back_cb(lv_event_t *e)
+{
+    close_panel(g_wvPanel);
+}
+static void wv_remove(int idx)
+{
+    Preferences p;
+    if (!p.begin("wifi_vault", false))
+        return;
+    int cnt = p.getInt("cnt", 0);
+    if (cnt > 12)
+        cnt = 12;
+    String ss[12], pp[12];
+    for (int i = 0; i < cnt; i++) {
+        char k[16];
+        snprintf(k, sizeof(k), "s%d", i);
+        ss[i] = p.getString(k, "");
+        snprintf(k, sizeof(k), "p%d", i);
+        pp[i] = p.getString(k, "");
+    }
+    for (int i = idx; i < cnt - 1; i++) {
+        ss[i] = ss[i + 1];
+        pp[i] = pp[i + 1];
+    }
+    if (cnt > 0)
+        cnt--;
+    for (int i = 0; i < 12; i++) {
+        char k[16];
+        snprintf(k, sizeof(k), "s%d", i);
+        if (i < cnt)
+            p.putString(k, ss[i]);
+        else
+            p.remove(k);
+        snprintf(k, sizeof(k), "p%d", i);
+        if (i < cnt)
+            p.putString(k, pp[i]);
+        else
+            p.remove(k);
+    }
+    p.putInt("cnt", cnt);
+    p.end();
+}
+static void wv_row_cb(lv_event_t *e)
+{
+    int idx = (int)(uintptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_current_target(e));
+    if (g_wvArm != idx) {
+        g_wvArm = idx; // first tap arms the row, the second one removes it
+        wv_refresh();
+        if (g_wvMsg)
+            lv_label_set_text(g_wvMsg, "Tap the red row again to remove it.");
+        return;
+    }
+    g_wvArm = -1;
+    wv_remove(idx);
+    wv_refresh();
+    if (g_wvMsg)
+        lv_label_set_text(g_wvMsg, "Removed.");
+}
+static void wv_add_cb(lv_event_t *e)
+{
+    const char *ssid = g_wvSsid ? lv_textarea_get_text(g_wvSsid) : "";
+    const char *psk = g_wvPsk ? lv_textarea_get_text(g_wvPsk) : "";
+    if (!ssid || !ssid[0]) {
+        if (g_wvMsg)
+            lv_label_set_text(g_wvMsg, "Enter the network name first.");
+        return;
+    }
+    int before = 0;
+    bool existed = false;
+    {
+        Preferences p;
+        if (p.begin("wifi_vault", true)) {
+            before = p.getInt("cnt", 0);
+            for (int i = 0; i < before && i < 12; i++) {
+                char k[16];
+                snprintf(k, sizeof(k), "s%d", i);
+                if (p.getString(k, "") == String(ssid))
+                    existed = true;
+            }
+            p.end();
+        }
+    }
+    emoji_wifi_vault_add(ssid, psk);
+    int after = 0;
+    {
+        Preferences p;
+        if (p.begin("wifi_vault", true)) {
+            after = p.getInt("cnt", 0);
+            p.end();
+        }
+    }
+    bool replacedOldest = before >= 12 && !existed;
+    (void)after;
+    lv_textarea_set_text(g_wvSsid, "");
+    lv_textarea_set_text(g_wvPsk, "");
+    g_wvArm = -1;
+    wv_refresh();
+    if (g_wvMsg)
+        lv_label_set_text(g_wvMsg, replacedOldest ? "Saved. The vault holds 12, so the oldest network was replaced." : (existed ? "Updated." : "Saved."));
+}
+static void wv_refresh()
+{
+    if (!g_wvList)
+        return;
+    lv_obj_clean(g_wvList);
+    int cnt = 0;
+    String names[12];
+    Preferences p;
+    if (p.begin("wifi_vault", true)) {
+        cnt = p.getInt("cnt", 0);
+        if (cnt > 12)
+            cnt = 12;
+        for (int i = 0; i < cnt; i++) {
+            char k[16];
+            snprintf(k, sizeof(k), "s%d", i);
+            names[i] = p.getString(k, "");
+        }
+        p.end();
+    }
+    if (cnt == 0) {
+        lv_obj_t *l = lv_label_create(g_wvList);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(l, LV_PCT(95));
+        lv_obj_set_style_pad_left(l, 4, 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(0x9FD3FF), 0);
+        lv_label_set_text(l, "No saved networks yet. They are added when you connect to a network, or add one below.");
+        return;
+    }
+    for (int i = 0; i < cnt; i++) {
+        char text[64];
+        snprintf(text, sizeof(text), "%s", names[i].c_str());
+        lv_obj_t *b = make_nav(g_wvList, text, wv_row_cb);
+        lv_obj_set_user_data(b, (void *)(uintptr_t)i);
+        if (g_wvArm == i)
+            lv_obj_set_style_bg_color(b, lv_color_hex(0x8B2E33), 0);
+    }
+    emoji_joy_refresh(g_wvList);
+}
 static void wifi_vault_open_cb(lv_event_t *e)
 {
-    // Saved Wi-Fi vault dialog
+    if (!g_wvPanel) {
+        lv_obj_t *content = nullptr;
+        g_wvPanel = make_panel("Saved Wi-Fi Networks", wv_back_cb, &content);
+        make_section_header(content, "SAVED NETWORKS");
+        g_wvList = lv_obj_create(content);
+        lv_obj_remove_style_all(g_wvList);
+        lv_obj_set_width(g_wvList, LV_PCT(100));
+        lv_obj_set_height(g_wvList, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(g_wvList, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(g_wvList, 4, 0);
+        make_section_header(content, "ADD OR UPDATE");
+        g_wvSsid = make_field(content, "Network name", 32, false);
+        g_wvPsk = make_field(content, "Password", 63, true);
+        make_nav(content, "Add / update", wv_add_cb);
+        g_wvMsg = make_status(content);
+    }
+    g_wvArm = -1;
+    if (g_wvMsg)
+        lv_label_set_text(g_wvMsg, "");
+    wv_refresh();
+    open_panel(g_wvPanel);
 }
 
+// ---- canned messages editor: ten short texts, kept by emoji_compose.cpp.in and offered in the compose bar ----
+extern "C" void emoji_canned_load(void) __attribute__((weak));
+extern "C" void emoji_canned_save(const char messages[10][32]) __attribute__((weak));
+extern "C" const char *emoji_canned_get(int idx) __attribute__((weak));
+static lv_obj_t *g_cnPanel = nullptr, *g_cnMsg = nullptr;
+static lv_obj_t *g_cnTa[10];
+static void cn_back_cb(lv_event_t *e)
+{
+    close_panel(g_cnPanel);
+}
+static void cn_save_cb(lv_event_t *e)
+{
+    char m[10][32];
+    memset(m, 0, sizeof(m));
+    for (int i = 0; i < 10; i++) {
+        const char *t = g_cnTa[i] ? lv_textarea_get_text(g_cnTa[i]) : "";
+        strncpy(m[i], t ? t : "", sizeof(m[i]) - 1);
+    }
+    if (emoji_canned_save)
+        emoji_canned_save(m);
+    if (g_cnMsg)
+        lv_label_set_text(g_cnMsg, "Saved. Tap the message button in the chat to use them.");
+}
 static void canned_adv_open_cb(lv_event_t *e)
 {
-    // Canned messages editor dialog
+    if (!g_cnPanel) {
+        lv_obj_t *content = nullptr;
+        g_cnPanel = make_panel("Canned messages", cn_back_cb, &content);
+        for (int i = 0; i < 10; i++) {
+            char lab[24];
+            snprintf(lab, sizeof(lab), "Message %d", i + 1);
+            g_cnTa[i] = make_field(content, lab, 31, false);
+        }
+        g_cnMsg = make_status(content);
+        make_save_cancel(content, cn_save_cb, cn_back_cb);
+    }
+    if (emoji_canned_load)
+        emoji_canned_load();
+    for (int i = 0; i < 10; i++) {
+        const char *t = emoji_canned_get ? emoji_canned_get(i) : "";
+        lv_textarea_set_text(g_cnTa[i], t ? t : "");
+    }
+    if (g_cnMsg)
+        lv_label_set_text(g_cnMsg, emoji_canned_get ? "" : "Canned storage is missing in this build.");
+    open_panel(g_cnPanel);
 }
 
 static lv_obj_t *g_meshbotPanel = nullptr;
@@ -7267,8 +8850,14 @@ extern "C" bool emoji_meshbot_bg_enabled(void);
 extern "C" void emoji_meshbot_bg_set_enabled(bool);
 extern "C" bool emoji_meshbot_cmd_enabled(void);
 extern "C" void emoji_meshbot_cmd_set_enabled(bool);
-extern "C" uint32_t emoji_find_node_by_name(const char *shortName, const char *longName) __attribute__((weak));
-extern "C" void emoji_open_node_chat(uint32_t nodeNum) __attribute__((weak));
+// the node list belongs to the TFTView class: it registers these two lookups (see mui_extras.py), without them the bot is never found
+static uint32_t (*emoji_find_node_by_name)(const char *shortName, const char *longName) = nullptr;
+static void (*emoji_open_node_chat)(uint32_t nodeNum) = nullptr;
+extern "C" void emoji_meshbot_host(uint32_t (*find)(const char *, const char *), void (*open)(uint32_t))
+{
+    emoji_find_node_by_name = find;
+    emoji_open_node_chat = open;
+}
 
 static void meshbot_bg_toggle_cb(lv_event_t *e)
 {
@@ -7296,12 +8885,10 @@ static void meshbot_cmd_toggle_cb(lv_event_t *e)
 
 static void meshbot_open_chat_cb(lv_event_t *e)
 {
-    uint32_t nodeNum = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    uint32_t nodeNum = (uint32_t)(uintptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_current_target(e));
     if (nodeNum && emoji_open_node_chat) {
-        if (g_meshbotPanel)
-            lv_obj_add_flag(g_meshbotPanel, LV_OBJ_FLAG_HIDDEN);
-        if (g_advPanel)
-            lv_obj_add_flag(g_advPanel, LV_OBJ_FLAG_HIDDEN);
+        while (g_panelDepth > 0) // leave the whole Advanced menu before the chat opens
+            close_panel(g_panelStack[g_panelDepth - 1]);
         emoji_open_node_chat(nodeNum);
     }
 }
@@ -7309,9 +8896,7 @@ static void meshbot_open_chat_cb(lv_event_t *e)
 static void meshbot_adv_back_cb(lv_event_t *e)
 {
     if (g_meshbotPanel)
-        lv_obj_add_flag(g_meshbotPanel, LV_OBJ_FLAG_HIDDEN);
-    if (g_advPanel)
-        lv_obj_remove_flag(g_advPanel, LV_OBJ_FLAG_HIDDEN);
+        close_panel(g_meshbotPanel);
 }
 
 static void meshbot_adv_open_cb(lv_event_t *e)
@@ -7382,14 +8967,266 @@ static void meshbot_adv_open_cb(lv_event_t *e)
         }
     }
 
-    if (g_advPanel)
-        lv_obj_add_flag(g_advPanel, LV_OBJ_FLAG_HIDDEN);
-    if (g_meshbotPanel) {
-        lv_obj_remove_flag(g_meshbotPanel, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(g_meshbotPanel);
-    }
+    if (g_meshbotPanel)
+        open_panel(g_meshbotPanel);
 }
 
+#define RIV_ADV_GROUPS 6
+static lv_obj_t *g_advGroup[RIV_ADV_GROUPS];
+
+static lv_obj_t *make_row_base(lv_obj_t *content, const char *name, lv_event_cb_t cb)
+{
+    lv_obj_t *b = lv_button_create(content);
+    lv_obj_set_size(b, LV_PCT(95), 28);
+    add_style_settings_button_style(b);
+    lv_obj_set_style_align(b, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(b, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    if (cb)
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    hl_init();
+    lv_obj_add_style(b, &g_hl, LV_STATE_FOCUSED);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, name);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 8, 0);
+    return b;
+}
+
+enum { RIV_ROW_OPEN, RIV_ROW_VALUE, RIV_ROW_SWITCH };
+
+static lv_obj_t *make_row(lv_obj_t *content, const char *name, lv_event_cb_t cb, int kind)
+{
+    lv_obj_t *b = make_row_base(content, name, cb);
+    if (kind == RIV_ROW_SWITCH) {
+        lv_obj_t *pill = lv_obj_create(b); // a picture of a switch: the row is what gets the focus and the click
+        lv_obj_remove_style_all(pill);
+        lv_obj_set_size(pill, 32, 16);
+        lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+        lv_obj_remove_flag(pill, (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+        lv_obj_align(pill, LV_ALIGN_RIGHT_MID, -8, 0);
+        lv_obj_t *knob = lv_obj_create(pill);
+        lv_obj_remove_style_all(knob);
+        lv_obj_set_size(knob, 12, 12);
+        lv_obj_set_style_radius(knob, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(knob, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(knob, lv_color_hex(0xFFFFFF), 0);
+        lv_obj_remove_flag(knob, (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+    } else {
+        lv_obj_t *v = lv_label_create(b);
+        lv_label_set_text(v, kind == RIV_ROW_OPEN ? ">" : ""); // the row font has no arrow symbol
+        if (kind == RIV_ROW_VALUE)
+            lv_obj_set_style_text_color(v, lv_color_hex(0x67EA94), 0);
+        lv_obj_align(v, LV_ALIGN_RIGHT_MID, -10, 0);
+    }
+    return b;
+}
+
+static void adv_group_back_cb(lv_event_t *e)
+{
+    for (int i = 0; i < RIV_ADV_GROUPS; i++)
+        if (g_advGroup[i] && !lv_obj_has_flag(g_advGroup[i], LV_OBJ_FLAG_HIDDEN))
+            close_panel(g_advGroup[i]);
+}
+
+static void adv_tile_cb(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (g_advGroup[i])
+        open_panel(g_advGroup[i]);
+}
+
+// the number keys open a group, whichever tile has the focus
+static void adv_tile_key_cb(lv_event_t *e)
+{
+    uint32_t key = lv_event_get_key(e);
+    if (key >= '1' && key < '1' + RIV_ADV_GROUPS && g_advGroup[key - '1'])
+        open_panel(g_advGroup[key - '1']);
+}
+
+#if defined(ARCH_PORTDUINO)
+// voice notes: the player and recorder (voice/voice_rx.py) reads these settings each time it needs them
+static const char *const VOICE_KEY[5] = {"autoplay", "quality", "longest", "route", "relay"};
+static char g_voiceVal[5][8] = {"1", "1300", "30", "auto", "0"};
+static lv_obj_t *g_voiceRow[5];
+
+static bool riv_voice_present(void)
+{
+    FILE *f = fopen("voice/voice_rx.py", "r");
+    if (f)
+        fclose(f);
+    return f != nullptr;
+}
+
+static void riv_voice_load(void)
+{
+    FILE *f = fopen("voice/settings.cfg", "r");
+    if (!f)
+        return;
+    char line[64];
+    while (fgets(line, sizeof(line), f)) {
+        char key[16], val[8];
+        if (sscanf(line, "%15[a-z]=%7[a-z0-9C]", key, val) == 2)
+            for (int i = 0; i < 5; i++)
+                if (!strcmp(key, VOICE_KEY[i]))
+                    snprintf(g_voiceVal[i], sizeof(g_voiceVal[i]), "%s", val);
+    }
+    fclose(f);
+}
+
+static void riv_voice_show(void)
+{
+    if (!g_voiceRow[0])
+        return;
+    riv_row_switch(g_voiceRow[0], g_voiceVal[0][0] == '1');
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%s bps", g_voiceVal[1]);
+    riv_row_value(g_voiceRow[1], buf);
+    snprintf(buf, sizeof(buf), "%s s", g_voiceVal[2]);
+    riv_row_value(g_voiceRow[2], buf);
+    riv_row_value(g_voiceRow[3], !strcmp(g_voiceVal[3], "mqtt") ? "MQTT" : (!strcmp(g_voiceVal[3], "lora") ? "LoRa" : "Auto"));
+    riv_row_switch(g_voiceRow[4], g_voiceVal[4][0] == '1');
+}
+
+static void riv_voice_cycle_cb(lv_event_t *e)
+{
+    static const char *const CHOICE[5][5] = {{"0", "1"}, {"700C", "1300", "1600", "2400", "3200"}, {"10", "20", "30"},
+                                             {"auto", "mqtt", "lora"}, {"0", "1"}};
+    static const int COUNT[5] = {2, 5, 3, 3, 2};
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    int at = 0;
+    for (int k = 0; k < COUNT[i]; k++)
+        if (!strcmp(g_voiceVal[i], CHOICE[i][k]))
+            at = k;
+    snprintf(g_voiceVal[i], sizeof(g_voiceVal[i]), "%s", CHOICE[i][(at + 1) % COUNT[i]]);
+    FILE *f = fopen("voice/settings.cfg", "w");
+    if (f) {
+        for (int k = 0; k < 5; k++)
+            fprintf(f, "%s=%s\n", VOICE_KEY[k], g_voiceVal[k]);
+        fclose(f);
+    }
+    riv_voice_show();
+}
+
+extern "C" void riv_voice_command(const char *command) __attribute__((weak));
+
+static void riv_voice_play_cb(lv_event_t *e)
+{
+    if (riv_voice_command)
+        riv_voice_command("play");
+}
+
+static void riv_voice_rows(lv_obj_t *content)
+{
+    static const char *const NAME[5] = {"Play notes as they arrive", "Voice quality", "Longest note", "Send over",
+                                        "Let radios relay voice"};
+    riv_voice_load();
+    for (int i = 0; i < 5; i++) {
+        g_voiceRow[i] = make_row(content, NAME[i], nullptr, (i == 0 || i == 4) ? RIV_ROW_SWITCH : RIV_ROW_VALUE);
+        lv_obj_add_event_cb(g_voiceRow[i], riv_voice_cycle_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        if (i == 0) {
+            make_row(content, "Play last note", riv_voice_play_cb, RIV_ROW_OPEN);
+            make_row(content, "Server (MQTT settings)", mqtt_open_cb, RIV_ROW_OPEN);
+        }
+    }
+    riv_voice_show();
+}
+#endif
+
+#ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
+static void build_adv_panel(void)
+{
+    static const char *const GROUP[RIV_ADV_GROUPS] = {"Chat & screen", "Network", "Radio & GPS", "Alerts & time", "System", "Voice"};
+    lv_obj_t *c[RIV_ADV_GROUPS];
+    int groups = 5;
+#if defined(ARCH_PORTDUINO)
+    if (riv_voice_present())
+        groups = 6;
+#endif
+    for (int i = 0; i < groups; i++)
+        g_advGroup[i] = make_panel(GROUP[i], adv_group_back_cb, &c[i]);
+#if defined(ARCH_PORTDUINO)
+    if (groups == 6)
+        riv_voice_rows(c[5]);
+#endif
+
+    g_namesLabel = make_row(c[0], "Chat names", names_cb, RIV_ROW_VALUE);
+    g_snrLabel = make_row(c[0], "Signal on messages", snr_cb, RIV_ROW_SWITCH);
+    g_hopsLabel = make_row(c[0], "Hops / MQTT on messages", hops_cb, RIV_ROW_SWITCH);
+    g_distLabel = make_row(c[0], "Distance on messages", dist_cb, RIV_ROW_SWITCH);
+    g_oskLabel = make_row(c[0], "On-screen keyboard", osk_cb, RIV_ROW_SWITCH);
+    if (riv_kb_lock)
+        make_row(c[0], "Keyboard shortcuts", keys_open_cb, RIV_ROW_OPEN);
+#ifdef RIV_ROTATE
+    g_rotLabel = make_row(c[0], "Screen orientation", rot_cb, RIV_ROW_VALUE);
+    rot_text();
+#endif
+    make_row(c[0], "Canned messages", canned_adv_open_cb, RIV_ROW_OPEN);
+    make_row(c[0], "meshBot integration", meshbot_adv_open_cb, RIV_ROW_OPEN);
+    if (g_loraCfg)
+        make_row(c[0], "Screensaver", ss_open_cb, RIV_ROW_OPEN);
+
+    make_row(c[1], "MQTT", mqtt_open_cb, RIV_ROW_OPEN);
+    g_proxyLabel = make_row(c[1], "MQTT proxy", proxy_cb, RIV_ROW_VALUE);
+    make_row(c[1], "Saved Wi-Fi networks", wifi_vault_open_cb, RIV_ROW_OPEN);
+
+    if (g_loraCfg)
+        make_row(c[2], "LoRa", lora_open_cb, RIV_ROW_OPEN);
+#if defined(ARCH_PORTDUINO)
+    // the radio choice is a file that only the HiBy R1 start script reads; elsewhere it would show "Simulated"
+    if (FILE *dir = fopen("/usr/data", "r")) {
+        fclose(dir);
+        make_row(c[2], "Radio hardware", radio_open_cb, RIV_ROW_OPEN);
+    } else {
+        (void)radio_open_cb;
+    }
+#endif
+    if (g_loraCfg) {
+        make_row(c[2], "Position", pos_open_cb, RIV_ROW_OPEN);
+        make_row(c[2], "GPS status", gps_open_cb, RIV_ROW_OPEN);
+    }
+
+    if (g_loraCfg)
+        make_row(c[3], "Quiet hours", qh_open_cb, RIV_ROW_OPEN);
+    make_row(c[3], "Set clock", ck_open_cb, RIV_ROW_OPEN);
+    if (g_loraCfg && g_extCfg)
+        make_row(c[3], "Notification output", nt_open_cb, RIV_ROW_OPEN);
+
+    if (g_nodesFn)
+        make_row(c[4], "Nodes", nd_open_cb, RIV_ROW_OPEN);
+    g_loggerLabel = make_row(c[4], "SD chat log", logger_cb, RIV_ROW_SWITCH);
+    if (g_loraCfg) {
+#ifndef RIV_NO_POWER_I2C
+        make_row(c[4], "Power & I2C", i2c_open_cb, RIV_ROW_OPEN);
+#endif
+        make_row(c[4], "Security", sec_open_cb, RIV_ROW_OPEN);
+    }
+    osk_text();
+
+    // the first screen: one tile per group
+    lv_obj_t *content;
+    g_advPanel = make_panel("Advanced", adv_back_cb, &content);
+    lv_obj_set_flex_flow(content, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_row(content, 4, 0); lv_obj_set_style_pad_column(content, 6, 0); lv_obj_set_style_pad_left(content, 5, 0);
+    for (int i = 0; i < groups; i++) {
+        lv_obj_t *t = make_row_base(content, GROUP[i], nullptr);
+        lv_obj_set_size(t, LV_PCT(48), 42);
+        lv_obj_add_event_cb(t, adv_tile_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        if (riv_kb_lock) {
+            lv_obj_add_event_cb(t, adv_tile_key_cb, LV_EVENT_KEY, nullptr);
+            lv_obj_align(lv_obj_get_child(t, 0), LV_ALIGN_LEFT_MID, 26, 0);
+            lv_obj_t *n = lv_label_create(t);
+            lv_label_set_text_fmt(n, "%d", i + 1);
+            lv_obj_set_style_text_color(n, lv_color_hex(0xFFC107), 0);
+            lv_obj_set_style_text_font(n, &lv_font_montserrat_16, 0);
+            lv_obj_align(n, LV_ALIGN_LEFT_MID, 9, 0);
+        }
+    }
+}
+#else // every other board: the layout as it was
 static void build_adv_panel(void)
 
 {
@@ -7430,6 +9267,14 @@ static void build_adv_panel(void)
 
     logger_text();
 
+    g_oskLabel = make_nav(content, "", osk_cb);
+    if (riv_kb_lock)
+        make_nav(content, "Keyboard shortcuts >", keys_open_cb);
+    osk_text();
+#ifdef RIV_ROTATE
+    g_rotLabel = make_nav(content, "", rot_cb);
+    rot_text();
+#endif
     make_nav(content, "Canned Messages", canned_adv_open_cb);
 
     make_nav(content, "RiV-meshBot Integration", meshbot_adv_open_cb);
@@ -7462,7 +9307,13 @@ static void build_adv_panel(void)
 
 #if defined(ARCH_PORTDUINO)
 
-    make_nav(content, "Radio Hardware (Portduino)", radio_open_cb);
+    // the radio choice is a file that only the HiBy R1 start script reads; elsewhere it would show "Simulated"
+    if (FILE *dir = fopen("/usr/data", "r")) {
+        fclose(dir);
+        make_nav(content, "Radio Hardware (Portduino)", radio_open_cb);
+    } else {
+        (void)radio_open_cb;
+    }
 
 #endif
 
@@ -7494,7 +9345,9 @@ static void build_adv_panel(void)
 
         make_nav(content, "Quiet Hours", qh_open_cb);
 
+#ifndef RIV_NO_POWER_I2C
         make_nav(content, "Power & I2C", i2c_open_cb);
+#endif
 
         if (g_extCfg)
 
@@ -7505,6 +9358,7 @@ static void build_adv_panel(void)
     }
 
 }
+#endif
 
 
 
@@ -7611,8 +9465,26 @@ extern "C" void emoji_settings_init(lv_obj_t *anchor, lv_obj_t *screen, lv_obj_t
 
 extern "C" void emoji_message_alert(void)
 {
+#if defined(ARCH_PORTDUINO)
+    if (g_extPin < 0) {
+        if (emoji_quiet_now && emoji_quiet_now())
+            return;
+        if (!g_msgTune[0])
+            init_msg_tune();
+        riv_speaker_tune(g_msgTune[0] ? g_msgTune : RING_TUNE[0]);
+        return;
+    }
+#endif
     if (g_extPin < 0) return;
     if (emoji_quiet_now && emoji_quiet_now()) return;
+    if (g_extCfg) {
+        // the node's External notification module already plays its ringtone (the one picked in Message alert) on the buzzer with
+        // the hardware PWM; playing ours as well put two tunes on the same pin at once and the melody came out wrong
+        const meshtastic_ModuleConfig_ExternalNotificationConfig *c =
+            (const meshtastic_ModuleConfig_ExternalNotificationConfig *)g_extCfg();
+        if (c && c->enabled && c->alert_message_buzzer && (c->use_pwm || c->output_buzzer == (uint32_t)g_extPin))
+            return;
+    }
     static volatile bool s_alertBusy = false;
     if (s_alertBusy) return;
     s_alertBusy = true;

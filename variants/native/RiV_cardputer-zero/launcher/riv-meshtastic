@@ -1,0 +1,21 @@
+#!/bin/sh
+# Started by the M5 launcher (APPLaunch). The launcher waits for this script and takes the screen back when it ends,
+# so unlike run.sh it must not stop the launcher. Hold Esc for 3 s to quit.
+PATH=$PATH:/usr/sbin:/sbin # i2cget and i2cset live here
+DIR=/home/riv/meshtastic-test
+cd "$DIR" || exit 1
+pgrep -x meshtasticd >/dev/null && { echo "meshtasticd is already running"; exit 1; }
+echo 1 > /sys/class/leds/ext_5v_out/brightness
+echo 80 > /sys/class/backlight/backlight/brightness
+# PI4IOE5V6408 at 0x43, P0 high (upstream preset note); the other pins keep their state
+bits() { v=$(i2cget -y 1 0x43 $1) && i2cset -y 1 0x43 $1 $(printf '0x%02x' $(( (v $2) & 0xff ))); }
+bits 0x05 "| 1" && bits 0x03 "| 1" && bits 0x07 "& ~1" || echo "expander at 0x43 not set"
+mkdir -p data
+# voice notes: a receive-only player that lives as long as the app
+if [ -f voice/voice_rx.py ]; then
+    python3 voice/voice_rx.py data/prefs voice/notes > voice/voice.log 2>&1 &
+    VOICE=$!
+    trap 'kill $VOICE 2>/dev/null' EXIT
+    trap 'exit 143' INT TERM HUP
+fi
+LD_LIBRARY_PATH=lib ./meshtasticd -c config.yaml -d data > run.log 2>&1

@@ -1,5 +1,5 @@
 import filecmp
-import os
+import os, re
 import shutil
 
 Import("env")
@@ -29,6 +29,47 @@ ROW2 = ["\U0001F44D", "\U0001F44E", "\U0001F44B", "\U0001F64F", "\U0001F44C", "\
 ROW3 = ["\U0001F525", "\u2B50", "\u2705", "\u274C", "\u26A0", "\u2753", "\U0001F4CD", "\U0001F50B", "\U0001F4E1", "\U0001F697", "\U0001F3E0", "\u26F0"]
 
 MISSES = []
+
+MENTION_LAMBDA = """    emoji_mention_host([](const char *q, void (*cb)(const char *, const char *, uint32_t)) {
+        size_t ql = q ? strlen(q) : 0;
+        for (auto &kv : THIS->nodes) {
+            if (kv.first == THIS->ownNode)
+                continue;
+            const char *s = (const char *)&(kv.second->LV_OBJ_IDX(node_lbs_idx)->user_data);
+            const char *l = lv_label_get_text(kv.second->LV_OBJ_IDX(node_lbl_idx));
+            if (ql == 0 || strncasecmp(s, q, ql) == 0 || (l && strncasecmp(l, q, ql) == 0))
+                cb(l, s, kv.first);
+        }
+    });
+"""
+
+MESHBOT_LAMBDA = """    emoji_meshbot_host(
+        [](const char *sn, const char *ln) -> uint32_t {
+            // the node number changes, the names are what identifies the bot: the long name only has to contain "meshbot"
+            // (letters and digits compared, so RiV-meshBot, [B-48] RiV meshbot and the like all match), or the short name and the
+            // long name given must both match
+            auto norm = [](const char *x, char *out, size_t n) {
+                size_t k = 0;
+                for (; x && *x && k + 1 < n; x++)
+                    if (isalnum((unsigned char)*x))
+                        out[k++] = (char)tolower((unsigned char)*x);
+                out[k] = 0;
+            };
+            char want[48], have[96];
+            norm(ln, want, sizeof(want));
+            for (auto &kv : THIS->nodes) {
+                const char *s = (const char *)&(kv.second->LV_OBJ_IDX(node_lbs_idx)->user_data);
+                const char *l = lv_label_get_text(kv.second->LV_OBJ_IDX(node_lbl_idx));
+                norm(l, have, sizeof(have));
+                if (strstr(have, "meshbot"))
+                    return kv.first;
+                if (sn && sn[0] && strncasecmp(s, sn, 4) == 0 && want[0] && strstr(have, want))
+                    return kv.first;
+            }
+            return 0;
+        },
+        [](uint32_t num) { THIS->showMessages(num); });
+"""
 
 NODES_LAMBDA = """    emoji_nodes_host([](uint32_t days, bool doRemove, uint32_t *st) -> uint32_t {
         time_t now = THIS->actTime;
@@ -509,6 +550,46 @@ extern "C" uint32_t emoji_find_node_by_name(const char *shortName, const char *l
         '    }\n'
     )
     edit(tft, "    lv_obj_clear_flag(p, LV_OBJ_FLAG_HIDDEN);\n", set_active_sb, "after")
+    # menu bar on the left (a tall button panel): the nodes list ends at the bottom of the screen, not above a bottom bar
+    edit(tft, "        if (rem_h > 60) lv_obj_set_height(objects.nodes_panel, rem_h);\n    }\n",
+         "    if (objects.nodes_panel && objects.button_panel) {\n"
+         "        lv_obj_update_layout(objects.button_panel);\n"
+         "        if (lv_obj_get_height(objects.button_panel) > lv_obj_get_width(objects.button_panel)) {\n"
+         "            int32_t left_h = (int32_t)v - lv_obj_get_y(objects.nodes_panel);\n"
+         "            if (left_h > 60)\n"
+         "                lv_obj_set_height(objects.nodes_panel, left_h);\n"
+         "        }\n"
+         "    }\n", "after")
+    # a key or the joystick unlocks the blank screen (the sleeping panel only wakes by activity once the unlock was requested)
+    edit(tft_h, "    static void ui_event_NodeButton(lv_event_t *e);\n",
+         "public:\n    static void riv_wake_request_impl(void);\nprotected:\n", "after")
+    edit(tft, "void TFTView_320x240::ui_event_KeyboardButton(lv_event_t *e)\n{",
+         "void TFTView_320x240::riv_wake_request_impl(void)\n{\n    if (THIS && THIS->isScreenLocked())\n        screenUnlockRequest = true;\n}\n\n"
+         "extern \"C\" void riv_wake_request(void)\n{\n    TFTView_320x240::riv_wake_request_impl();\n}\n\n", "before")
+    # closing the keyboard from a key: the message panel slides back and the focus returns to the text field
+    edit(tft_h, "    static void ui_event_NodeButton(lv_event_t *e);\n",
+         "public:\n    static void riv_hide_kb_impl(void);\nprotected:\n", "after")
+    edit(tft, "void TFTView_320x240::ui_event_KeyboardButton(lv_event_t *e)\n{",
+         "void TFTView_320x240::riv_hide_kb_impl(void)\n{\n"
+         "    lv_keyboard_set_mode(objects.keyboard, LV_KEYBOARD_MODE_TEXT_LOWER);\n"
+         "    if (kbdSlideState == eKbdShown) {\n"
+         "        THIS->hideKeyboard(objects.messages_panel);\n"
+         "        return;\n"
+         "    }\n"
+         "    lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);\n"
+         "    lv_group_set_editing(lv_group_get_default(), false);\n"
+         "    lv_obj_t *kta = lv_keyboard_get_textarea(objects.keyboard);\n"
+         "    if (kta)\n"
+         "        lv_group_focus_obj(kta);\n"
+         "}\n\n"
+         "extern \"C\" void riv_hide_keyboard(void)\n{\n    TFTView_320x240::riv_hide_kb_impl();\n}\n\n", "before")
+    # the search bar follows the nodes list when a menu bar on the left takes the first columns
+    edit(tft, "            lv_obj_clear_flag(g_node_search_bar, LV_OBJ_FLAG_HIDDEN);\n",
+         "            lv_obj_update_layout(objects.nodes_panel);\n"
+         "            if (lv_obj_get_x(objects.nodes_panel) > 0) {\n"
+         "                lv_obj_set_x(g_node_search_bar, lv_obj_get_x(objects.nodes_panel));\n"
+         "                lv_obj_set_width(g_node_search_bar, lv_obj_get_width(objects.nodes_panel));\n"
+         "            }\n", "after")
 
     hotfix_extras = (
         '    // Responsive scaling for all settings modal dialogs:\n'
@@ -623,6 +704,10 @@ extern "C" uint32_t emoji_find_node_by_name(const char *shortName, const char *l
     )
     edit(tft, "    if (objects.blank_screen)\n        lv_obj_set_size(objects.blank_screen, h, v);\n",
          hotfix_extras, "after")
+    # a 240 wide screen already fits the stock dialogs: the scaling above moved their buttons and hid the QR and key buttons of the channel
+    # dialog, so screens of 240 pixels or less keep the stock dialogs
+    edit(tft, "        if (!d) continue;\n        lv_obj_set_width(d, dlg_w);\n",
+         "        if (!d) continue;\n        if (h <= 240) continue; // stock dialogs fit, keep their QR and key buttons\n        lv_obj_set_width(d, dlg_w);\n", "replace")
 
     # Own node detail label and max height
     own_add = (
@@ -874,7 +959,10 @@ extern "C" uint32_t emoji_find_node_by_name(const char *shortName, const char *l
          "void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision)\n{\n    emoji_record_node_pos(nodeNum, lat, lon, nodeNum == ownNode);\n    emoji_tools_record_pos(nodeNum, lat, lon, alt, nodeNum == ownNode);\n", "replace")
 
     edit(tft, "void TFTView_320x240::updateMetrics(uint32_t nodeNum, uint32_t bat_level, float voltage, float chUtil, float airUtil)\n{\n",
-         "void TFTView_320x240::updateMetrics(uint32_t nodeNum, uint32_t bat_level, float voltage, float chUtil, float airUtil)\n{\n    emoji_tools_record_metrics(chUtil, airUtil);\n", "replace")
+         "void TFTView_320x240::updateMetrics(uint32_t nodeNum, uint32_t bat_level, float voltage, float chUtil, float airUtil)\n{\n    if (nodeNum == ownNode)\n        emoji_tools_record_metrics(chUtil, airUtil);\n", "replace")
+
+    edit(tft, "void TFTView_320x240::updateLastHeard(uint32_t nodeNum)\n{\n",
+         "void TFTView_320x240::updateLastHeard(uint32_t nodeNum)\n{\n    emoji_tools_record_heard(nodeNum);\n", "replace")
 
     edit(tft, "void TFTView_320x240::updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr)\n{\n",
          "void TFTView_320x240::updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr)\n{\n    emoji_tools_record_signal(nodeNum, rssi, snr);\n", "replace")
@@ -885,8 +973,16 @@ extern "C" uint32_t emoji_find_node_by_name(const char *shortName, const char *l
     edit(tft, "void TFTView_320x240::addNode(uint32_t nodeNum, uint8_t ch, const char *userShort, const char *userLong, uint32_t lastHeard,\n                              eRole role, bool hasKey, bool unmessagable)\n{\n",
          "void TFTView_320x240::addNode(uint32_t nodeNum, uint8_t ch, const char *userShort, const char *userLong, uint32_t lastHeard,\n                              eRole role, bool hasKey, bool unmessagable)\n{\n    emoji_tools_record_node(nodeNum, userShort, userLong, lastHeard);\n", "replace")
 
-    # Auto-capture Wi-Fi into encrypted vault on save
-    edit(tft, "strcpy(THIS->db.config.network.wifi_psk, psk);\n", "strcpy(THIS->db.config.network.wifi_psk, psk);\n            emoji_wifi_vault_add(ssid, psk);\n")
+    # Auto-capture Wi-Fi into the vault on every save, also when the entered credentials equal the ones already in use
+    # (an earlier version of this patch put the call inside the "credentials changed" branch and duplicated the strcpy line)
+    _t, _crlf = read(tft)
+    _stale = ("strcpy(THIS->db.config.network.wifi_psk, psk);\n"
+              "strcpy(THIS->db.config.network.wifi_psk, psk);\n            emoji_wifi_vault_add(ssid, psk);\n")
+    if _stale in _t:
+        write(tft, _t.replace(_stale, "strcpy(THIS->db.config.network.wifi_psk, psk);\n", 1), _crlf)
+        print("Cleaned stale Wi-Fi vault patch in", tft)
+    edit(tft, '            lv_snprintf(buf, sizeof(buf), _("WiFi: %s"), ssid[0] ? ssid : _("<not set>"));\n',
+         "            emoji_wifi_vault_add(ssid, psk);\n", "before")
 
         # Log message to SD card if enabled
     edit(tft, "void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const char *msg, uint32_t &msgTime, bool restore)\n{\n",
@@ -1158,6 +1254,213 @@ void TFTView_320x240::attach_failed_message_badge(lv_obj_t *panel, lv_obj_t *tex
         }"""
     edit(tft, old_handle_loop, new_handle_loop, "replace")
 
+    # a delivery answer with request id 0 matched the newest received bubble (its panel has no request id) and framed it red
+    edit(tft, "        if (requestId == id) {\n            lv_obj_t *textLabel = panel->spec_attr->children[0];",
+         "        if (id != 0 && requestId == id) {\n            lv_obj_t *textLabel = panel->spec_attr->children[0];", "replace")
+
+
+def patch_key_nav(tft, UI):
+    # Boards used with keys or a joystick, no touch needed. Both fixes are for every build that uses the extras.
+
+    # 1. arrow navigation: a settings switch sits in its own row, so it is not a direct sibling of the dropdown or button above it.
+    #    The up/down step looked at direct siblings only and jumped over every such row. Look inside plain rows as well.
+    #    Applies to the joystick drivers (RiV_meshnode_s3_joystick, RiV_xiao-s3-deck and what is made from them), which
+    #    patch_joystick.py installs before this script runs.
+    enc = os.path.join(UI, "source", "input", "EncoderInputDriver.cpp")
+    if os.path.exists(enc) and "static lv_obj_t *joyListNeighbor(" in read(enc)[0]:
+        edit(enc, "static lv_obj_t *joyListNeighbor(",
+             "// the focusable object of a list entry: the entry itself, or the first one inside a plain row (not inside a nested list)\n"
+             "static lv_obj_t *rivJoyInRow(lv_obj_t *o, lv_group_t *g)\n"
+             "{\n"
+             "    if (o == joyMessageInput || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))\n"
+             "        return NULL;\n"
+             "    if (lv_obj_get_group(o) == g)\n"
+             "        return lv_obj_has_state(o, LV_STATE_DISABLED) ? NULL : o;\n"
+             "    if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE))\n"
+             "        return NULL;\n"
+             "    uint32_t n = lv_obj_get_child_count(o);\n"
+             "    for (uint32_t i = 0; i < n; i++) {\n"
+             "        lv_obj_t *r = rivJoyInRow(lv_obj_get_child(o, i), g);\n"
+             "        if (r)\n"
+             "            return r;\n"
+             "    }\n"
+             "    return NULL;\n"
+             "}\n\n", "before")
+        edit(enc,
+             "        if (c == f || c == joyMessageInput || lv_obj_get_group(c) != g || lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN) ||\n"
+             "            lv_obj_has_state(c, LV_STATE_DISABLED))\n"
+             "            continue;\n",
+             "        lv_obj_t *t = c == f ? NULL : rivJoyInRow(c, g);\n"
+             "        if (!t)\n"
+             "            continue;\n", "replace")
+        edit(enc,
+             "        if (dy < bestY) {\n            bestY = dy;\n            best = c;\n        }\n",
+             "        if (dy < bestY) {\n            bestY = dy;\n            best = t;\n        }\n", "replace")
+
+    # 3. Esc = back without saving: extras screens (Back), built-in dialogs (Cancel), chat, other pages (to Home)
+    if "RIV KEY NAV" not in read(tft)[0]:
+        block = read(os.path.join(HERE, "riv_nav_view.cpp.in"))[0]
+        edit(tft, "void TFTView_320x240::ui_set_active(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)\n{", block + "\n", "before")
+    edit(tft, "    lv_obj_add_event_cb(objects.obj2__ok_button_w, ui_event_ok, LV_EVENT_CLICKED, 0);\n",
+         "    rivStockCancel = []() -> bool {\n"
+         "        if (THIS->activeSettings == TFTView_320x240::eNone)\n"
+         "            return false;\n"
+         "        // the handler looks at which dialog is open, not at which button sent the event\n"
+         "        lv_async_call(rivNavClick, objects.obj2__cancel_button_w);\n"
+         "        return true;\n"
+         "    };\n", "before")
+
+    if os.path.exists(enc) and "static lv_obj_t *joyListNeighbor(" in read(enc)[0]:
+        # the keyboard of the Deck-style drivers: Esc goes to riv_nav_back first
+        pop = "        dkQTail = (dkQTail + 1) & 31;\n"
+        if pop in read(enc)[0] and "riv: Esc = back" not in read(enc)[0]:
+            edit(enc, pop,
+                 "        if (c == LV_KEY_ESC && riv_nav_back && riv_nav_back()) { // riv: Esc = back\n"
+                 "            data->state = LV_INDEV_STATE_RELEASED;\n"
+                 "            data->key = cur;\n"
+                 "            return;\n"
+                 "        }\n")
+            edit(enc, "static void dkKeypadRead(", 'extern "C" __attribute__((weak)) bool riv_nav_back(void);\n', "before")
+
+        # 4. up and down: stay inside the screen or dialog, stop at its ends, never put the highlight on something not shown
+        s_enc, crlf_enc = read(enc)
+        a = s_enc.find("        // LANDSCAPE: UP/DOWN STEP THROUGH THE GROUP")
+        b = s_enc.find("        // INSIDE THE CONTENT FIRST")
+        if a >= 0 and b > a:
+            s_enc = (s_enc[:a] +
+                     "        if (dir == JOY_UP || dir == JOY_DOWN) { // riv: clamped up and down\n"
+                     "            lv_obj_t *next = rivVertical(g, f, dir == JOY_DOWN);\n"
+                     "            if (rivScrollPage(f, next, dir == JOY_DOWN))\n"
+                     "                return;\n"
+                     "            // the bar only from a main page: behind a menu or dialog it is covered, though LVGL calls it visible\n"
+                     "            if (!next && dir == back && joyLastNav && lv_obj_is_visible(joyLastNav) &&\n"
+                     "                !(riv_top_panel && riv_top_panel()) && !(riv_nav_scope && riv_nav_scope(f)))\n"
+                     "                next = joyLastNav;\n"
+                     "            if (next)\n"
+                     "                lv_group_focus_obj(next);\n"
+                     "            return;\n"
+                     "        }\n" + s_enc[b:])
+            write(enc, s_enc, crlf_enc)
+            print("Patched clamped up/down", enc)
+        elif "riv: clamped up and down" not in s_enc:
+            MISSES.append("EncoderInputDriver.cpp: vertical navigation block")
+        # an open list: the arrows must move in it. In navigation mode the driver sent a turn, which moved the focus away
+        edit(enc, "    if (lv_obj_has_class(f, &lv_dropdown_class) && lv_dropdown_is_open(f)) {\n"
+                  "        data->enc_diff = (up || left) ? -1 : 1;\n",
+             "    if (lv_obj_has_class(f, &lv_dropdown_class) && lv_dropdown_is_open(f)) {\n"
+             "        uint32_t key = (up || left) ? LV_KEY_UP : LV_KEY_DOWN; // riv: move inside the open list\n"
+             "        lv_group_set_editing(g, true);\n"
+             "        lv_group_send_data(g, key);\n", "replace")
+        if "static lv_obj_t *rivVertical(" not in read(enc)[0]:
+            edit(enc, "static void joyNavigate(", read(os.path.join(HERE, "riv_nav_driver.cpp.in"))[0] + "\n", "before")
+        # the list follows the highlight (rivFollowFocus, riv_nav_driver.cpp.in)
+        if "rivFollowFocus();" not in read(enc)[0]:
+            sig = "static void dkKeypadRead(lv_indev_t *indev, lv_indev_data_t *data)\n{\n"
+            edit(enc, sig, sig + "    rivFollowFocus();\n", "replace")
+            edit(enc, sig, "static void rivFollowFocus(void);\n", "before")
+
+    # the packet sender of the controller is protected: a public door for voice packets only
+    edit(os.path.join(UI, "include", "graphics", "common", "ViewController.h"), "    virtual void sendHeartbeat(void);\n",
+         "    bool rivSendVoice(uint32_t to, uint8_t ch, uint8_t hopLimit, bool usePkc, const unsigned char *bytes, size_t len)\n"
+         "    {\n"
+         "        return send(to, ch, hopLimit, 0, meshtastic_PortNum_PRIVATE_APP, false, usePkc, bytes, len);\n"
+         "    }\n")
+    # 5. voice notes (Linux builds) and the short-screen layout of the built-in dialogs
+    if "RIV VOICE (inserted" not in read(tft)[0]:
+        voice = read(os.path.join(HERE, "riv_voice_view.cpp.in"))[0]
+        edit(tft, "void TFTView_320x240::ui_set_active(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)\n{", voice + "\n", "before")
+    edit(tft, "    lv_obj_add_event_cb(objects.obj2__ok_button_w, ui_event_ok, LV_EVENT_CLICKED, 0);\n",
+         "    rivShortDialogStart();\n"
+         "#if defined(ARCH_PORTDUINO)\n"
+         "    rivVoiceChat = [](uint32_t *to, uint8_t *ch) -> bool {\n"
+         "        if (THIS->activePanel != objects.messages_panel || !THIS->activeMsgContainer ||\n"
+         "            lv_obj_has_flag(objects.messages_panel, LV_OBJ_FLAG_HIDDEN))\n"
+         "            return false;\n"
+         "        uint32_t key = (unsigned long)THIS->activeMsgContainer->user_data;\n"
+         "        if (key < c_max_channels) {\n"
+         "            *to = UINT32_MAX;\n"
+         "            *ch = (uint8_t)key;\n"
+         "        } else {\n"
+         "            if (!THIS->nodes.count(key))\n"
+         "                return false;\n"
+         "            *to = key;\n"
+         "            *ch = (uint8_t)(unsigned long)THIS->nodes[key]->user_data;\n"
+         "        }\n"
+         "        return true;\n"
+         "    };\n"
+         "    rivVoiceRadio = [](uint32_t to, uint8_t ch, uint8_t, bool relay, const uint8_t *data, size_t len) {\n"
+         "        unsigned char bytes[meshtastic_Constants_DATA_PAYLOAD_LEN] = {0};\n"
+         "        memcpy(bytes, data, len);\n"
+         "        bool pkc = to != UINT32_MAX && THIS->nodes.count(to) &&\n"
+         "                   (unsigned long)THIS->nodes[to]->LV_OBJ_IDX(node_bat_idx)->user_data;\n"
+         "        uint8_t hops = relay ? THIS->db.config.lora.hop_limit : 0;\n"
+         "        THIS->controller->rivSendVoice(to, ch, hops, pkc, bytes, len);\n"
+         "    };\n"
+         "    lv_timer_create(rivVoiceTimer, 200, NULL);\n"
+         "#endif\n", "before")
+    if os.path.exists(enc) and "riv: Esc = back" in read(enc)[0] and "riv: voice keys" not in read(enc)[0]:
+        edit(enc, "        if (c == LV_KEY_ESC && riv_nav_back && riv_nav_back()) { // riv: Esc = back\n",
+             "        if (riv_voice_key && riv_voice_key(c)) { // riv: voice keys\n"
+             "            data->state = LV_INDEV_STATE_RELEASED;\n"
+             "            data->key = cur;\n"
+             "            return;\n"
+             "        }\n", "before")
+        edit(enc, "static void dkKeypadRead(", 'extern "C" __attribute__((weak)) bool riv_voice_key(uint32_t key);\n', "before")
+
+    # 2. joystick / key builds only (the same test as for the focus frame; touch builds keep the library behaviour): the
+    #    "New message" banner could only be tapped away. Esc, moving the focus off it and changing the page close it.
+    #    Enter on the banner still opens the message.
+    edit(tft, "    lv_obj_add_event_cb(objects.msg_popup_button, this->ui_event_MsgPopupButton, LV_EVENT_CLICKED, NULL);\n",
+         "#if defined(RIV_FOCUS_FRAME) || defined(INPUTDRIVER_ENCODER_TYPE) || defined(INPUTDRIVER_ENCODER_UP) || defined(INPUTDRIVER_ENCODER_BTN)\n"
+         "    lv_obj_add_event_cb(\n"
+         "        objects.msg_popup_button,\n"
+         "        [](lv_event_t *e) {\n"
+         "            lv_event_code_t code = lv_event_get_code(e);\n"
+         "            if (code == LV_EVENT_DEFOCUSED || (code == LV_EVENT_KEY && lv_event_get_key(e) == LV_KEY_ESC))\n"
+         "                lv_obj_add_flag(objects.msg_popup_panel, LV_OBJ_FLAG_HIDDEN); // riv: close the banner without touch\n"
+         "        },\n"
+         "        LV_EVENT_ALL, NULL);\n"
+         "#endif\n")
+    edit(tft, "void TFTView_320x240::ui_set_active(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)\n{\n",
+         "#if defined(RIV_FOCUS_FRAME) || defined(INPUTDRIVER_ENCODER_TYPE) || defined(INPUTDRIVER_ENCODER_UP) || defined(INPUTDRIVER_ENCODER_BTN)\n"
+         "    if (objects.msg_popup_panel)\n"
+         "        lv_obj_add_flag(objects.msg_popup_panel, LV_OBJ_FLAG_HIDDEN); // riv: a page change closes the banner\n"
+         "#endif\n")
+
+
+def patch_voice_lora(vc):
+    # Linux builds: a voice note of the Android fork arrives over LoRa as PRIVATE_APP packets starting with "MVX1". The player
+    # (a separate program) gets them as small files; it must not take packets from the node's phone API, the screen uses that.
+    code = (
+        '#if defined(ARCH_PORTDUINO)\n'
+        '#include <stdio.h>\n'
+        '#include <string.h>\n'
+        '#include <sys/stat.h>\n'
+        'static void rivVoiceSpool(const meshtastic_MeshPacket &p)\n'
+        '{\n'
+        '    if (p.decoded.portnum != meshtastic_PortNum_PRIVATE_APP || p.decoded.payload.size < 19 ||\n'
+        '        memcmp(p.decoded.payload.bytes, "MVX1", 4) != 0)\n'
+        '        return;\n'
+        '    mkdir("/tmp/riv_voice", 0700);\n'
+        '    static unsigned count = 0;\n'
+        '    char tmp[64], name[64];\n'
+        '    snprintf(tmp, sizeof(tmp), "/tmp/riv_voice/%08x-%u.tmp", (unsigned)p.id, ++count);\n'
+        '    snprintf(name, sizeof(name), "/tmp/riv_voice/%08x-%u.mvx", (unsigned)p.id, count);\n'
+        '    FILE *f = fopen(tmp, "wb");\n'
+        '    if (!f)\n'
+        '        return;\n'
+        '    uint32_t head[3] = {p.from, p.to, p.channel};\n'
+        '    fwrite(head, sizeof(head), 1, f);\n'
+        '    fwrite(p.decoded.payload.bytes, 1, p.decoded.payload.size, f);\n'
+        '    fclose(f);\n'
+        '    rename(tmp, name);\n'
+        '}\n'
+        '#endif\n\n'
+    )
+    edit(vc, "bool ViewController::packetReceived(const meshtastic_MeshPacket &p)\n{", code, "before")
+    edit(vc, '    ILOG_DEBUG("received packet from 0x%08x, id=0x%08x, portnum=%u", p.from, p.id, p.decoded.portnum);\n',
+         '#if defined(ARCH_PORTDUINO)\n    rivVoiceSpool(p);\n#endif\n')
+
 
 def main():
     dst = os.path.join(UI, "source", "graphics", "common")
@@ -1184,11 +1487,134 @@ def main():
         copy("ISpiLock.h.in", os.path.join(UI, "include", "util"), "ISpiLock.h")
         copy("ISpiLock.cpp.in", os.path.join(UI, "source", "util"), "ISpiLock.cpp")
 
+    # live screen orientation, portrait or landscape (feature "rotate", set in Advanced settings): the portrait layout is the build's
+    # layout and its create function registers every object; riv_layout_gen.py turns the geometry of both generated layouts into
+    # riv_apply_layout(), which moves the registered objects when the orientation changes. The display driver turns the panel and the
+    # touch, TFTView re-applies its size adjustments.
+    if "rotate" in feat:
+        gen_p = os.path.join(UI, "generated", "ui_240x320")
+        gen_l = os.path.join(UI, "generated", "ui_320x240")
+        scr_p = os.path.join(gen_p, "screens.c")
+        scr_l = os.path.join(gen_l, "screens.c")
+        ui_c = os.path.join(gen_p, "ui.c")
+        if os.path.isdir(gen_p) and os.path.exists(scr_l) and os.path.exists(scr_p) and os.path.exists(ui_c):
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("riv_layout_gen", os.path.join(HERE, "riv_layout_gen.py"))
+            gen = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(gen)
+            old_land = os.path.join(gen_p, "screens_land.c")
+            if os.path.exists(old_land):
+                os.remove(old_land)
+            sp, crlf_p = read(scr_p)
+            sl = read(scr_l)[0]
+            try:
+                c_txt, patched, stats = gen.generate(sp, sl)
+            except Exception as ex:
+                print("MUI-EXTRAS WARNING: rotate layout not generated:", ex)
+                MISSES.append("rotate: layout")
+            else:
+                write(scr_p, patched, crlf_p)
+                lay_c = os.path.join(gen_p, "riv_layout.c")
+                if not os.path.exists(lay_c) or read(lay_c)[0] != c_txt:
+                    write(lay_c, c_txt, False)
+                    print("Generated", lay_c, stats)
+                # ui_init: normalise what earlier builds put there, then add the orientation hooks once
+                ui_s, crlf_u = read(ui_c)
+                ui_n = re.sub(r"extern int riv_landscape\(void\);\n(extern void (create_screen_main_screen_land\(void\)|riv_apply_layout\(int land\));\n)?\n?", "", ui_s)
+                ui_n = ui_n.replace("    if (riv_landscape())\n        create_screen_main_screen_land();\n    else\n        create_screen_main_screen();\n",
+                                    "    create_screen_main_screen();\n")
+                ui_n = ui_n.replace("    if (riv_landscape())\n        riv_apply_layout(1);\n", "")
+                ui_n = ui_n.replace("void ui_init() {\n", "extern int riv_landscape(void);\nextern void riv_apply_layout(int land);\n\nvoid ui_init() {\n", 1)
+                ui_n = ui_n.replace("    create_screen_main_screen();\n    create_screen_lock_screen();\n",
+                                    "    create_screen_main_screen();\n    if (riv_landscape())\n        riv_apply_layout(1);\n    create_screen_lock_screen();\n", 1)
+                if ui_n != ui_s:
+                    write(ui_c, ui_n, crlf_u)
+                    print("Patched", ui_c)
+                # display driver and view
+                disp_h = os.path.join(UI, "include", "graphics", "driver", "DisplayDriver.h")
+                lgfxd = os.path.join(UI, "include", "graphics", "driver", "LGFXDriver.h")
+                tft_h2 = os.path.join(UI, "include", "graphics", "view", "TFT", "TFTView_320x240.h")
+                edit(disp_h, "    virtual void setScreenTimeout(uint16_t timeout) {}\n", "    virtual void rivSetOrientation(bool land) {}\n", "after")
+                # the declaration used to be put inside an unrelated #ifdef: take that copy out, then add it at file level
+                lg_s, crlf_g = read(lgfxd)
+                stray = '#ifdef RIV_ROTATE\nextern "C" int riv_landscape(void);\n#endif\n#ifndef LGFX_BUFFER_LINES\n'
+                if stray in lg_s:
+                    write(lgfxd, lg_s.replace(stray, "#ifndef LGFX_BUFFER_LINES\n", 1), crlf_g)
+                edit(lgfxd, "constexpr uint32_t defaultLongPressTime", '#ifdef RIV_ROTATE\nextern "C" int riv_landscape(void);\n#endif\n\n', "before")
+                # earlier runs may have added the method more than once or in an older form: remove every copy, the edit below adds one
+                lg_c, crlf_c = read(lgfxd)
+                lg_n = re.sub(r"#ifdef RIV_ROTATE\n    void rivSetOrientation\(bool land\) override\n    \{\n.*?\n    \}\n#endif\n", "", lg_c, flags=re.S)
+                if lg_n != lg_c:
+                    write(lgfxd, lg_n, crlf_c)
+                edit(lgfxd, "    void setScreenTimeout(uint16_t timeout) override { screenTimeout = timeout * 1000; };\n",
+                     "#ifdef RIV_ROTATE\n    void rivSetOrientation(bool land) override\n    {\n        lgfx->rivApplyOrientation(land);\n"
+                     "        ILOG_DEBUG(\"RIV orientation %s\", land ? \"landscape\" : \"portrait\");\n"
+                     "        lv_display_set_resolution(this->display, lgfx->screenWidth, lgfx->screenHeight);\n    }\n#endif\n", "after")
+                edit(lgfxd, "    init_lgfx();\n    TFTDriver<LGFX>::init(gui);\n",
+                     "#ifdef RIV_ROTATE\n    if (riv_landscape())\n        lgfx->rivApplyOrientation(true);\n#endif\n", "after")
+                # touch and canvas sizes in the log while the orientation work is being checked
+                edit(lgfxd, "        count = lgfx->getTouch(tp, maxPoints);\n    }\n",
+                     "#ifdef RIV_ROTATE\n    {\n        static uint32_t riv_lastLog = 0;\n        if (count && millis() - riv_lastLog > 250) {\n"
+                     "            riv_lastLog = millis();\n"
+                     "            ILOG_DEBUG(\"RIV touch %d/%d lgfx %dx%d lv %dx%d\", (int)tp[0].x, (int)tp[0].y, (int)lgfx->width(), (int)lgfx->height(),\n"
+                     "                       (int)lv_display_get_horizontal_resolution(lv_display_get_default()),\n"
+                     "                       (int)lv_display_get_vertical_resolution(lv_display_get_default()));\n"
+                     "        }\n    }\n#endif\n", "after")
+                # same touch log for the plain (non gesture) touch read, and one line when the orientation changes
+                edit(lgfxd, "        touched = lgfx->getTouch(&touchX, &touchY);\n    }\n",
+                     "#ifdef RIV_ROTATE\n    {\n        static uint32_t riv_lastLog2 = 0;\n        if (touched && millis() - riv_lastLog2 > 250) {\n"
+                     "            riv_lastLog2 = millis();\n"
+                     "            ILOG_DEBUG(\"RIV touch %d/%d lgfx %dx%d lv %dx%d\", (int)touchX, (int)touchY, (int)lgfx->width(), (int)lgfx->height(),\n"
+                     "                       (int)lv_display_get_horizontal_resolution(lv_display_get_default()),\n"
+                     "                       (int)lv_display_get_vertical_resolution(lv_display_get_default()));\n"
+                     "        }\n    }\n#endif\n", "after")
+                # landscape touch: with the panel turned, the driver's own touch rotation gave a mirrored, squeezed mapping. The four corners were
+                # measured and checked on the board, the read coordinates are turned here: x = (W - H) + y_read, y = (W - 1) - x_read.
+                # (an earlier form of this block is removed first, the edit below adds the current one)
+                lg_t, crlf_t = read(lgfxd)
+                lg_t2 = re.sub(r"#if defined\(RIV_ROTATE\) && defined\(RIV_LAND_TOUCH_FIX\)\n.*?\n#endif\n", "", lg_t, flags=re.S)
+                if lg_t2 != lg_t:
+                    write(lgfxd, lg_t2, crlf_t)
+                edit(lgfxd, "    static bool touchWakeArmed = false;\n    if (!touched) {\n",
+                     "#if defined(RIV_ROTATE) && defined(RIV_LAND_TOUCH_FIX)\n    if (touched && riv_landscape()) {\n"
+                     "        int rx = (int)(int16_t)touchX, ry = (int)(int16_t)touchY;\n"
+                     "        int nx = (int)lgfx->screenWidth - (int)lgfx->screenHeight + ry, ny = (int)lgfx->screenWidth - 1 - rx;\n"
+                     "        if (nx < 0) nx = 0;\n        if (ny < 0) ny = 0;\n"
+                     "        if (nx > (int)lgfx->screenWidth - 1) nx = (int)lgfx->screenWidth - 1;\n"
+                     "        if (ny > (int)lgfx->screenHeight - 1) ny = (int)lgfx->screenHeight - 1;\n"
+                     "        touchX = (uint16_t)nx;\n        touchY = (uint16_t)ny;\n    }\n#endif\n", "before")
+                edit(tft_h2, "    virtual void apply_hotfix(void);\n", "public:\n    void rivSetOrientation(bool land);\nprotected:\n", "after")
+                edit(tft, "void TFTView_320x240::apply_hotfix(void)\n{\n",
+                     'extern "C" void riv_apply_layout(int land);\n\n'
+                     "// turn the screen between portrait and landscape without a restart\n"
+                     "void TFTView_320x240::rivSetOrientation(bool land)\n{\n"
+                     "    resetKeyboardSlide();\n"
+                     "    displaydriver->rivSetOrientation(land);\n"
+                     "    riv_apply_layout(land ? 1 : 0);\n"
+                     "    apply_hotfix();\n"
+                     "    lv_obj_update_layout(objects.main_screen);\n"
+                     "    lv_obj_invalidate(objects.main_screen);\n"
+                     "}\n\n", "before")
+
     # keyboard height and the gap it leaves above the message box
     if "keyboard" in feat and kb_pct:
-        for def_pct in ("45", "34"):
+        # an earlier build may have patched another percentage already, so every value found in the library is an anchor too
+        s_kb, _ = read(tft)
+        seen_pct = set(re.findall(r"lv_obj_set_size\(objects\.keyboard, LV_PCT\(100\), LV_PCT\((\d+)\)\);", s_kb))
+        for def_pct in sorted(seen_pct or {"45", "34"}):
             edit(tft, "lv_obj_set_size(objects.keyboard, LV_PCT(100), LV_PCT(%s));" % def_pct,
                  "lv_obj_set_size(objects.keyboard, LV_PCT(100), LV_PCT(%s));" % kb_pct, "replace")
+        # the stock code only sizes the keyboard on screens 480 high or more, a 320 high screen keeps the 50 % of the generated
+        # layout, so the setting did nothing there: size it for every screen
+        s_k, crlf_k = read(tft)
+        kb_marker = "    // riv keyboard height\n"
+        kb_line = kb_marker + "    lv_obj_set_size(objects.keyboard, LV_PCT(100), LV_PCT(%s));\n" % kb_pct
+        kb_old = re.search(re.escape(kb_marker) + r"    lv_obj_set_size\(objects\.keyboard, LV_PCT\(100\), LV_PCT\(\d+\)\);\n", s_k)
+        if kb_old:
+            if kb_old.group(0) != kb_line:
+                write(tft, s_k.replace(kb_old.group(0), kb_line, 1), crlf_k)
+        else:
+            edit(tft, "    // fix size for 480 pixel height displays\n", kb_line, "before")
         strip_extra = (" + emoji_strip_height()" if "compose" in feat else "")
         s_tft, _ = read(tft)
         if "kbdPanelBaseY" in s_tft:
@@ -1273,10 +1699,34 @@ def main():
         copy("emoji_names.inc", dst)
     if "chat" in feat:
         copy("emoji_bubbles.cpp.in", dst)
+        # pinned chats (max 5), unread and total counts on the chat buttons
+        copy("emoji_chatlist.cpp.in", dst)
+        # the bot chat is recognised when its first message is built, not only while it is open
+        tft_decl += 'extern "C" void emoji_chat_hint(lv_obj_t *, const char *, const char *);\n'
+        edit(tft, "    newMessage(from, container, ch, buf);\n",
+             "    if (to != UINT32_MAX) {\n        auto itn = nodes.find(from);\n        if (itn != nodes.end())\n            emoji_chat_hint(container, lv_label_get_text(itn->second->LV_OBJ_IDX(node_lbs_idx)), lv_label_get_text(itn->second->LV_OBJ_IDX(node_lbl_idx)));\n    }\n", "before")
+        # @mention suggestions: the lookup was declared but never given the node list
+        tft_decl += 'extern "C" void emoji_mention_host(void (*)(const char *, void (*)(const char *, const char *, uint32_t)));\n'
+        edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n", MENTION_LAMBDA, "before")
+        tft_decl += ('extern "C" void emoji_chat_decorate(lv_obj_t *, lv_obj_t *, uint32_t);\n'
+                     'extern "C" void emoji_chat_count(uint32_t, bool, lv_obj_t *);\n'
+                     'extern "C" void emoji_chat_seen(uint32_t, lv_obj_t *);\n')
+        edit(tft, "    lv_obj_add_event_cb(chatDelBtn, ui_event_ChatDelButton, LV_EVENT_CLICKED, (void *)index);\n",
+             "    emoji_chat_decorate(chatBtn, chatDelBtn, index);\n")
+        edit(tft, "    newMessage(from, container, ch, buf);\n",
+             "    {\n        uint32_t ci = (to == UINT32_MAX || from == 0) ? ch : from;\n        auto itc = chats.find(ci);\n        emoji_chat_count(ci, !restore && (container != activeMsgContainer || activePanel != objects.messages_panel), itc != chats.end() ? itc->second : nullptr);\n    }\n")
+        edit(tft, "void TFTView_320x240::showMessages(uint8_t ch)\n{\n",
+             "    { auto itc = chats.find(ch); emoji_chat_seen(ch, itc != chats.end() ? itc->second : nullptr); }\n")
+        edit(tft, "void TFTView_320x240::showMessages(uint32_t nodeNum)\n{\n",
+             "    { auto itc = chats.find(nodeNum); emoji_chat_seen(nodeNum, itc != chats.end() ? itc->second : nullptr); }\n")
         if "meshbot" in feat:
             # B-48 / RiV-meshBot chat: white background with the bot logo and solid bubbles
             copy("meshbot_bg.cpp.in", dst)
             copy("meshbot_logo.inc", dst)
+            stale = os.path.join(dst, "emoji_bot_stub.cpp")
+            if os.path.exists(stale):
+                try: os.remove(stale)
+                except: pass
             tft_decl += ('extern "C" void emoji_wifi_vault_add(const char *, const char *);\n'
 'extern "C" void emoji_mention_host(void (*)(const char *, void (*)(const char *, const char *, uint32_t)));\n'
                          'extern "C" void emoji_chat_style(lv_obj_t *, const char *, const char *);\n'
@@ -1289,6 +1739,10 @@ def main():
             edit(tft, group, "    emoji_chat_style(nullptr, nullptr, nullptr);\n")
         else:
             copy("bot_stub.cpp.in", dst, "emoji_bot_stub.cpp")
+            stale = os.path.join(dst, "meshbot_bg.cpp")
+            if os.path.exists(stale):
+                try: os.remove(stale)
+                except: pass
         old_adv = os.path.join(dst, "emoji_advanced.cpp")
         if os.path.exists(old_adv):
             try: os.remove(old_adv)
@@ -1349,6 +1803,99 @@ def main():
              "    emoji_bubble_register(msgLabel, 0);\n", "replace")
         edit(tft, "    // place message into container\n    newMessage(from, container, ch, buf);\n",
              "    // place message into container\n    emoji_chip_expect(to == UINT32_MAX);\n    newMessage(from, container, ch, buf);\n", "replace")
+        # the same call with the chat hint block in between (the hint patch runs first on a library that was patched before)
+        edit(tft, "    newMessage(from, container, ch, buf);\n    {\n        uint32_t ci = (to == UINT32_MAX || from == 0) ? ch : from;\n",
+             "    emoji_chip_expect(to == UINT32_MAX);\n", "before")
+        # the group bubbles redraw their name line: the view lends its node list for the names, and tells when a node is added
+        edit(tft, 'extern "C" void emoji_chip_expect(bool);\n',
+             'extern "C" void emoji_names_host(bool (*)(uint32_t, char *, size_t, char *, size_t));\n'
+             'extern "C" void emoji_names_node_changed(uint32_t) __attribute__((weak));\n', "after")
+        edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n",
+             "    emoji_names_host([](uint32_t num, char *s, size_t sn, char *l, size_t lnn) -> bool {\n"
+             "        auto it = THIS->nodes.find(num);\n"
+             "        if (it == THIS->nodes.end() || !it->second)\n"
+             "            return false;\n"
+             "        const char *ud = (const char *)&(it->second->LV_OBJ_IDX(node_lbs_idx)->user_data);\n"
+             "        size_t k = 0;\n"
+             "        for (; k < 4 && k + 1 < sn && ud[k]; k++)\n"
+             "            s[k] = ud[k];\n"
+             "        s[k] = 0;\n"
+             "        const char *ll = lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx));\n"
+             "        snprintf(l, lnn, \"%s\", ll ? ll : \"\");\n"
+             "        return true;\n"
+             "    });\n", "before")
+        edit(tft, "    emoji_tools_record_node(nodeNum, userShort, userLong, lastHeard);\n",
+             "    if (emoji_names_node_changed)\n        emoji_names_node_changed(nodeNum);\n", "after")
+        # the chat names setting covers every chat: direct messages get the sender's name in front like group messages, the view
+        # tells the bubble code how long that name is, the chat list and the chat title follow the mode too
+        edit(tft, 'extern "C" void emoji_chip_expect(bool);\n',
+             'extern "C" void emoji_chip_name_len(int);\n'
+             'extern "C" void emoji_names_format(char *, size_t, const char *, const char *);\n'
+             'extern "C" void emoji_names_chats_host(void (*)(void));\n', "after")
+        edit(tft, "    int pos = 0;\n    char buf[284]; // 237 + 4 + 40 + 2 + 1\n",
+             "    int pos = 0;\n    char buf[284]; // 237 + 4 + 40 + 2 + 1\n    int rivNameLen = -1; // length of the sender's name at the start of buf\n", "replace")
+        edit(tft, "        buf[pos++] = ' ';\n        container = channelGroup[ch];\n",
+             "        buf[pos++] = ' ';\n        rivNameLen = pos - 1;\n        container = channelGroup[ch];\n", "replace")
+        edit(tft, "    } else { // message for us\n        container = messages[from];\n    }\n",
+             "    } else { // message for us\n"
+             "        // the sender's name first, as in a group chat, so the chat names setting covers direct chats too\n"
+             "        if (from != ownNode) {\n"
+             "            auto itd = nodes.find(from);\n"
+             "            if (itd == nodes.end()) {\n"
+             "                pos += sprintf(buf, \"%04x \", from & 0xffff);\n"
+             "            } else {\n"
+             "                char *ud = (char *)&(itd->second->LV_OBJ_IDX(node_lbs_idx)->user_data);\n"
+             "                const char *ln = lv_label_get_text(itd->second->LV_OBJ_IDX(node_lbl_idx));\n"
+             "                if (emoji_long_names() && ln && ln[0]) {\n"
+             "                    while (pos < 18 && ln[pos] != 0) {\n"
+             "                        buf[pos] = ln[pos];\n"
+             "                        pos++;\n"
+             "                    }\n"
+             "                    while (pos > 0 && ln[pos] != 0 && ((unsigned char)ln[pos] & 0xC0) == 0x80)\n"
+             "                        pos--;\n"
+             "                } else {\n"
+             "                    while (pos < 4 && ud[pos] != 0) {\n"
+             "                        buf[pos] = ud[pos];\n"
+             "                        pos++;\n"
+             "                    }\n"
+             "                }\n"
+             "                buf[pos++] = ' ';\n"
+             "            }\n"
+             "            rivNameLen = pos - 1;\n"
+             "        }\n"
+             "        container = messages[from];\n"
+             "    }\n", "replace")
+        # after the older group-only call, which stays so that its own edit keeps finding itself on the next build
+        edit(tft, "    emoji_chip_expect(to == UINT32_MAX);\n",
+             "    emoji_chip_expect(rivNameLen > 0);\n    emoji_chip_name_len(rivNameLen);\n", "after")
+        edit(tft, "            sprintf(buf, \"%s: %s\", lv_label_get_text(it->second->LV_OBJ_IDX(node_lbs_idx)),\n"
+                  "                    lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx)));\n",
+             "            emoji_names_format(buf, sizeof(buf), lv_label_get_text(it->second->LV_OBJ_IDX(node_lbs_idx)),\n"
+             "                               lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx)));\n", "replace")
+        edit(tft, "        lv_label_set_text(objects.top_messages_node_label, lv_label_get_text(p->LV_OBJ_IDX(node_lbl_idx)));\n",
+             "        {\n"
+             "            char rivTitle[64];\n"
+             "            emoji_names_format(rivTitle, sizeof(rivTitle), lv_label_get_text(p->LV_OBJ_IDX(node_lbs_idx)),\n"
+             "                               lv_label_get_text(p->LV_OBJ_IDX(node_lbl_idx)));\n"
+             "            lv_label_set_text(objects.top_messages_node_label, rivTitle);\n"
+             "        }\n", "replace")
+        edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n",
+             "    emoji_names_chats_host([]() {\n"
+             "        for (auto &kv : THIS->chats) {\n"
+             "            if (kv.first < 256 || !kv.second)\n"
+             "                continue; // channels are keyed by their index, direct chats by the node number\n"
+             "            auto it = THIS->nodes.find(kv.first);\n"
+             "            if (it == THIS->nodes.end() || !it->second)\n"
+             "                continue;\n"
+             "            lv_obj_t *lbl = lv_obj_get_child(kv.second, 0);\n"
+             "            if (!lbl)\n"
+             "                continue;\n"
+             "            char b[64];\n"
+             "            emoji_names_format(b, sizeof(b), lv_label_get_text(it->second->LV_OBJ_IDX(node_lbs_idx)),\n"
+             "                               lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx)));\n"
+             "            lv_label_set_text(lbl, b);\n"
+             "        }\n"
+             "    });\n", "before")
         # group bubbles show the long name when the setting is on
         names_old = ("            char *userData = (char *)&(nodes[from]->LV_OBJ_IDX(node_lbs_idx)->user_data);\n"
                      "            while (pos < 4 && userData[pos] != 0) {\n"
@@ -1407,6 +1954,8 @@ def main():
                     "        log.write(LogMessageEnv(p.from, p.to, p.channel, time, LogMessage::eDefault, false, quotedLen,\n"
                     "                                (const uint8_t *)quoted));\n")
         edit(vc, recv_old, recv_new, "replace")
+        edit(vc, "        emoji_record_hops(pHops, p.via_mqtt);\n        view->newMessage(p.from, p.to, p.channel, quoted, time);\n",
+             "        emoji_record_rx_stats(pHops, p.via_mqtt, p.rx_snr, p.rx_rssi);\n        view->newMessage(p.from, p.to, p.channel, quoted, time);\n", "replace")
         edit(vc, "                .want_response = wantRsp}, // FIXME: traceRoute, requestPosition, remote config: true\n",
              "                .want_response = wantRsp,\n"
              "                .reply_id = emoji_send_reply_id(),\n"
@@ -1470,11 +2019,68 @@ def main():
         edit(themes_cpp, "#define THEME(COLOR) (themeColor[COLOR][theme])\n",
              '#include "themes_extra.inc"\n'
              "#define THEME(COLOR) (theme < 2 ? themeColor[COLOR][theme] : themeXform(themeColor[COLOR][0], (int)theme))\n", "replace")
-        edit(themes_cpp, "switch (theme) {", "switch (theme < 2 ? theme : eDark) {", "replace")
+        edit(themes_cpp, "switch (theme) {", "switch (theme < 2 ? theme : (themeIsLight((int)theme) ? eLight : eDark)) {", "replace")
         edit(os.path.join(UI, "include", "graphics", "view", "TFT", "Themes.h"),
-             "enum Theme { eDark, eLight, eRed };", "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple };", "replace")
+             "enum Theme { eDark, eLight, eRed };",
+             "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple, ePaper, eSky, eMidnight, eTerminal, eNord, eSakura, eHighContrast };", "replace")
         for d in ("ui_320x240", "ui_240x320"):
-            edit(os.path.join(UI, "generated", d, "screens.c"), r'_("Dark\nLight")', r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple")', "replace")
+            edit(os.path.join(UI, "generated", d, "screens.c"), r'_("Dark\nLight")',
+                 r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple\nPaper\nSky\nMidnight\nTerminal\nNord\nSakura\nHigh contrast")', "replace")
+
+        # themes 7 to 13 (Paper, Sky, Midnight, Terminal, Nord, Sakura, High contrast) have a palette of their own
+        edit(themes_cpp, "#define THEME(COLOR) (theme < 2 ? themeColor[COLOR][theme] : themeXform(themeColor[COLOR][0], (int)theme))\n",
+             "#define THEME(COLOR) (theme < 2 ? themeColor[COLOR][theme] : (theme < 7 ? themeXform(themeColor[COLOR][0], (int)theme) : themeNew(COLOR, (int)theme)))\n", "replace")
+        edit(os.path.join(UI, "include", "graphics", "view", "TFT", "Themes.h"),
+             "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple };",
+             "enum Theme { eDark, eLight, eRed, eOled, eOcean, eAmber, ePurple, ePaper, eSky, eMidnight, eTerminal, eNord, eSakura, eHighContrast };", "replace")
+        for d in ("ui_320x240", "ui_240x320"):
+            edit(os.path.join(UI, "generated", d, "screens.c"), r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple")',
+                 r'_("Dark\nLight\nRed\nOLED\nOcean\nAmber\nPurple\nPaper\nSky\nMidnight\nTerminal\nNord\nSakura\nHigh contrast")', "replace")
+        # the icon and label recolouring chose its colours with switch (theme) and left them unset for every theme past Light: the
+        # extra themes use the Light colours when their background is light and the Dark colours otherwise
+        if os.path.exists(themes_cpp):
+            ts, tcrlf = read(themes_cpp)
+            tn = ts
+            for a in ("switch (theme) {", "switch (theme < 2 ? theme : eDark) {"):
+                tn = tn.replace(a, "switch (theme < 2 ? theme : (themeIsLight((int)theme) ? eLight : eDark)) {")
+            if tn != ts:
+                write(themes_cpp, tn, tcrlf)
+                print("Patched", themes_cpp)
+
+    # Bahasa Indonesia (feature "indonesian"): a language pack for lv_i18n (lang_id.py) and an entry at the end of the language list
+    if "indonesian" in feat:
+        import importlib.util
+        import re as _re
+        spec = importlib.util.spec_from_file_location("riv_lang_id", os.path.join(HERE, "lang_id.py"))
+        lid = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lid)
+        i18n_c = os.path.join(UI, "locale", "lv_i18n.c")
+        if os.path.exists(i18n_c):
+            s18, c18 = read(i18n_c)
+            if "id_lang" not in s18:
+                mde = _re.search(r"static const lv_i18n_phrase_t de_singulars\[\] = \{(.*?)\n\};", s18, _re.S)
+                pairs = _re.findall(r'\{"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\}', mde.group(1)) if mde else []
+                packanchor = "const lv_i18n_language_pack_t lv_i18n_language_pack[] = {"
+                if pairs and packanchor in s18 and "&zh_cn_lang," in s18:
+                    s18 = s18.replace(packanchor, lid.c_block([k for k, v in pairs]) + "\n" + packanchor, 1)
+                    s18 = s18.replace("&zh_cn_lang,", "&zh_cn_lang, &id_lang,", 1)
+                    write(i18n_c, s18, c18)
+                    print("Patched", i18n_c)
+                else:
+                    print("MUI-EXTRAS WARNING: language pack anchor not found in lv_i18n.c")
+                    MISSES.append("lv_i18n.c: indonesian")
+        for d in ("ui_320x240", "ui_240x320"):
+            edit(os.path.join(UI, "generated", d, "screens.c"), r'Svenska\nTürkçe\nУкраїнська"',
+                 r'Svenska\nTürkçe\nУкраїнська\nBahasa Indonesia"', "replace")
+        edit(tft, "uint32_t TFTView_320x240::language2val(meshtastic_Language lang)\n{",
+             "#ifndef meshtastic_Language_INDONESIAN\n#define meshtastic_Language_INDONESIAN ((meshtastic_Language)22) // not in the protobuf, kept in the config as a number\n#endif\n"
+             "uint32_t TFTView_320x240::language2val(meshtastic_Language lang)\n{", "replace")
+        edit(tft, "    case meshtastic_Language_SIMPLIFIED_CHINESE:\n        return 20;\n    case meshtastic_Language_TRADITIONAL_CHINESE:\n        return 21;\n",
+             "    case meshtastic_Language_INDONESIAN:\n        return 20;\n    case meshtastic_Language_SIMPLIFIED_CHINESE:\n        return 23;\n    case meshtastic_Language_TRADITIONAL_CHINESE:\n        return 24;\n", "replace")
+        edit(tft, "    case 20:\n        return meshtastic_Language_SIMPLIFIED_CHINESE;\n    case 21:\n        return meshtastic_Language_TRADITIONAL_CHINESE;\n",
+             "    case 20:\n        return meshtastic_Language_INDONESIAN;\n    case 23:\n        return meshtastic_Language_SIMPLIFIED_CHINESE;\n    case 24:\n        return meshtastic_Language_TRADITIONAL_CHINESE;\n", "replace")
+        edit(tft, '    default:\n        ILOG_WARN("Language %d not implemented", lang);',
+             '    case meshtastic_Language_INDONESIAN:\n        lv_i18n_set_locale("id");\n        locale = "id_ID.UTF-8";\n        break;\n', "before")
 
     if "compose" in feat:
         themes_cpp2 = os.path.join(UI, "source", "graphics", "TFT", "Themes.cpp")
@@ -1508,11 +2114,60 @@ def main():
                      'extern "C" void emoji_settings_channels(void *(*)(int), void (*)(int), int (*)(void));\n'
                      'extern "C" void emoji_tools_extras_init(lv_obj_t *, lv_obj_t *, lv_obj_t *, void (*)(lv_obj_t *));\n'
                      'extern "C" void emoji_tools_record_pos(uint32_t, int32_t, int32_t, int32_t, bool);\n'
+                     'extern "C" void emoji_tools_record_sats(uint32_t);\n'
                      'extern "C" void emoji_tools_record_node(uint32_t, const char *, const char *, uint32_t);\n'
                      'extern "C" void emoji_tools_record_signal(uint32_t, int32_t, float);\n'
+                     'extern "C" void emoji_tools_record_heard(uint32_t);\n'
                      'extern "C" void emoji_tools_record_metrics(float, float);\n'
                      'extern "C" void emoji_tools_record_packet(bool, bool);\n'
                      'extern "C" void emoji_tools_theme(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);\n')
+        if "rotate" in feat:
+            tft_decl += 'extern "C" void emoji_rotate_host(void (*)(bool));\n'
+            edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n",
+                 "    emoji_rotate_host([](bool land) { THIS->rivSetOrientation(land); });\n", "before")
+        # the tune saved in the ringtone composer shows up as "Composer" in the original Message alert selector
+        tft_decl += ('extern "C" bool emoji_ring_custom_get(void);\n'
+                     'extern "C" void emoji_ring_custom_set(bool);\n'
+                     'extern "C" const char *emoji_ring_custom_text(void);\n')
+        # the tunes of My tunes (MAS TAB) come after the stock ringtones, one entry each; other boards keep the single "Composer"
+        edit(tft, 'extern "C" const char *emoji_ring_custom_text(void);\n',
+             'extern "C" void emoji_ring_custom_options(lv_obj_t *, int);\n'
+             'extern "C" int emoji_ring_custom_index(void);\n'
+             'extern "C" void emoji_ring_custom_pick(int);\n', "after")
+        # a library patched by an earlier build has the single "Composer" entry: turn it into the list first
+        edit(tft, "        if (lv_dropdown_get_option_count(objects.settings_ringtone_dropdown) < (uint32_t)numRingtones)\n"
+                  '            lv_dropdown_add_option(objects.settings_ringtone_dropdown, "Composer", numRingtones);\n'
+                  "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown,\n"
+                  "                                 emoji_ring_custom_get() ? numRingtones - 1 : THIS->db.uiConfig.ring_tone_id - 1);\n",
+             "        emoji_ring_custom_options(objects.settings_ringtone_dropdown, numRingtones);\n"
+             "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown,\n"
+             "                                 emoji_ring_custom_get() ? numRingtones - 1 + emoji_ring_custom_index() : THIS->db.uiConfig.ring_tone_id - 1);\n", "replace")
+        edit(tft, "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown, THIS->db.uiConfig.ring_tone_id - 1);\n",
+             "        emoji_ring_custom_options(objects.settings_ringtone_dropdown, numRingtones);\n"
+             "        lv_dropdown_set_selected(objects.settings_ringtone_dropdown,\n"
+             "                                 emoji_ring_custom_get() ? numRingtones - 1 + emoji_ring_custom_index() : THIS->db.uiConfig.ring_tone_id - 1);\n", "replace")
+        edit(tft, "            THIS->controller->sendConfig(ringtone[silent ? 0 : tone].rtttl, THIS->ownNode);\n            THIS->db.uiConfig.ring_tone_id = tone;\n",
+             "            bool custom = tone >= numRingtones;\n"
+             "            if (!silent)\n"
+             "                emoji_ring_custom_set(custom);\n"
+             "            if (custom && !silent && emoji_ring_custom_text()[0]) {\n"
+             "                char customTune[231];\n"
+             "                strncpy(customTune, emoji_ring_custom_text(), sizeof(customTune) - 1);\n"
+             "                customTune[sizeof(customTune) - 1] = 0;\n"
+             "                THIS->controller->sendConfig(customTune, THIS->ownNode);\n"
+             "            } else {\n"
+             "                THIS->controller->sendConfig(ringtone[silent ? 0 : (custom ? THIS->db.uiConfig.ring_tone_id : tone)].rtttl,\n"
+             "                                             THIS->ownNode);\n"
+             "            }\n"
+             "            if (!custom)\n"
+             "                THIS->db.uiConfig.ring_tone_id = tone;\n", "replace")
+        # the entry picked after the stock ringtones says which of My tunes becomes the alert tune
+        edit(tft, "            bool custom = tone >= numRingtones;\n",
+             "            if (custom)\n                emoji_ring_custom_pick(tone - numRingtones);\n", "after")
+        # the on-screen keyboard can be switched off in Advanced settings (a board with real keys)
+        tft_decl += 'extern "C" bool emoji_osk_enabled(void);\n'
+        edit(tft, "void TFTView_320x240::showKeyboard(lv_obj_t *textArea)\n{\n",
+             "    if (!emoji_osk_enabled()) {\n        lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);\n        return;\n    }\n", "after")
         vc_decl += 'extern "C" void emoji_gps_record(const void *);\n'
         # renaming the node shows "Rebooting ..." but nothing asks the node to reboot, so the screen would wait for ever
         edit(tft, '                THIS->controller->sendConfig(user, THIS->ownNode);\n                THIS->notifyReboot(true);\n',
@@ -1525,6 +2180,9 @@ def main():
         edit(vc, '                const meshtastic_NodeInfo &node = from.node_info;\n',
              '                emoji_node_flags(node.num, node.is_favorite, node.is_ignored);\n', "after")
         edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n", NODES_LAMBDA, "before")
+        if "meshbot" in feat:
+            tft_decl += 'extern "C" void emoji_meshbot_host(uint32_t (*)(const char *, const char *), void (*)(uint32_t));\n'
+            edit(tft, "    lv_obj_add_event_cb(objects.message_input_area, ui_event_message_ready, LV_EVENT_ALL, NULL);\n", MESHBOT_LAMBDA, "before")
         edit(vc, '            // if "to" is our node then this is a reply to a requestPosition request\n',
              "            if (p.from == myNodeNum)\n"
              "                emoji_gps_record(&position);\n", "before")
@@ -1874,10 +2532,17 @@ def main():
         edit(vc, VC_FN, vc_decl, "before")
 
     patch_mui_node_and_channel(tft, UI)
+    patch_key_nav(tft, UI)
+    patch_voice_lora(os.path.join(UI, "source", "graphics", "common", "ViewController.cpp"))
 
 
 if os.path.isdir(UI) and os.path.isdir(LV):
     main()
+    if MISSES:
+        # a library that is patched for the first time: some anchors are declarations that this pass inserts, so a second pass
+        # finds them (what the next build used to do); the patches are written to be repeated
+        MISSES[:] = []
+        main()
 
 if os.path.isdir(UI) and os.path.isdir(LV):
     if MISSES:
@@ -1918,17 +2583,53 @@ if os.path.isdir(UI) and os.path.isdir(LV):
         edit(mqtt_src, "    if (!moduleConfig.mqtt.map_reporting_enabled || !moduleConfig.mqtt.map_report_settings.should_report_location ||\n        !(moduleConfig.mqtt.proxy_to_client_enabled || isConnectedDirectly()))",
              "    if (!moduleConfig.mqtt.map_reporting_enabled || !moduleConfig.mqtt.map_report_settings.should_report_location ||\n        !(EFFECTIVE_MQTT_PROXY || isConnectedDirectly()))", "replace")
 
+    # the phone-API file manifest walks the whole data folder; with the full offline tile pack in /maps that took about
+    # 10 s per config request, longer than the screen waits, so the UI never finished starting. Tiles are not manifest files.
+    fs_src = env.subst("$PROJECT_DIR/src/FSCommon.cpp")
+    if os.path.exists(fs_src):
+        edit(fs_src, "            if (levels && hasSubDirPath) {\n                collectFiles(pathBuffer, levels - 1, maxCount, filenames, wasLimited);\n",
+             "            if (levels && hasSubDirPath && strcmp(pathBuffer, \"maps\") != 0 && strcmp(pathBuffer, \"/maps\") != 0) {\n                collectFiles(pathBuffer, levels - 1, maxCount, filenames, wasLimited);\n", "replace")
+
     # ExternalNotificationModule ringtone fix
     ext_src = env.subst("$PROJECT_DIR/src/modules/ExternalNotificationModule.cpp")
     if os.path.exists(ext_src):
         edit(ext_src, "this->handleSetRingtone(request->set_canned_message_module_messages);",
              "this->handleSetRingtone(request->set_ringtone_message);", "replace")
+        # fast tunes (b=565, d=32 is ~13 ms per note) were stretched by the 10 ms task poll and 25 ms thread: poll at 1-2 ms
+        edit(ext_src, "            vTaskDelay(pdMS_TO_TICKS(10));\n        } else {", "            vTaskDelay(pdMS_TO_TICKS(1));\n        } else {", "replace")
+        edit(ext_src, "#define EXT_NOTIFICATION_FAST_THREAD_MS 25", "#define EXT_NOTIFICATION_FAST_THREAD_MS 2", "replace")
+
+    # buzzer volume for the RTTTL library that plays message alerts: shorten the duty of the LEDC tone
+    rtttl_lib = LIB + "/NonBlockingRTTTL/src/NonBlockingRtttl.cpp"
+    if os.path.exists(rtttl_lib):
+        edit(rtttl_lib, '#include "NonBlockingRtttl.h"\n', 'extern "C" uint8_t emoji_buzzer_volume(void) __attribute__((weak));\nextern "C" float emoji_buzzer_duty(float) __attribute__((weak));\n')
+        orig_tone = "    void tone(uint8_t pin, unsigned int frq, unsigned long duration) {\n      ledcWriteTone(pin, frq);\n    }"
+        old_tone = "    void tone(uint8_t pin, unsigned int frq, unsigned long duration) {\n      ledcWriteTone(pin, frq);\n      if (emoji_buzzer_volume && emoji_buzzer_volume() < 100)\n        ledcWrite(pin, (uint32_t)(((1u << LEDC_RESOLUTION) - 1) * emoji_buzzer_volume() / 200));\n    }"
+        edit(rtttl_lib, [orig_tone, old_tone],
+             "    void tone(uint8_t pin, unsigned int frq, unsigned long duration) {\n      ledcWriteTone(pin, frq);\n      if (emoji_buzzer_duty && emoji_buzzer_volume && emoji_buzzer_volume() < 100)\n        ledcWrite(pin, (uint32_t)(((1u << LEDC_RESOLUTION) - 1) * emoji_buzzer_duty((float)frq)));\n    }", "replace")
+
+    # the satellite count of the own position for the compass screen
+    edit(os.path.join(UI, "source", "graphics", "TFT", "TFTView_320x240.cpp"), "    emoji_tools_record_pos(nodeNum, lat, lon, alt, nodeNum == ownNode);\n",
+         "    if (nodeNum == ownNode)\n        emoji_tools_record_sats(sats);\n", "after")
+
+    # a GPS wired receive-only cannot answer the probe commands, so the module was never detected and nothing was read
+    gps_src = env.subst("$PROJECT_DIR/src/gps/GPS.cpp")
+    if os.path.exists(gps_src):
+        edit(gps_src, "    new_gps->tx_gpio = _tx_gpio;\n",
+             "#if defined(GPS_RX_ONLY)\n    new_gps->gnssModel = GNSS_MODEL_GENERIC_NMEA; // only the module's TX is wired, nothing answers a probe\n#endif\n", "after")
+
+    # these builds set HAS_SCREEN=0 (the UI is device-ui, not the on-screen menus), so the node threw away every "store device-ui config"
+    # message: theme, brightness, timeout and language went back to the defaults at each reboot
+    admin_src = env.subst("$PROJECT_DIR/src/modules/AdminModule.cpp")
+    if os.path.exists(admin_src):
+        edit(admin_src, '#if HAS_SCREEN\n    nodeDB->saveProto("/prefs/uiconfig.proto"',
+             '#if HAS_SCREEN || (defined(HAS_TFT) && HAS_TFT)\n    nodeDB->saveProto("/prefs/uiconfig.proto"', "replace")
 
     phone_src = env.subst("$PROJECT_DIR/src/mesh/PhoneAPI.cpp")
     if os.path.exists(phone_src):
-        pdecl = 'extern "C" bool emoji_effective_mqtt_proxy(bool, bool) __attribute__((weak));\n#if HAS_WIFI\n#include <WiFi.h>\n#endif\n'
+        pdecl = 'extern "C" bool emoji_effective_mqtt_proxy(bool, bool) __attribute__((weak));\n#if HAS_WIFI && !defined(ARCH_PORTDUINO)\n#include <WiFi.h>\n#endif\n'
         edit(phone_src, '#include "PhoneAPI.h"\n', pdecl, "after")
-        safe_chk = ("#if HAS_WIFI\n"
+        safe_chk = ("#if HAS_WIFI && !defined(ARCH_PORTDUINO)\n"
                     "            bool netConnected = (WiFi.getMode() != WIFI_OFF && WiFi.isConnected());\n"
                     "#else\n"
                     "            bool netConnected = false;\n"

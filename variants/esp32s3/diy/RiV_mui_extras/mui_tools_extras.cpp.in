@@ -7,6 +7,10 @@
 #include <string>
 #include <math.h>
 #include "MuiPrefs.h"
+#include "graphics/map/MapTileSettings.h"
+#if !defined(ARCH_PORTDUINO)
+#include <Wire.h>
+#endif
 
 #ifdef HAS_SDCARD
 #include <SdFat.h>
@@ -24,10 +28,36 @@ extern const lv_font_t mui_font_bold_14;
 void add_style_settings_button_style(lv_obj_t *);
 void add_style_top_panel_style(lv_obj_t *);
 void emoji_trigger_traceroute(uint32_t toNode, uint8_t ch);
+void emoji_joy_screen_open(lv_obj_t *root) __attribute__((weak));
+void emoji_joy_screen_closed(lv_obj_t *root) __attribute__((weak));
+void emoji_joy_refresh(lv_obj_t *container) __attribute__((weak));
 bool emoji_sd_ready(void) __attribute__((weak));
 }
 
 typedef void (*KbFn)(lv_obj_t *);
+
+#if defined(ARCH_PORTDUINO)
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+// the daemon's working directory is whatever started it (on the R1 that is the web server's cgi folder), so anchor notes in its data folder
+static const char *nf_rel(const char *p)
+{
+    static char buf[160];
+    static const char *base = nullptr;
+    if (!base) {
+        base = getenv("MUI_NOTES_BASE");
+        if (!base || !base[0])
+            base = access("/usr/data/.portduino", F_OK) == 0 ? "/usr/data/.portduino" : ".";
+    }
+    snprintf(buf, sizeof(buf), "%s%s%s", base, (p && p[0] == '/') ? "" : "/", p ? p : "");
+    return buf;
+}
+static bool nf_exists(const char *p)
+{
+    return access(nf_rel(p), F_OK) == 0;
+}
+#endif
 
 static lv_obj_t *g_screen = nullptr;
 static lv_obj_t *g_kb = nullptr;
@@ -89,7 +119,14 @@ struct RadarNode {
     uint32_t lastHeard;
 };
 
-static RadarNode g_radarNodes[32];
+#include <time.h>
+#if defined(ARCH_PORTDUINO)
+#define RIV_RADAR_MAX 250
+#else
+#define RIV_RADAR_MAX 64
+#endif
+static RadarNode g_radarNodes[RIV_RADAR_MAX];
+static bool g_haveMetrics = false; // our own node reported its airtime
 static int g_radarCount = 0;
 
 // RF Metrics
@@ -102,9 +139,33 @@ static float g_avgRssi = -105.0f;
 static float g_avgSnr = 0.0f;
 static int g_sigSamples = 0;
 
+static float g_gpsHeading = 0.0f;
+static uint32_t g_gpsHeadingAt = 0;
+static uint32_t g_gpsPosAt = 0;
+static uint32_t g_gpsSats = 0;
+static float g_gpsSpeedKmh = 0.0f;
+static uint32_t g_gpsSpeedAt = 0;
+
 extern "C" void emoji_tools_record_pos(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, bool isOwn)
 {
     if (isOwn) {
+        if ((g_myLat != 0 || g_myLon != 0) && (lat != g_myLat || lon != g_myLon)) {
+            // course over ground from the last two fixes, ignored while the fix only jitters (under 4 m)
+            float c = cosf((float)lat * 1e-7f * 0.0174533f);
+            float dx = 111320.0f * c * 1e-7f * (float)(lon - g_myLon);
+            float dy = 110570.0f * 1e-7f * (float)(lat - g_myLat);
+            uint32_t nowMs = millis();
+            if (g_gpsPosAt && nowMs - g_gpsPosAt > 0 && nowMs - g_gpsPosAt < 120000) {
+                g_gpsSpeedKmh = sqrtf(dx * dx + dy * dy) / ((float)(nowMs - g_gpsPosAt) * 0.001f) * 3.6f;
+                g_gpsSpeedAt = nowMs;
+            }
+            g_gpsPosAt = nowMs;
+            if (dx * dx + dy * dy >= 16.0f) {
+                float h = atan2f(dx, dy) * 57.29578f;
+                g_gpsHeading = h < 0.0f ? h + 360.0f : h;
+                g_gpsHeadingAt = millis() ? millis() : 1;
+            }
+        }
         g_myLat = lat;
         g_myLon = lon;
         g_myAlt = alt;
@@ -119,7 +180,7 @@ extern "C" void emoji_tools_record_pos(uint32_t nodeNum, int32_t lat, int32_t lo
             return;
         }
     }
-    if (g_radarCount < 32) {
+    if (g_radarCount < RIV_RADAR_MAX) {
         RadarNode &rn = g_radarNodes[g_radarCount++];
         rn.nodeNum = nodeNum;
         snprintf(rn.name, sizeof(rn.name), "!%08x", (unsigned)nodeNum);
@@ -128,7 +189,7 @@ extern "C" void emoji_tools_record_pos(uint32_t nodeNum, int32_t lat, int32_t lo
         rn.alt = alt;
         rn.rssi = -120;
         rn.snr = 0.0f;
-        rn.lastHeard = millis() / 1000;
+        rn.lastHeard = 0;
     }
 }
 
@@ -144,7 +205,7 @@ extern "C" void emoji_tools_record_node(uint32_t nodeNum, const char *shortName,
             return;
         }
     }
-    if (g_radarCount < 32) {
+    if (g_radarCount < RIV_RADAR_MAX) {
         RadarNode &rn = g_radarNodes[g_radarCount++];
         rn.nodeNum = nodeNum;
         if (shortName && shortName[0])
@@ -156,7 +217,18 @@ extern "C" void emoji_tools_record_node(uint32_t nodeNum, const char *shortName,
         rn.alt = 0;
         rn.rssi = -120;
         rn.snr = 0.0f;
-        rn.lastHeard = lastHeard ? lastHeard : (millis() / 1000);
+        rn.lastHeard = lastHeard;
+    }
+}
+
+// every packet from a node, also one that came over several hops, counts as "heard"
+extern "C" void emoji_tools_record_heard(uint32_t nodeNum)
+{
+    for (int i = 0; i < g_radarCount; i++) {
+        if (g_radarNodes[i].nodeNum == nodeNum) {
+            g_radarNodes[i].lastHeard = (uint32_t)time(nullptr);
+            return;
+        }
     }
 }
 
@@ -178,7 +250,7 @@ extern "C" void emoji_tools_record_signal(uint32_t nodeNum, int32_t rssi, float 
         if (g_radarNodes[i].nodeNum == nodeNum) {
             g_radarNodes[i].rssi = rssi;
             g_radarNodes[i].snr = snr;
-            g_radarNodes[i].lastHeard = millis() / 1000;
+            g_radarNodes[i].lastHeard = (uint32_t)time(nullptr);
             return;
         }
     }
@@ -186,6 +258,7 @@ extern "C" void emoji_tools_record_signal(uint32_t nodeNum, int32_t rssi, float 
 
 extern "C" void emoji_tools_record_metrics(float chUtil, float airUtil)
 {
+    g_haveMetrics = true;
     g_chUtil = chUtil;
     g_airUtil = airUtil;
 }
@@ -204,8 +277,9 @@ extern "C" void emoji_tools_record_packet(bool isTx, bool isBad)
 static void calc_dist_bearing(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2,
                              float &distKm, float &bearingDeg, const char *&cardinal)
 {
-    float dx = 71.5f * 1e-7f * (float)(lon2 - lon1);
-    float dy = 111.3f * 1e-7f * (float)(lat2 - lat1);
+    float midLat = 0.5f * ((float)lat1 + (float)lat2) * 1e-7f * 0.0174533f;
+    float dx = 111.32f * cosf(midLat) * 1e-7f * (float)(lon2 - lon1);
+    float dy = 110.57f * 1e-7f * (float)(lat2 - lat1);
     distKm = sqrtf(dx * dx + dy * dy);
     float rad = atan2f(dx, dy);
     bearingDeg = rad * 57.29578f;
@@ -320,6 +394,8 @@ static void on_subscreen_back(lv_event_t *e)
     if (g_kb) lv_obj_add_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
 }
 
+extern "C" int riv_kb_lock(void) __attribute__((weak));
+
 static lv_obj_t *create_subscreen(const char *title, lv_obj_t **outBody)
 {
     if (!g_screen) return nullptr;
@@ -378,7 +454,31 @@ static lv_obj_t *create_subscreen(const char *title, lv_obj_t **outBody)
     lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
 
+#ifdef RIV_CZ
+    if (riv_kb_lock) { // a board with a keyboard has Esc: no Back button, a slim header like the Advanced screens
+        lv_obj_set_height(bar, 22);
+        lv_obj_set_style_pad_all(bar, 0, 0);
+        lv_obj_add_flag(backBtn, LV_OBJ_FLAG_HIDDEN); // still there: Esc presses it
+        lv_obj_set_style_align(titleLbl, LV_ALIGN_LEFT_MID, 0);
+        lv_obj_set_x(titleLbl, 8);
+        lv_obj_t *hint = lv_label_create(bar);
+        lv_label_set_text(hint, "Esc back");
+        lv_obj_set_style_text_color(hint, lv_color_hex(g_tTopText), 0);
+        lv_obj_set_style_text_font(hint, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_opa(hint, LV_OPA_70, 0);
+        lv_obj_align(hint, LV_ALIGN_RIGHT_MID, -8, 0);
+        lv_obj_set_style_pad_all(body, 4, 0);
+    }
+#endif
     if (outBody) *outBody = body;
+
+    // joystick: the controls of the finished screen take over the input group, and give it back when the screen is gone
+    lv_obj_add_event_cb(root, [](lv_event_t *ev) {
+        if (emoji_joy_screen_closed) emoji_joy_screen_closed((lv_obj_t *)lv_event_get_target(ev));
+    }, LV_EVENT_DELETE, nullptr);
+    lv_async_call([](void *r) {
+        if (emoji_joy_screen_open && lv_obj_is_valid((lv_obj_t *)r)) emoji_joy_screen_open((lv_obj_t *)r);
+    }, root);
     return root;
 }
 
@@ -391,27 +491,474 @@ static int g_guideWpIdx = -1;
 
 static void refresh_waypoints_list();
 
-static void on_guide_screen_timer(lv_timer_t *t)
-{
-    lv_obj_t *lblDist = (lv_obj_t *)lv_timer_get_user_data(t);
-    if (!lblDist || !lv_obj_is_valid(lblDist) || g_guideWpIdx < 0 || g_guideWpIdx >= g_numWaypoints) return;
+// -------------------------------------------------------------
+// Guide screen: Text | Compass | Map tabs
+// -------------------------------------------------------------
 
-    Waypoint &wp = g_waypoints[g_guideWpIdx];
-    if (g_myLat == 0 && g_myLon == 0) {
-        lv_label_set_text(lblDist, "Waiting GPS fix...");
+// ---- heading: a magnetometer when the board has one, otherwise the GPS course ----
+enum { MAG_UNKNOWN = -1, MAG_NONE = 0, MAG_QMC5883L = 1, MAG_HMC5883L = 2 };
+static int g_magType = MAG_UNKNOWN;
+static float g_magMin[2] = {32767.0f, 32767.0f}, g_magMax[2] = {-32767.0f, -32767.0f};
+
+#if !defined(ARCH_PORTDUINO)
+static bool mag_read_regs(uint8_t addr, uint8_t reg, uint8_t *buf, uint8_t n)
+{
+    Wire.beginTransmission(addr);
+    Wire.write(reg);
+    if (Wire.endTransmission(false) != 0) return false;
+    if (Wire.requestFrom((int)addr, (int)n) != n) return false;
+    for (uint8_t i = 0; i < n; i++) buf[i] = Wire.read();
+    return true;
+}
+static void mag_write_reg(uint8_t addr, uint8_t reg, uint8_t v)
+{
+    Wire.beginTransmission(addr);
+    Wire.write(reg);
+    Wire.write(v);
+    Wire.endTransmission();
+}
+#endif
+
+static void mag_probe()
+{
+    if (g_magType != MAG_UNKNOWN) return;
+    g_magType = MAG_NONE;
+#if !defined(ARCH_PORTDUINO)
+    uint8_t id[3] = {0, 0, 0};
+    if (mag_read_regs(0x0D, 0x0D, id, 1) && id[0] == 0xFF) { // QMC5883L chip id
+        mag_write_reg(0x0D, 0x0B, 0x01);
+        mag_write_reg(0x0D, 0x09, 0x1D); // continuous, 200 Hz, 8 G, 512 oversampling
+        g_magType = MAG_QMC5883L;
+    } else if (mag_read_regs(0x1E, 0x0A, id, 3) && id[0] == 'H' && id[1] == '4' && id[2] == '3') { // HMC5883L id
+        mag_write_reg(0x1E, 0x00, 0x70);
+        mag_write_reg(0x1E, 0x02, 0x00); // continuous
+        g_magType = MAG_HMC5883L;
+    }
+#endif
+}
+
+static const char *mag_name()
+{
+    return g_magType == MAG_QMC5883L ? "QMC5883L (0x0D)" : g_magType == MAG_HMC5883L ? "HMC5883L (0x1E)" : "none";
+}
+
+// flat heading 0..360 from the magnetometer, hard-iron offsets learned while the device is turned around
+static bool mag_heading(float &deg)
+{
+#if !defined(ARCH_PORTDUINO)
+    uint8_t b[6];
+    float x, y;
+    if (g_magType == MAG_QMC5883L) {
+        if (!mag_read_regs(0x0D, 0x00, b, 6)) return false;
+        x = (float)(int16_t)(b[0] | (b[1] << 8));
+        y = (float)(int16_t)(b[2] | (b[3] << 8));
+    } else if (g_magType == MAG_HMC5883L) {
+        if (!mag_read_regs(0x1E, 0x03, b, 6)) return false;
+        x = (float)(int16_t)((b[0] << 8) | b[1]);
+        y = (float)(int16_t)((b[4] << 8) | b[5]);
+    } else {
+        return false;
+    }
+    float v[2] = {x, y};
+    for (int i = 0; i < 2; i++) {
+        if (v[i] < g_magMin[i]) g_magMin[i] = v[i];
+        if (v[i] > g_magMax[i]) g_magMax[i] = v[i];
+    }
+    float cx = 0.5f * (g_magMax[0] + g_magMin[0]), cy = 0.5f * (g_magMax[1] + g_magMin[1]);
+    float h = atan2f(y - cy, x - cx) * 57.29578f;
+    deg = h < 0.0f ? h + 360.0f : h;
+    return true;
+#else
+    (void)deg;
+    return false;
+#endif
+}
+
+// demo compass: on the portduino build a flag file (or MUI_SIM_COMPASS) turns on a simulated sensor that sweeps a full turn every 30 s
+static bool sim_compass_on()
+{
+#if defined(ARCH_PORTDUINO)
+    static int st = -1;
+    static uint32_t chk = 0;
+    uint32_t n = millis();
+    if (st < 0 || n - chk > 5000) {
+        chk = n;
+        st = (access("/usr/data/.portduino/sim_compass", F_OK) == 0 || getenv("MUI_SIM_COMPASS")) ? 1 : 0;
+    }
+    return st == 1;
+#else
+    return false;
+#endif
+}
+
+// source: 2 = magnetometer, 1 = GPS course, 0 = unknown
+static int current_heading(float &deg)
+{
+    uint32_t now = millis();
+    if (sim_compass_on()) {
+        deg = fmodf((float)now * 0.012f, 360.0f);
+        return 2;
+    }
+    bool gpsFresh = g_gpsHeadingAt && (now - g_gpsHeadingAt) < 6000;
+    bool magOk = g_magType > MAG_NONE && mag_heading(deg);
+    if (gpsFresh && (!magOk || (now - g_gpsHeadingAt) < 3000)) {
+        deg = g_gpsHeading; // walking: the GPS course beats a magnetometer near metal and the body
+        return 1;
+    }
+    if (magOk) return 2;
+    if (g_gpsHeadingAt && (now - g_gpsHeadingAt) < 30000) {
+        deg = g_gpsHeading;
+        return 1;
+    }
+    return 0;
+}
+
+// ---- tiles: the stock map layout <prefix>/<style>/<zoom>/<x>/<y>.png ----
+#if LV_USE_FS_ARDUINO_SD
+#define GM_LETTER LV_FS_ARDUINO_SD_LETTER
+#else
+// no lvgl file driver for the card (every build except the ones that define LV_USE_FS_ARDUINO_SD): the stock map reads and decodes the PNG
+// itself through SDCardService, so use that service on the boards as well as on portduino
+#define GM_PORTDUINO 1
+#include "graphics/map/SDCardService.h"
+#endif
+
+#if defined(GM_LETTER) || defined(GM_PORTDUINO)
+static char g_gmPrefix[48] = "";
+static char g_gmStyle[24] = "";
+static bool g_gmFound = false;
+
+#ifdef GM_PORTDUINO
+// no file driver for tiles: the stock map decodes the PNG itself, so reuse its service and free the image with the tile
+static SDCardService *g_gmSvc = nullptr;
+static void gm_free_cb(lv_event_t *e)
+{
+    lv_obj_t *im = (lv_obj_t *)lv_event_get_target(e);
+    const void *src = lv_image_get_src(im);
+    if (src && lv_image_src_get_type(src) == LV_IMAGE_SRC_VARIABLE) {
+        lv_img_dsc_t *d = (lv_img_dsc_t *)src;
+        if (d->data && d->data_size > 0) lv_free((void *)d->data);
+        lv_free(d);
+    }
+}
+static lv_obj_t *gm_try(lv_obj_t *parent, const char *prefix, const char *style, int z, int x, int y)
+{
+    if (!g_gmSvc) g_gmSvc = new SDCardService();
+    char name[128];
+    snprintf(name, sizeof(name), "%s/%s%d/%d/%d.png", prefix, style, z, x, y);
+    lv_obj_t *im = lv_image_create(parent);
+    if (!g_gmSvc->load(name, im)) {
+        lv_obj_delete(im);
+        return nullptr;
+    }
+    lv_obj_add_event_cb(im, gm_free_cb, LV_EVENT_DELETE, nullptr);
+    return im;
+}
+#else
+static lv_obj_t *gm_try(lv_obj_t *parent, const char *prefix, const char *style, int z, int x, int y)
+{
+    char path[128];
+    snprintf(path, sizeof(path), "%c:%s/%s%d/%d/%d.png", GM_LETTER, prefix, style, z, x, y);
+    lv_fs_file_t f;
+    if (lv_fs_open(&f, path, LV_FS_MODE_RD) != LV_FS_RES_OK) return nullptr;
+    lv_fs_close(&f);
+    lv_obj_t *im = lv_image_create(parent);
+    lv_image_set_src(im, path);
+    return im;
+}
+#endif
+
+// one tile image, or nullptr when the card has none; the first hit fixes the prefix and style for the rest
+static lv_obj_t *gm_tile(lv_obj_t *parent, int z, int x, int y)
+{
+    if (g_gmFound) return gm_try(parent, g_gmPrefix, g_gmStyle, z, x, y);
+    const char *prefixes[] = {MapTileSettings::getPrefix(), "/maps", "/sdcard/maps"};
+    const char *styles[] = {MapTileSettings::getTileDir(), "0/", "osm/", ""};
+    for (auto pf : prefixes) {
+        for (auto st : styles) {
+            if (lv_obj_t *im = gm_try(parent, pf, st, z, x, y)) {
+                snprintf(g_gmPrefix, sizeof(g_gmPrefix), "%s", pf);
+                snprintf(g_gmStyle, sizeof(g_gmStyle), "%s", st);
+                g_gmFound = true;
+                return im;
+            }
+        }
+    }
+    return nullptr;
+}
+#endif
+
+static void tile_of(double lat, double lon, int z, double &tx, double &ty)
+{
+    double n = (double)(1 << z), lr = lat * 0.017453292519943295;
+    tx = (lon + 180.0) / 360.0 * n;
+    ty = (1.0 - log(tan(lr) + 1.0 / cos(lr)) / 3.141592653589793) / 2.0 * n;
+}
+
+struct GuideUi {
+    lv_obj_t *dist = nullptr;
+    lv_obj_t *coord = nullptr, *alt = nullptr, *pText = nullptr;
+    lv_obj_t *pComp = nullptr, *dial = nullptr, *card[4] = {nullptr, nullptr, nullptr, nullptr}, *arrow = nullptr, *arrowLine = nullptr,
+             *sensorLbl = nullptr, *headLbl = nullptr;
+    lv_obj_t *pMap = nullptr, *mapBox = nullptr, *mapInfo = nullptr, *mapTiles = nullptr, *mapMarks = nullptr, *trailLine = nullptr,
+             *toLine = nullptr;
+    lv_obj_t *tabBtn[3] = {nullptr, nullptr, nullptr};
+    lv_point_precise_t arrowPts[5];
+    lv_point_precise_t arrowAxis[2];
+    lv_point_precise_t trailPts[16];
+    lv_point_precise_t toPts[2];
+    int zoomManual = 0; // 0 = fit both points
+    int tileZ = -1, tileX0 = 0, tileY0 = 0;
+    int tab = 0;
+};
+static int g_guideTab = 0; // the tab that was open last
+static GuideUi *g_gu = nullptr;
+
+static void guide_show_tab(GuideUi *u, int t)
+{
+    u->tab = t;
+    g_guideTab = t;
+    lv_obj_t *panels[3] = {u->pText, u->pComp, u->pMap};
+    for (int i = 0; i < 3; i++) {
+        if (panels[i]) {
+            if (i == t) lv_obj_clear_flag(panels[i], LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(panels[i], LV_OBJ_FLAG_HIDDEN);
+        }
+        lv_obj_set_style_bg_color(u->tabBtn[i], lv_color_hex(i == t ? g_tBtnBg : g_tItemBg), 0);
+    }
+}
+
+static void on_guide_tab(lv_event_t *e)
+{
+    int t = (int)(intptr_t)lv_event_get_user_data(e);
+    if (g_gu) guide_show_tab(g_gu, t);
+}
+
+static void on_guide_zoom(lv_event_t *e)
+{
+    int d = (int)(intptr_t)lv_event_get_user_data(e);
+    if (!g_gu) return;
+    int z = g_gu->zoomManual ? g_gu->zoomManual : g_gu->tileZ;
+    if (z < 3) z = 13;
+    z += d;
+    if (z < 3) z = 3;
+    if (z > 13) z = 13; // the offline pack stops at zoom 13
+    g_gu->zoomManual = z;
+}
+
+static void guide_refresh_compass(GuideUi *u, const Waypoint &wp, bool haveFix, float bearingDeg)
+{
+    float head = 0.0f;
+    int src = current_heading(head);
+    char buf[96];
+    const char *msg;
+    uint32_t col;
+    if (sim_compass_on()) {
+        snprintf(buf, sizeof(buf), "SIMULATED compass (demo mode), not a real sensor reading.");
+        col = 0xb28dff;
+    } else if (g_magType > MAG_NONE) {
+        snprintf(buf, sizeof(buf), "Compass sensor: %s%s", mag_name(), src == 1 ? ". Using the GPS course while walking." : ". Heading is live.");
+        col = 0x4dd68c;
+    } else if (src == 1) {
+        snprintf(buf, sizeof(buf), "No compass sensor found. Heading comes from the GPS track, keep walking.");
+        col = 0xffd54a;
+    } else {
+        snprintf(buf, sizeof(buf), "No compass sensor and no GPS movement yet. The arrow needs a heading.");
+        col = 0xe5484d;
+    }
+    msg = buf;
+    lv_label_set_text(u->sensorLbl, msg);
+    lv_obj_set_style_text_color(u->sensorLbl, lv_color_hex(col), 0);
+
+    const int R = 66, cx = 75, cy = 75;
+    // north, east, south, west labels turn against the heading
+    for (int i = 0; i < 4; i++) {
+        float a = ((float)i * 90.0f - (src ? head : 0.0f)) * 0.0174533f;
+        lv_obj_set_pos(u->card[i], cx + (int)((R - 9) * sinf(a)) - 5, cy - (int)((R - 9) * cosf(a)) - 8);
+    }
+    if (!haveFix || src == 0) {
+        lv_label_set_text(u->headLbl, !haveFix ? "no fix" : "walk to get a heading");
+        lv_obj_add_flag(u->arrow, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(u->arrowLine, LV_OBJ_FLAG_HIDDEN);
         return;
     }
+    char hb[40];
+    snprintf(hb, sizeof(hb), "heading %03d° %s", (int)head, src == 2 ? (sim_compass_on() ? "(simulated)" : "(sensor)") : "(GPS)");
+    lv_label_set_text(u->headLbl, hb);
+    float rel = (bearingDeg - head) * 0.0174533f;
+    auto pt = [&](float r, float ang, lv_point_precise_t &o) {
+        o.x = (lv_value_precise_t)(cx + r * sinf(rel + ang));
+        o.y = (lv_value_precise_t)(cy - r * cosf(rel + ang));
+    };
+    pt(48, 0, u->arrowPts[0]);
+    pt(20, 2.55f, u->arrowPts[1]);
+    pt(8, 3.14159f, u->arrowPts[2]);
+    pt(20, -2.55f, u->arrowPts[3]);
+    u->arrowPts[4] = u->arrowPts[0];
+    lv_line_set_points(u->arrow, u->arrowPts, 5);
+    u->arrowAxis[0].x = cx;
+    u->arrowAxis[0].y = cy;
+    u->arrowAxis[1] = u->arrowPts[0];
+    lv_line_set_points(u->arrowLine, u->arrowAxis, 2);
+    lv_obj_clear_flag(u->arrow, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(u->arrowLine, LV_OBJ_FLAG_HIDDEN);
+}
 
+static lv_obj_t *guide_dot(lv_obj_t *parent, int x, int y, int r, uint32_t col)
+{
+    lv_obj_t *d = lv_obj_create(parent);
+    lv_obj_remove_style_all(d);
+    lv_obj_set_size(d, r * 2, r * 2);
+    lv_obj_set_pos(d, x - r, y - r);
+    lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(d, lv_color_hex(col), 0);
+    lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(d, 1, 0);
+    lv_obj_set_style_border_color(d, lv_color_hex(0x000000), 0);
+    lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
+    return d;
+}
+
+static void guide_refresh_map(GuideUi *u, const Waypoint &wp, bool haveFix)
+{
+#if defined(GM_LETTER) || defined(GM_PORTDUINO)
+    lv_obj_update_layout(u->mapBox);
+    int W = lv_obj_get_width(u->mapBox), H = lv_obj_get_height(u->mapBox);
+    if (W < 40 || H < 40) return;
+    double tLat = wp.lat * 1e-7, tLon = wp.lon * 1e-7, mLat = g_myLat * 1e-7, mLon = g_myLon * 1e-7;
+    double cLat = haveFix ? (tLat + mLat) * 0.5 : tLat, cLon = haveFix ? (tLon + mLon) * 0.5 : tLon;
+
+    int z = 13;
+    if (u->zoomManual) {
+        z = u->zoomManual;
+    } else if (haveFix) {
+        for (z = 15; z > 3; z--) { // the highest zoom that keeps both points in view
+            double ax, ay, bx, by;
+            tile_of(tLat, tLon, z, ax, ay);
+            tile_of(mLat, mLon, z, bx, by);
+            if (fabs(ax - bx) * 256.0 < W * 0.8 && fabs(ay - by) * 256.0 < H * 0.8) break;
+        }
+        if (z > 13) z = 13; // the offline pack stops at 13
+    }
+    bool zoomChanged = (u->tileZ != z);
+    u->tileZ = z;
+
+    double cx, cy;
+    tile_of(cLat, cLon, z, cx, cy);
+    int x0 = (int)floor(cx - W / 2.0 / 256.0), x1 = (int)floor(cx + W / 2.0 / 256.0);
+    int y0 = (int)floor(cy - H / 2.0 / 256.0), y1 = (int)floor(cy + H / 2.0 / 256.0);
+    if (zoomChanged || u->tileX0 != x0 || u->tileY0 != y0 || !lv_obj_get_child_count(u->mapTiles)) {
+        lv_obj_clean(u->mapTiles);
+        int found = 0, total = 0;
+        for (int ty = y0; ty <= y1; ty++) {
+            for (int tx = x0; tx <= x1; tx++) {
+                total++;
+                lv_obj_t *im = gm_tile(u->mapTiles, z, tx, ty);
+                if (!im) continue;
+                found++;
+                lv_obj_set_user_data(im, (void *)(((uintptr_t)(tx - x0) << 8) | (uintptr_t)(ty - y0)));
+            }
+        }
+        u->tileX0 = x0;
+        u->tileY0 = y0;
+        char info[80];
+        if (!found) snprintf(info, sizeof(info), "No map tiles found (looked in %s)", MapTileSettings::getPrefix());
+        else snprintf(info, sizeof(info), "zoom %d, %d of %d tiles on the card", z, found, total);
+        lv_label_set_text(u->mapInfo, info);
+    }
+    uint32_t n = lv_obj_get_child_count(u->mapTiles);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *im = lv_obj_get_child(u->mapTiles, i);
+        uintptr_t k = (uintptr_t)lv_obj_get_user_data(im);
+        int tx = x0 + (int)((k >> 8) & 0xff), ty = y0 + (int)(k & 0xff);
+        lv_obj_set_pos(im, (int)((tx - cx) * 256.0 + W / 2.0), (int)((ty - cy) * 256.0 + H / 2.0));
+    }
+
+    // trail, waypoints and you
+    lv_obj_clean(u->mapMarks);
+    auto px = [&](double lat, double lon, int &ox, int &oy) {
+        double ax, ay;
+        tile_of(lat, lon, z, ax, ay);
+        ox = (int)((ax - cx) * 256.0 + W / 2.0);
+        oy = (int)((ay - cy) * 256.0 + H / 2.0);
+    };
+    int np = g_numWaypoints < 16 ? g_numWaypoints : 16;
+    for (int i = 0; i < np; i++) {
+        int ox, oy;
+        px(g_waypoints[i].lat * 1e-7, g_waypoints[i].lon * 1e-7, ox, oy);
+        u->trailPts[i].x = ox;
+        u->trailPts[i].y = oy;
+    }
+    u->trailLine = lv_line_create(u->mapMarks);
+    lv_line_set_points(u->trailLine, u->trailPts, np);
+    lv_obj_set_style_line_color(u->trailLine, lv_color_hex(0xffd54a), 0);
+    lv_obj_set_style_line_width(u->trailLine, 2, 0);
+    lv_obj_set_style_line_dash_width(u->trailLine, 6, 0);
+    lv_obj_set_style_line_dash_gap(u->trailLine, 4, 0);
+    int tx, ty, mx, my;
+    px(tLat, tLon, tx, ty);
+    if (haveFix) {
+        px(mLat, mLon, mx, my);
+        u->toPts[0].x = mx;
+        u->toPts[0].y = my;
+        u->toPts[1].x = tx;
+        u->toPts[1].y = ty;
+        u->toLine = lv_line_create(u->mapMarks);
+        lv_line_set_points(u->toLine, u->toPts, 2);
+        lv_obj_set_style_line_color(u->toLine, lv_color_hex(0x4dd68c), 0);
+        lv_obj_set_style_line_width(u->toLine, 3, 0);
+    }
+    for (int i = 0; i < np; i++) {
+        if (i == g_guideWpIdx) continue;
+        guide_dot(u->mapMarks, (int)u->trailPts[i].x, (int)u->trailPts[i].y, 4, 0x7fe3d2);
+    }
+    guide_dot(u->mapMarks, tx, ty, 7, 0xffd54a);
+    if (haveFix) guide_dot(u->mapMarks, mx, my, 6, 0x4dd68c);
+#else
+    lv_label_set_text(u->mapInfo, "This build has no map tile support.");
+    (void)wp;
+    (void)haveFix;
+#endif
+}
+
+static void on_guide_screen_timer(lv_timer_t *t)
+{
+    GuideUi *u = (GuideUi *)lv_timer_get_user_data(t);
+    if (!u || !u->dist || !lv_obj_is_valid(u->dist) || g_guideWpIdx < 0 || g_guideWpIdx >= g_numWaypoints) return;
+
+    Waypoint &wp = g_waypoints[g_guideWpIdx];
+    bool haveFix = !(g_myLat == 0 && g_myLon == 0);
     float distKm = 0.0f, bearingDeg = 0.0f;
     const char *card = "N";
-    calc_dist_bearing(g_myLat, g_myLon, wp.lat, wp.lon, distKm, bearingDeg, card);
+    if (!haveFix) {
+        lv_label_set_text(u->dist, "Waiting GPS fix...");
+    } else {
+        calc_dist_bearing(g_myLat, g_myLon, wp.lat, wp.lon, distKm, bearingDeg, card);
+        char buf[64];
+        if (distKm < 1.0f)
+            snprintf(buf, sizeof(buf), "%dm  %s  (%03d°)", (int)(distKm * 1000.0f), card, (int)bearingDeg);
+        else
+            snprintf(buf, sizeof(buf), "%.2fkm  %s  (%03d°)", distKm, card, (int)bearingDeg);
+        lv_label_set_text(u->dist, buf);
+    }
+    char b[64];
+    int32_t dAlt = (g_myAlt && wp.alt) ? (wp.alt - g_myAlt) : 0;
+    snprintf(b, sizeof(b), "Elev delta: %+dm (Target: %dm)", (int)dAlt, (int)wp.alt);
+    lv_label_set_text(u->alt, b);
 
-    char buf[64];
-    if (distKm < 1.0f)
-        snprintf(buf, sizeof(buf), "%dm  %s  (%03d°)", (int)(distKm * 1000.0f), card, (int)bearingDeg);
-    else
-        snprintf(buf, sizeof(buf), "%.2fkm  %s  (%03d°)", distKm, card, (int)bearingDeg);
-    lv_label_set_text(lblDist, buf);
+    if (u->tab == 1) guide_refresh_compass(u, wp, haveFix, bearingDeg);
+    if (u->tab == 2) guide_refresh_map(u, wp, haveFix);
+}
+
+static lv_obj_t *guide_panel(lv_obj_t *parent)
+{
+    lv_obj_t *p = lv_obj_create(parent);
+    lv_obj_remove_style_all(p);
+    lv_obj_set_size(p, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(p, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(p, 6, 0);
+    return p;
 }
 
 static void on_open_guidance(lv_event_t *e)
@@ -419,6 +966,7 @@ static void on_open_guidance(lv_event_t *e)
     int idx = (int)(intptr_t)lv_event_get_user_data(e);
     if (idx < 0 || idx >= g_numWaypoints) return;
     g_guideWpIdx = idx;
+    mag_probe();
 
     Waypoint &wp = g_waypoints[idx];
     char title[40];
@@ -428,54 +976,148 @@ static void on_open_guidance(lv_event_t *e)
     lv_obj_t *root = create_subscreen(title, &body);
     if (!root || !body) return;
 
-    // Card container
+    GuideUi *u = new GuideUi();
+    g_gu = u;
+    u->zoomManual = 0;
+
+    // name and distance stay on top of every tab
     lv_obj_t *card = lv_obj_create(body);
     lv_obj_remove_style_all(card);
     lv_obj_set_size(card, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_style_bg_color(card, lv_color_hex(g_tItemBg), 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(card, 8, 0);
-    lv_obj_set_style_pad_all(card, 12, 0);
+    lv_obj_set_style_pad_all(card, 8, 0);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(card, 8, 0);
+    lv_obj_set_style_pad_row(card, 4, 0);
 
-    // Target Name
     lv_obj_t *nameLbl = lv_label_create(card);
     lv_label_set_text(nameLbl, wp.name);
     lv_obj_set_style_text_font(nameLbl, &ui_font_montserrat_16, 0);
     lv_obj_set_style_text_color(nameLbl, lv_color_hex(g_tAccent), 0);
 
-    // Big Distance & Bearing Label
-    lv_obj_t *distLbl = lv_label_create(card);
-    lv_obj_set_style_text_font(distLbl, &ui_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(distLbl, lv_color_hex(0xffffff), 0);
-    lv_label_set_text(distLbl, "Calculating...");
+    u->dist = lv_label_create(card);
+    lv_obj_set_style_text_font(u->dist, &ui_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(u->dist, lv_color_hex(0xffffff), 0);
+    lv_label_set_text(u->dist, "Calculating...");
 
-    // Target Coordinates
-    lv_obj_t *coordLbl = lv_label_create(card);
+    // tab bar
+    lv_obj_t *bar = lv_obj_create(body);
+    lv_obj_remove_style_all(bar);
+    lv_obj_set_size(bar, lv_pct(100), 30);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(bar, 4, 0);
+    const char *names[3] = {"Text", "Compass", "Map"};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = lv_button_create(bar);
+        lv_obj_set_size(b, lv_pct(32), 30);
+        lv_obj_set_style_radius(b, 6, 0);
+        lv_obj_set_style_shadow_width(b, 0, 0);
+        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+        lv_obj_add_event_cb(b, on_guide_tab, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_t *l = lv_label_create(b);
+        lv_label_set_text(l, names[i]);
+        lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(0xffffff), 0);
+        lv_obj_center(l);
+        u->tabBtn[i] = b;
+    }
+
+    // text tab
+    u->pText = guide_panel(body);
+    u->coord = lv_label_create(u->pText);
     char cBuf[64];
     snprintf(cBuf, sizeof(cBuf), "Target: %.5f, %.5f", (double)wp.lat * 1e-7, (double)wp.lon * 1e-7);
-    lv_label_set_text(coordLbl, cBuf);
-    lv_obj_set_style_text_font(coordLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(coordLbl, lv_color_hex(0x9ca3af), 0);
+    lv_label_set_text(u->coord, cBuf);
+    lv_obj_set_style_text_font(u->coord, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->coord, lv_color_hex(0x9ca3af), 0);
+    u->alt = lv_label_create(u->pText);
+    lv_obj_set_style_text_font(u->alt, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->alt, lv_color_hex(0x9ca3af), 0);
 
-    // Elevation Delta
-    lv_obj_t *altLbl = lv_label_create(card);
-    int32_t dAlt = (g_myAlt && wp.alt) ? (wp.alt - g_myAlt) : 0;
-    snprintf(cBuf, sizeof(cBuf), "Elev delta: %+dm (Target: %dm)", (int)dAlt, (int)wp.alt);
-    lv_label_set_text(altLbl, cBuf);
-    lv_obj_set_style_text_font(altLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(altLbl, lv_color_hex(0x9ca3af), 0);
+    // compass tab
+    u->pComp = guide_panel(body);
+    u->dial = lv_obj_create(u->pComp);
+    lv_obj_remove_style_all(u->dial);
+    lv_obj_set_size(u->dial, 150, 150);
+    lv_obj_set_style_radius(u->dial, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(u->dial, lv_color_hex(0x0e1517), 0);
+    lv_obj_set_style_bg_opa(u->dial, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(u->dial, 2, 0);
+    lv_obj_set_style_border_color(u->dial, lv_color_hex(g_tBorder), 0);
+    lv_obj_clear_flag(u->dial, LV_OBJ_FLAG_SCROLLABLE);
+    const char *cards[4] = {"N", "E", "S", "W"};
+    for (int i = 0; i < 4; i++) {
+        u->card[i] = lv_label_create(u->dial);
+        lv_label_set_text(u->card[i], cards[i]);
+        lv_obj_set_style_text_font(u->card[i], &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(u->card[i], lv_color_hex(i == 0 ? 0xe5484d : 0x9ca3af), 0);
+    }
+    u->arrow = lv_line_create(u->dial);
+    lv_obj_set_style_line_color(u->arrow, lv_color_hex(0x4dd68c), 0);
+    lv_obj_set_style_line_width(u->arrow, 4, 0);
+    lv_obj_set_style_line_rounded(u->arrow, true, 0);
+    u->arrowLine = lv_line_create(u->dial);
+    lv_obj_set_style_line_color(u->arrowLine, lv_color_hex(0x4dd68c), 0);
+    lv_obj_set_style_line_width(u->arrowLine, 4, 0);
+    u->headLbl = lv_label_create(u->pComp);
+    lv_obj_set_style_text_font(u->headLbl, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->headLbl, lv_color_hex(0x9ca3af), 0);
+    lv_label_set_text(u->headLbl, "");
+    u->sensorLbl = lv_label_create(u->pComp);
+    lv_obj_set_width(u->sensorLbl, lv_pct(100));
+    lv_label_set_long_mode(u->sensorLbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(u->sensorLbl, &ui_font_montserrat_12, 0);
 
-    // Refresh immediately & start 1s live timer
-    lv_timer_t *tmr = lv_timer_create(on_guide_screen_timer, 1000, distLbl);
+    // map tab
+    u->pMap = guide_panel(body);
+    u->mapBox = lv_obj_create(u->pMap);
+    lv_obj_remove_style_all(u->mapBox);
+    lv_obj_set_size(u->mapBox, lv_pct(100), 230);
+    lv_obj_set_style_bg_color(u->mapBox, lv_color_hex(0x0e1517), 0);
+    lv_obj_set_style_bg_opa(u->mapBox, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(u->mapBox, 6, 0);
+    lv_obj_set_style_clip_corner(u->mapBox, true, 0);
+    lv_obj_clear_flag(u->mapBox, LV_OBJ_FLAG_SCROLLABLE);
+    u->mapTiles = lv_obj_create(u->mapBox);
+    lv_obj_remove_style_all(u->mapTiles);
+    lv_obj_set_size(u->mapTiles, lv_pct(100), lv_pct(100));
+    lv_obj_clear_flag(u->mapTiles, LV_OBJ_FLAG_CLICKABLE);
+    u->mapMarks = lv_obj_create(u->mapBox);
+    lv_obj_remove_style_all(u->mapMarks);
+    lv_obj_set_size(u->mapMarks, lv_pct(100), lv_pct(100));
+    lv_obj_clear_flag(u->mapMarks, LV_OBJ_FLAG_CLICKABLE);
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *zb = lv_button_create(u->mapBox);
+        lv_obj_set_size(zb, 30, 30);
+        lv_obj_align(zb, LV_ALIGN_TOP_RIGHT, -4, 4 + i * 34);
+        lv_obj_set_style_bg_opa(zb, LV_OPA_80, 0);
+        lv_obj_set_style_shadow_width(zb, 0, 0);
+        lv_obj_add_event_cb(zb, on_guide_zoom, LV_EVENT_CLICKED, (void *)(intptr_t)(i ? 1 : -1));
+        lv_obj_t *zlbl = lv_label_create(zb);
+        lv_label_set_text(zlbl, i ? "+" : "-");
+        lv_obj_center(zlbl);
+    }
+    u->mapInfo = lv_label_create(u->pMap);
+    lv_obj_set_style_text_font(u->mapInfo, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->mapInfo, lv_color_hex(0x9ca3af), 0);
+    lv_label_set_text(u->mapInfo, "");
+
+    guide_show_tab(u, g_guideTab >= 0 && g_guideTab < 3 ? g_guideTab : 0);
+
+    lv_timer_t *tmr = lv_timer_create(on_guide_screen_timer, 1000, u);
     on_guide_screen_timer(tmr);
 
-    // Clean up timer when screen is deleted
-    lv_obj_add_event_cb(root, [](lv_event_t *e) {
-        lv_timer_t *t = (lv_timer_t *)lv_event_get_user_data(e);
-        if (t) lv_timer_delete(t);
+    // tear down with the screen
+    lv_obj_add_event_cb(root, [](lv_event_t *ev) {
+        lv_timer_t *t = (lv_timer_t *)lv_event_get_user_data(ev);
+        if (t) {
+            GuideUi *gu = (GuideUi *)lv_timer_get_user_data(t);
+            lv_timer_delete(t);
+            if (gu == g_gu) g_gu = nullptr;
+            delete gu;
+        }
     }, LV_EVENT_DELETE, tmr);
 }
 
@@ -491,10 +1133,18 @@ static void on_delete_waypoint(lv_event_t *e)
     refresh_waypoints_list();
 }
 
+#ifdef RIV_CZ
+static void wpz_fill(void);
+#endif
 static void refresh_waypoints_list()
 {
     if (!g_wpListContainer) return;
+#ifdef RIV_CZ
+    wpz_fill();
+    return;
+#endif
     lv_obj_clean(g_wpListContainer);
+    struct JoyRefresh { lv_obj_t *c; ~JoyRefresh() { if (emoji_joy_refresh) emoji_joy_refresh(c); } } joyRefresh{g_wpListContainer};
 
     if (g_numWaypoints == 0) {
         lv_obj_t *emptyLbl = lv_label_create(g_wpListContainer);
@@ -587,14 +1237,13 @@ static void on_mark_gps_click(lv_event_t *e)
     }
     if (g_numWaypoints >= 16) return;
 
-    // Default label: Camp, Car, Trail, or WP#
-    const char *presets[] = {"Camp", "Car", "Trailhead", "Rendezvous", "Water", "Base"};
+    // numbered checkpoints; one more than the highest number in the list, so a deleted one is not reused in between
+    int highest = 0, number = 0;
+    for (int i = 0; i < g_numWaypoints; i++)
+        if (sscanf(g_waypoints[i].name, "Checkpoint %d", &number) == 1 && number > highest)
+            highest = number;
     char name[24];
-    if (g_numWaypoints < 6) {
-        snprintf(name, sizeof(name), "%s", presets[g_numWaypoints]);
-    } else {
-        snprintf(name, sizeof(name), "WP %d", g_numWaypoints + 1);
-    }
+    snprintf(name, sizeof(name), "Checkpoint %d", highest + 1);
 
     snprintf(g_waypoints[g_numWaypoints].name, sizeof(g_waypoints[g_numWaypoints].name), "%s", name);
     g_waypoints[g_numWaypoints].lat = g_myLat;
@@ -606,8 +1255,250 @@ static void on_mark_gps_click(lv_event_t *e)
     refresh_waypoints_list();
 }
 
+#ifdef RIV_CZ
+// ---- WAYPOINTS ON THE CARDPUTERZERO (320 x 170, keys): two actions on top (1 and 2), one line per checkpoint. Enter opens a
+// checkpoint: guide, map, delete (delete asks first). The other boards keep the screen below.
+static void open_compass_screen(lv_event_t *e);
+static void wpz_fill(void);
+static lv_obj_t *g_wpzSaveLabel = nullptr;
+static int g_wpzIndex = -1;
+static lv_obj_t *g_wpzDetail = nullptr, *g_wpzConfirm = nullptr;
+
+static lv_obj_t *wpz_button(lv_obj_t *parent, const char *name, lv_event_cb_t cb, void *data)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_size(b, 310, 25);
+    lv_obj_set_style_bg_color(b, lv_color_hex(g_tBtnBg), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    if (cb)
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, name);
+    lv_obj_set_style_text_color(l, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 8, 0);
+    return b;
+}
+
+static lv_obj_t *wpz_text(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *font)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_width(l, 310);
+    return l;
+}
+
+static void wpz_where(const Waypoint &wp, char *out, size_t size)
+{
+    if (g_myLat == 0 && g_myLon == 0) {
+        snprintf(out, size, "No GPS");
+        return;
+    }
+    float km = 0.0f, bearing = 0.0f;
+    const char *card = "N";
+    calc_dist_bearing(g_myLat, g_myLon, wp.lat, wp.lon, km, bearing, card);
+    if (km < 1.0f)
+        snprintf(out, size, "%d m  %s", (int)(km * 1000.0f), card);
+    else
+        snprintf(out, size, "%.1f km  %s", km, card);
+}
+
+static void wpz_save(void)
+{
+    if (g_myLat == 0 && g_myLon == 0) {
+        if (g_wpzSaveLabel && lv_obj_is_valid(g_wpzSaveLabel))
+            lv_label_set_text(g_wpzSaveLabel, "No GPS fix yet");
+        return;
+    }
+    if (g_wpzSaveLabel && lv_obj_is_valid(g_wpzSaveLabel))
+        lv_label_set_text(g_wpzSaveLabel, g_numWaypoints >= 16 ? "List is full (16)" : "Save checkpoint");
+    on_mark_gps_click(nullptr); // numbers it, saves it and refills the list
+}
+
+// the keys 1 and 2, whatever has the focus on the list screen
+static void wpz_key_cb(lv_event_t *e)
+{
+    uint32_t key = lv_event_get_key(e);
+    if (key == '1')
+        wpz_save();
+    else if (key == '2')
+        open_compass_screen(nullptr);
+}
+
+static void wpz_remove_cb(lv_event_t *e)
+{
+    // one deferred step in a fixed order: screens away first, then the list is filled again
+    lv_async_call(
+        [](void *) {
+            int i = g_wpzIndex;
+            if (i >= 0 && i < g_numWaypoints) {
+                for (int k = i; k < g_numWaypoints - 1; k++)
+                    g_waypoints[k] = g_waypoints[k + 1];
+                g_numWaypoints--;
+                save_waypoints();
+            }
+            g_wpzIndex = -1;
+            if (g_wpzDetail && lv_obj_is_valid(g_wpzDetail))
+                lv_obj_delete(g_wpzDetail);
+            if (g_wpzConfirm && lv_obj_is_valid(g_wpzConfirm))
+                lv_obj_delete(g_wpzConfirm);
+            g_wpzDetail = g_wpzConfirm = nullptr;
+            wpz_fill();
+        },
+        nullptr);
+}
+
+static void wpz_confirm_cb(lv_event_t *e)
+{
+    if (g_wpzIndex < 0 || g_wpzIndex >= g_numWaypoints)
+        return;
+    char title[48];
+    snprintf(title, sizeof(title), "Delete %s?", g_waypoints[g_wpzIndex].name);
+    lv_obj_t *body = nullptr;
+    lv_obj_t *root = create_subscreen(title, &body);
+    if (!root || !body)
+        return;
+    g_wpzConfirm = root;
+    lv_obj_set_flex_align(body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    wpz_text(body, "\nThis cannot be undone.\n", 0xffffff, &ui_font_montserrat_12);
+    lv_obj_t *keep = wpz_button(body, "Keep", on_subscreen_back, root); // first: it has the focus
+    lv_obj_t *del = wpz_button(body, "Delete", wpz_remove_cb, nullptr);
+    lv_obj_set_style_bg_color(del, lv_color_hex(0xc9514d), 0);
+    lv_obj_align(lv_obj_get_child(keep, 0), LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align(lv_obj_get_child(del, 0), LV_ALIGN_CENTER, 0, 0);
+}
+
+static void wpz_guide_cb(lv_event_t *e)
+{
+    int tab = (int)(intptr_t)lv_event_get_user_data(e);
+    if (g_wpzIndex < 0 || g_wpzIndex >= g_numWaypoints)
+        return;
+    if (tab >= 0)
+        g_guideTab = tab; // "Show on map" opens the guide on its map tab
+    // on_open_guidance takes the checkpoint number from its event: a throwaway object carries it
+    lv_obj_t *carrier = lv_obj_create(lv_layer_sys());
+    lv_obj_add_flag(carrier, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(carrier, on_open_guidance, LV_EVENT_CLICKED, (void *)(intptr_t)g_wpzIndex);
+    lv_obj_send_event(carrier, LV_EVENT_CLICKED, nullptr);
+    lv_obj_delete(carrier);
+}
+
+static void wpz_open_detail_cb(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (i < 0 || i >= g_numWaypoints)
+        return;
+    g_wpzIndex = i;
+    const Waypoint &wp = g_waypoints[i];
+    lv_obj_t *body = nullptr;
+    lv_obj_t *root = create_subscreen(wp.name, &body);
+    if (!root || !body)
+        return;
+    g_wpzDetail = root;
+    lv_obj_set_flex_align(body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(body, 3, 0);
+    char text[80];
+    wpz_where(wp, text, sizeof(text));
+    wpz_text(body, text, g_tAccent, &ui_font_montserrat_20);
+    const char *const ROW[3] = {"Guide me there", "Show on map", "Delete"};
+    for (int r = 0; r < 3; r++) {
+        lv_obj_t *b = wpz_button(body, ROW[r], r == 2 ? wpz_confirm_cb : wpz_guide_cb, (void *)(intptr_t)(r == 1 ? 2 : -1));
+        lv_obj_t *arrow = lv_label_create(b);
+        lv_label_set_text(arrow, ">");
+        lv_obj_set_style_text_color(arrow, lv_color_hex(0x9ca3af), 0);
+        lv_obj_align(arrow, LV_ALIGN_RIGHT_MID, -10, 0);
+    }
+    snprintf(text, sizeof(text), "%.5f, %.5f    %d m high", (double)wp.lat * 1e-7, (double)wp.lon * 1e-7, (int)wp.alt);
+    wpz_text(body, text, 0x9ca3af, &ui_font_montserrat_12);
+}
+
+static void wpz_fill(void)
+{
+    if (!g_wpListContainer || !lv_obj_is_valid(g_wpListContainer))
+        return;
+    lv_obj_clean(g_wpListContainer);
+    struct JoyRefresh { lv_obj_t *c; ~JoyRefresh() { if (emoji_joy_refresh) emoji_joy_refresh(c); } } joyRefresh{g_wpListContainer};
+    if (g_numWaypoints == 0) {
+        wpz_text(g_wpListContainer, "\nNo checkpoints yet", 0xffffff, &ui_font_montserrat_14);
+        wpz_text(g_wpListContainer, "Press 1 to save where you are now\n(needs a GPS fix)", 0x9ca3af, &ui_font_montserrat_12);
+        return;
+    }
+    for (int i = 0; i < g_numWaypoints; i++) {
+        lv_obj_t *b = wpz_button(g_wpListContainer, g_waypoints[i].name, wpz_open_detail_cb, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(b, wpz_key_cb, LV_EVENT_KEY, nullptr);
+        char where[40];
+        wpz_where(g_waypoints[i], where, sizeof(where));
+        lv_obj_t *dist = lv_label_create(b);
+        lv_label_set_text(dist, where);
+        lv_obj_set_style_text_color(dist, lv_color_hex(g_tAccent), 0);
+        lv_obj_set_style_text_font(dist, &ui_font_montserrat_12, 0);
+        lv_obj_align(dist, LV_ALIGN_RIGHT_MID, -24, 0);
+        lv_obj_t *arrow = lv_label_create(b);
+        lv_label_set_text(arrow, ">");
+        lv_obj_set_style_text_color(arrow, lv_color_hex(0x9ca3af), 0);
+        lv_obj_align(arrow, LV_ALIGN_RIGHT_MID, -8, 0);
+    }
+}
+
+static void wpz_open(void)
+{
+    load_waypoints();
+    lv_obj_t *body = nullptr;
+    lv_obj_t *root = create_subscreen("Waypoints", &body);
+    if (!root || !body)
+        return;
+    lv_obj_set_style_pad_row(body, 4, 0);
+    lv_obj_t *top = lv_obj_create(body);
+    lv_obj_remove_style_all(top);
+    lv_obj_set_size(top, 310, 28);
+    lv_obj_remove_flag(top, LV_OBJ_FLAG_SCROLLABLE);
+    const char *const KEY[2] = {"1", "2"};
+    const char *const NAME[2] = {"Save checkpoint", "Compass"};
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *b = wpz_button(top, NAME[i], nullptr, nullptr);
+        lv_obj_set_size(b, 153, 28);
+        lv_obj_set_pos(b, i * 157, 0);
+        lv_obj_add_event_cb(
+            b,
+            [](lv_event_t *e) {
+                if (lv_event_get_user_data(e))
+                    open_compass_screen(nullptr);
+                else
+                    wpz_save();
+            },
+            LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(b, wpz_key_cb, LV_EVENT_KEY, nullptr);
+        lv_obj_align(lv_obj_get_child(b, 0), LV_ALIGN_LEFT_MID, 26, 0);
+        if (i == 0)
+            g_wpzSaveLabel = lv_obj_get_child(b, 0);
+        lv_obj_t *k = lv_label_create(b);
+        lv_label_set_text(k, KEY[i]);
+        lv_obj_set_style_text_color(k, lv_color_hex(0xFFC107), 0);
+        lv_obj_set_style_text_font(k, &ui_font_montserrat_14, 0);
+        lv_obj_align(k, LV_ALIGN_LEFT_MID, 10, 0);
+    }
+    g_wpListContainer = lv_obj_create(body);
+    lv_obj_remove_style_all(g_wpListContainer);
+    lv_obj_set_size(g_wpListContainer, 310, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(g_wpListContainer, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(g_wpListContainer, 3, 0);
+    wpz_fill();
+}
+#endif // RIV_CZ
+
 static void open_waypoints_screen(lv_event_t *e)
 {
+#ifdef RIV_CZ
+    wpz_open();
+    return;
+#endif
     load_waypoints();
     lv_obj_t *body = nullptr;
     lv_obj_t *root = create_subscreen("Waypoints & Compass", &body);
@@ -695,27 +1586,40 @@ static void update_radar_display()
 
     // Signal Bars
     if (g_radarBarsLbl) {
-        const char *bars = "[ . . . . . ]";
-        if (rn.rssi > -80) bars = "[ ##### ] (Excellent)";
-        else if (rn.rssi > -95) bars = "[ ####. ] (Good)";
-        else if (rn.rssi > -105) bars = "[ ###.. ] (Fair)";
-        else if (rn.rssi > -115) bars = "[ ##... ] (Weak)";
-        else if (rn.rssi > -128) bars = "[ #.... ] (Marginal)";
+        const char *bars = rn.rssi == -120 ? "No direct signal from this node yet" : "[ . . . . . ]";
+        if (rn.rssi != -120 && rn.rssi > -80) bars = "[ ##### ] (Excellent)";
+        else if (rn.rssi != -120 && rn.rssi > -95) bars = "[ ####. ] (Good)";
+        else if (rn.rssi != -120 && rn.rssi > -105) bars = "[ ###.. ] (Fair)";
+        else if (rn.rssi != -120 && rn.rssi > -115) bars = "[ ##... ] (Weak)";
+        else if (rn.rssi != -120 && rn.rssi > -128) bars = "[ #.... ] (Marginal)";
         lv_label_set_text(g_radarBarsLbl, bars);
     }
 
     if (g_radarSigLbl) {
         char sBuf[48];
-        snprintf(sBuf, sizeof(sBuf), "RSSI: %d dBm  |  SNR: %+.1f dB", (int)rn.rssi, rn.snr);
+        if (rn.rssi == -120)
+            snprintf(sBuf, sizeof(sBuf), "(only nodes heard directly have one)");
+        else
+            snprintf(sBuf, sizeof(sBuf), "RSSI: %d dBm  |  SNR: %+.1f dB", (int)rn.rssi, rn.snr);
         lv_label_set_text(g_radarSigLbl, sBuf);
     }
 
     if (g_radarHeardLbl) {
-        uint32_t nowSec = millis() / 1000;
-        uint32_t age = (nowSec > rn.lastHeard) ? (nowSec - rn.lastHeard) : 0;
-        char hBuf[32];
-        if (age < 60) snprintf(hBuf, sizeof(hBuf), "Last heard: %ds ago", (int)age);
-        else snprintf(hBuf, sizeof(hBuf), "Last heard: %dm ago", (int)(age / 60));
+        uint32_t nowSec = (uint32_t)time(nullptr);
+        char hBuf[40];
+        if (!rn.lastHeard) {
+            snprintf(hBuf, sizeof(hBuf), "Last heard: unknown");
+        } else {
+            uint32_t age = (nowSec > rn.lastHeard) ? (nowSec - rn.lastHeard) : 0;
+            if (age < 60)
+                snprintf(hBuf, sizeof(hBuf), "Last heard: %d s ago", (int)age);
+            else if (age < 3600)
+                snprintf(hBuf, sizeof(hBuf), "Last heard: %d min ago", (int)(age / 60));
+            else if (age < 172800)
+                snprintf(hBuf, sizeof(hBuf), "Last heard: %d h ago", (int)(age / 3600));
+            else
+                snprintf(hBuf, sizeof(hBuf), "Last heard: %d days ago", (int)(age / 86400));
+        }
         lv_label_set_text(g_radarHeardLbl, hBuf);
     }
 }
@@ -734,8 +1638,22 @@ static void on_radar_ping(lv_event_t *e)
     RadarNode &rn = g_radarNodes[g_radarSelectedIdx];
     emoji_trigger_traceroute(rn.nodeNum, 0);
     if (g_radarPingStatusLbl) {
-        lv_label_set_text(g_radarPingStatusLbl, "Ping dispatched! Listening for ACK...");
+        lv_label_set_text(g_radarPingStatusLbl, "Traceroute request sent to this node");
         lv_obj_set_style_text_color(g_radarPingStatusLbl, lv_color_hex(g_tAccent), 0);
+    }
+}
+
+// the node list newest first; the list is sorted when the screen opens, not while it is being used
+static void radar_sort(void)
+{
+    for (int i = 1; i < g_radarCount; i++) {
+        RadarNode key = g_radarNodes[i];
+        int j = i - 1;
+        while (j >= 0 && g_radarNodes[j].lastHeard < key.lastHeard) {
+            g_radarNodes[j + 1] = g_radarNodes[j];
+            j--;
+        }
+        g_radarNodes[j + 1] = key;
     }
 }
 
@@ -745,6 +1663,8 @@ static void open_node_radar_screen(lv_event_t *e)
     lv_obj_t *root = create_subscreen("Node Radar", &body);
     if (!root || !body) return;
 
+    radar_sort();
+    g_radarSelectedIdx = 0;
     // Dropdown Node Picker
     lv_obj_t *dd = lv_dropdown_create(body);
     lv_obj_set_size(dd, lv_pct(100), 36);
@@ -814,124 +1734,86 @@ static void open_node_radar_screen(lv_event_t *e)
     lv_obj_set_style_align(g_radarPingStatusLbl, LV_ALIGN_CENTER, 0);
 
     update_radar_display();
+    lv_timer_t *tick = lv_timer_create([](lv_timer_t *) { update_radar_display(); }, 2000, nullptr);
+    lv_obj_add_event_cb(
+        root,
+        [](lv_event_t *ev) {
+            lv_timer_delete((lv_timer_t *)lv_event_get_user_data(ev));
+            g_radarNameLbl = g_radarDistLbl = g_radarSigLbl = g_radarBarsLbl = g_radarHeardLbl = g_radarPingStatusLbl = nullptr;
+        },
+        LV_EVENT_DELETE, tick);
 }
 
 // -------------------------------------------------------------
 // 3. RF Channel Monitor (Passive Health Overview) Screen
 // -------------------------------------------------------------
 
+static lv_obj_t *g_rfCh = nullptr, *g_rfBar = nullptr, *g_rfAir = nullptr, *g_rfSig = nullptr, *g_rfRx = nullptr;
+
+static void rf_fill(void)
+{
+    if (!g_rfCh)
+        return;
+    char buf[96];
+    if (g_haveMetrics) {
+        snprintf(buf, sizeof(buf), "Channel use: %.1f%%", g_chUtil);
+        lv_label_set_text(g_rfCh, buf);
+        snprintf(buf, sizeof(buf), "This node's transmit airtime: %.2f%%", g_airUtil);
+        lv_label_set_text(g_rfAir, buf);
+    } else {
+        lv_label_set_text(g_rfCh, "Channel use: waiting");
+        lv_label_set_text(g_rfAir, "Airtime: waiting for this node's report");
+    }
+    int v = g_haveMetrics ? (int)g_chUtil : 0;
+    lv_bar_set_value(g_rfBar, v > 100 ? 100 : v, LV_ANIM_OFF);
+    uint32_t col = (g_chUtil > 50.0f) ? 0xef4444 : (g_chUtil > 25.0f ? 0xf59e0b : 0x10b981);
+    lv_obj_set_style_bg_color(g_rfBar, lv_color_hex(col), LV_PART_INDICATOR);
+    if (g_sigSamples)
+        snprintf(buf, sizeof(buf), "Direct neighbours: %.0f dBm, SNR %+.1f dB", g_avgRssi, g_avgSnr);
+    else
+        snprintf(buf, sizeof(buf), "Direct neighbours: none heard yet");
+    lv_label_set_text(g_rfSig, buf);
+    snprintf(buf, sizeof(buf), "Packets received since start: %u", (unsigned)g_rxPkts);
+    lv_label_set_text(g_rfRx, buf);
+}
+
 static void on_rf_timer(lv_timer_t *t)
 {
-    lv_obj_t *body = (lv_obj_t *)lv_timer_get_user_data(t);
-    if (!body || !lv_obj_is_valid(body)) return;
+    rf_fill();
+}
 
-    // Refresh gauges and texts
-    lv_obj_t *chBar = (lv_obj_t *)lv_obj_get_user_data(body);
-    if (chBar && lv_obj_is_valid(chBar)) {
-        int v = (int)g_chUtil;
-        if (v > 100) v = 100;
-        lv_bar_set_value(chBar, v, LV_ANIM_ON);
-    }
+static lv_obj_t *rf_line(lv_obj_t *parent, uint32_t color, const lv_font_t *font)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_width(l, lv_pct(100));
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_obj_set_style_text_font(l, font, 0);
+    return l;
 }
 
 static void open_rf_monitor_screen(lv_event_t *e)
 {
     lv_obj_t *body = nullptr;
     lv_obj_t *root = create_subscreen("RF Channel Monitor", &body);
-    if (!root || !body) return;
-
-    // Section 1: Channel Utilization Gauge
-    lv_obj_t *cCard = lv_obj_create(body);
-    lv_obj_remove_style_all(cCard);
-    lv_obj_set_size(cCard, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(cCard, lv_color_hex(g_tItemBg), 0);
-    lv_obj_set_style_bg_opa(cCard, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(cCard, 8, 0);
-    lv_obj_set_style_pad_all(cCard, 10, 0);
-    lv_obj_set_flex_flow(cCard, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(cCard, 6, 0);
-
-    lv_obj_t *chLbl = lv_label_create(cCard);
-    char buf[64];
-    snprintf(buf, sizeof(buf), "Channel Air Util: %.1f%%", g_chUtil);
-    lv_label_set_text(chLbl, buf);
-    lv_obj_set_style_text_font(chLbl, &ui_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(chLbl, lv_color_hex(0xffffff), 0);
-
-    lv_obj_t *bar = lv_bar_create(cCard);
-    lv_obj_set_size(bar, lv_pct(100), 10);
-    lv_bar_set_range(bar, 0, 100);
-    lv_bar_set_value(bar, (int)g_chUtil, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(0x374151), LV_PART_MAIN);
-    // Dynamic color: green if low, red if high
-    uint32_t barCol = (g_chUtil > 50.0f) ? 0xef4444 : (g_chUtil > 25.0f ? 0xf59e0b : 0x10b981);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(barCol), LV_PART_INDICATOR);
-
-    // Section 2: Tx Air Util & Noise
-    lv_obj_t *txCard = lv_obj_create(body);
-    lv_obj_remove_style_all(txCard);
-    lv_obj_set_size(txCard, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(txCard, lv_color_hex(g_tItemBg), 0);
-    lv_obj_set_style_bg_opa(txCard, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(txCard, 8, 0);
-    lv_obj_set_style_pad_all(txCard, 10, 0);
-    lv_obj_set_flex_flow(txCard, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(txCard, 4, 0);
-
-    lv_obj_t *txLbl = lv_label_create(txCard);
-    snprintf(buf, sizeof(buf), "Device Tx Airtime: %.2f%% (Duty Cycle OK)", g_airUtil);
-    lv_label_set_text(txLbl, buf);
-    lv_obj_set_style_text_font(txLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(txLbl, lv_color_hex(g_tAccent), 0);
-
-    lv_obj_t *sigLbl = lv_label_create(txCard);
-    snprintf(buf, sizeof(buf), "Avg Mesh Signal: %.0f dBm (SNR %+.1f dB)", g_avgRssi, g_avgSnr);
-    lv_label_set_text(sigLbl, buf);
-    lv_obj_set_style_text_font(sigLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(sigLbl, lv_color_hex(0x9ca3af), 0);
-
-    // Section 3: Traffic Counters
-    lv_obj_t *cntCard = lv_obj_create(body);
-    lv_obj_remove_style_all(cntCard);
-    lv_obj_set_size(cntCard, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(cntCard, lv_color_hex(g_tItemBg), 0);
-    lv_obj_set_style_bg_opa(cntCard, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(cntCard, 8, 0);
-    lv_obj_set_style_pad_all(cntCard, 10, 0);
-    lv_obj_set_flex_flow(cntCard, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(cntCard, 4, 0);
-
-    lv_obj_t *rxLbl = lv_label_create(cntCard);
-    snprintf(buf, sizeof(buf), "RX Packets: %u", (unsigned)g_rxPkts);
-    lv_label_set_text(rxLbl, buf);
-    lv_obj_set_style_text_font(rxLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(rxLbl, lv_color_hex(0xffffff), 0);
-
-    lv_obj_t *txCntLbl = lv_label_create(cntCard);
-    snprintf(buf, sizeof(buf), "TX Packets: %u", (unsigned)g_txPkts);
-    lv_label_set_text(txCntLbl, buf);
-    lv_obj_set_style_text_font(txCntLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(txCntLbl, lv_color_hex(0xffffff), 0);
-
-    lv_obj_t *badLbl = lv_label_create(cntCard);
-    snprintf(buf, sizeof(buf), "CRC Errors / Drops: %u", (unsigned)g_badPkts);
-    lv_label_set_text(badLbl, buf);
-    lv_obj_set_style_text_font(badLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(badLbl, (g_badPkts > 0) ? lv_color_hex(0xf87171) : lv_color_hex(0x9ca3af), 0);
-
-    // Note at bottom
-    lv_obj_t *noteLbl = lv_label_create(body);
-    lv_label_set_text(noteLbl, "100% passive RF monitoring.\nZero transmissions, no LoRa RX interference.");
-    lv_obj_set_style_text_font(noteLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(noteLbl, lv_color_hex(0x6b7280), 0);
-    lv_obj_set_style_pad_all(noteLbl, 6, 0);
-
-    lv_obj_set_user_data(body, bar);
-    lv_timer_t *tmr = lv_timer_create(on_rf_timer, 1000, body);
-    lv_obj_add_event_cb(root, [](lv_event_t *e) {
-        lv_timer_t *t = (lv_timer_t *)lv_event_get_user_data(e);
-        if (t) lv_timer_delete(t);
-    }, LV_EVENT_DELETE, tmr);
+    if (!root || !body)
+        return;
+    g_rfCh = rf_line(body, 0xffffff, &ui_font_montserrat_14);
+    g_rfBar = lv_bar_create(body);
+    lv_obj_set_size(g_rfBar, lv_pct(100), 10);
+    lv_bar_set_range(g_rfBar, 0, 100);
+    lv_obj_set_style_bg_color(g_rfBar, lv_color_hex(0x374151), LV_PART_MAIN);
+    g_rfAir = rf_line(body, g_tAccent, &ui_font_montserrat_12);
+    g_rfSig = rf_line(body, 0xe5e7eb, &ui_font_montserrat_12);
+    g_rfRx = rf_line(body, 0x9ca3af, &ui_font_montserrat_12);
+    rf_fill();
+    lv_timer_t *tmr = lv_timer_create(on_rf_timer, 1000, nullptr);
+    lv_obj_add_event_cb(
+        root,
+        [](lv_event_t *ev) {
+            lv_timer_delete((lv_timer_t *)lv_event_get_user_data(ev));
+            g_rfCh = g_rfBar = g_rfAir = g_rfSig = g_rfRx = nullptr;
+        },
+        LV_EVENT_DELETE, tmr);
 }
 
 // -------------------------------------------------------------
@@ -941,30 +1823,94 @@ static void open_rf_monitor_screen(lv_event_t *e)
 static lv_obj_t *g_notesList = nullptr;
 static char g_currentNotePath[64] = {0};
 static lv_obj_t *g_noteTa = nullptr;
+static lv_obj_t *g_noteName = nullptr;
+static lv_obj_t *g_noteFocus = nullptr;
 
 static void refresh_notes_list();
 
+static void on_note_field_event(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_indev_t *act = lv_indev_active();
+    bool touched = act && lv_indev_get_type(act) == LV_INDEV_TYPE_POINTER;
+    if (code == LV_EVENT_CLICKED || (code == LV_EVENT_FOCUSED && touched)) {
+        lv_obj_t *ta = (lv_obj_t *)lv_event_get_target(e);
+        g_noteFocus = ta;
+        if (g_kb) {
+            lv_obj_clear_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(g_kb);
+        }
+        if (g_showKb) g_showKb(ta);
+    }
+}
+
+// keyboard icon: first press opens the keyboard, second press closes it
+static void on_note_kb_toggle(lv_event_t *e)
+{
+    if (!g_kb) return;
+    if (lv_obj_has_flag(g_kb, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_t *ta = g_noteFocus ? g_noteFocus : g_noteTa;
+        lv_obj_clear_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(g_kb);
+        if (g_showKb && ta) g_showKb(ta);
+    } else {
+        lv_obj_add_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+        lv_group_t *grp = lv_group_get_default();
+        if (grp) {
+            lv_group_set_editing(grp, false);
+            lv_obj_t *ta = g_noteFocus ? g_noteFocus : g_noteTa;
+            if (ta && lv_obj_is_valid(ta)) lv_group_focus_obj(ta);
+        }
+    }
+}
+
 static void on_save_note(lv_event_t *e)
 {
-    if (!g_noteTa || !g_currentNotePath[0]) return;
+    if (!g_noteTa || !g_noteName || !g_currentNotePath[0]) return;
     const char *txt = lv_textarea_get_text(g_noteTa);
+
+    char name[40];
+    snprintf(name, sizeof(name), "%s", lv_textarea_get_text(g_noteName));
+    for (char *c = name; *c; c++)
+        if (strchr("/\:*?\"<>|", *c)) *c = '_';
+    size_t n = strlen(name);
+    while (n && name[n - 1] == ' ') name[--n] = 0;
+    if (!name[0]) snprintf(name, sizeof(name), "note");
+    n = strlen(name);
+    if (n < 4 || strcasecmp(name + n - 4, ".txt") != 0) strncat(name, ".txt", sizeof(name) - strlen(name) - 1);
+    char newPath[64];
+    snprintf(newPath, sizeof(newPath), "/notes/%s", name);
+    bool renamed = strcmp(newPath, g_currentNotePath) != 0;
 
 #ifdef HAS_SDCARD
     if (emoji_sd_ready && emoji_sd_ready()) {
         ISpiLock::Guard bus;
         if (!SDFs.exists("/notes")) SDFs.mkdir("/notes");
-        FsFile f = SDFs.open(g_currentNotePath, O_WRONLY | O_CREAT | O_TRUNC);
+        FsFile f = SDFs.open(newPath, O_WRONLY | O_CREAT | O_TRUNC);
         if (f) {
             if (txt) f.write(txt);
             f.close();
+            if (renamed && SDFs.exists(g_currentNotePath)) SDFs.remove(g_currentNotePath);
         }
     }
 #endif
-    // Also save to NVS backup
-    Preferences p;
-    if (p.begin("fnotes", false)) {
-        p.putString("note", txt ? txt : "");
-        p.end();
+#if defined(ARCH_PORTDUINO)
+    mkdir(nf_rel("/notes"), 0755);
+    FILE *lf = fopen(nf_rel(newPath), "w");
+    if (lf) {
+        if (txt) fputs(txt, lf);
+        fclose(lf);
+        if (renamed && nf_exists(g_currentNotePath)) remove(nf_rel(g_currentNotePath));
+    }
+#endif
+    snprintf(g_currentNotePath, sizeof(g_currentNotePath), "%s", newPath);
+    lv_textarea_set_text(g_noteName, name);
+    if (strstr(newPath, "scratchpad")) {
+        Preferences p;
+        if (p.begin("fnotes", false)) {
+            p.putString("note", txt ? txt : "");
+            p.end();
+        }
     }
 
     lv_obj_t *saveBtn = (lv_obj_t *)lv_event_get_target(e);
@@ -972,6 +1918,38 @@ static void on_save_note(lv_event_t *e)
         lv_obj_t *lbl = lv_obj_get_child(saveBtn, 0);
         if (lbl) lv_label_set_text(lbl, "Saved!");
     }
+    if (g_notesList && lv_obj_is_valid(g_notesList)) refresh_notes_list();
+}
+
+static lv_obj_t *note_button(lv_obj_t *parent, const char *text, uint32_t color, int w, lv_event_cb_t cb)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_size(b, w, 30);
+    lv_obj_set_style_bg_color(b, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b, 4, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_color(l, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_align(l, LV_ALIGN_CENTER, 0);
+    return b;
+}
+
+static lv_obj_t *note_field(lv_obj_t *parent, int h, const char *placeholder, bool oneLine)
+{
+    lv_obj_t *ta = lv_textarea_create(parent);
+    lv_obj_set_size(ta, lv_pct(100), h);
+    lv_obj_set_style_bg_color(ta, lv_color_hex(g_tItemBg), 0);
+    lv_obj_set_style_text_color(ta, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_text_font(ta, &ui_font_montserrat_14, 0);
+    lv_obj_set_style_radius(ta, 6, 0);
+    lv_textarea_set_one_line(ta, oneLine);
+    lv_textarea_set_placeholder_text(ta, placeholder);
+    lv_obj_add_event_cb(ta, on_note_field_event, LV_EVENT_ALL, nullptr);
+    return ta;
 }
 
 static void open_note_editor(const char *path, const char *title)
@@ -982,57 +1960,47 @@ static void open_note_editor(const char *path, const char *title)
     lv_obj_t *root = create_subscreen(title, &body);
     if (!root || !body) return;
 
-    // Top action bar inside body: [ Save Note ]
-    lv_obj_t *saveBtn = lv_button_create(body);
-    lv_obj_set_size(saveBtn, lv_pct(100), 30);
-    lv_obj_set_style_bg_color(saveBtn, lv_color_hex(0x10b981), 0); // Emerald green
-    lv_obj_set_style_bg_opa(saveBtn, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(saveBtn, 4, 0);
-    lv_obj_set_style_shadow_width(saveBtn, 0, 0);
-    lv_obj_add_event_cb(saveBtn, on_save_note, LV_EVENT_CLICKED, nullptr);
+    // [ Save Note ][ keyboard ]
+    lv_obj_t *bar = lv_obj_create(body);
+    lv_obj_remove_style_all(bar);
+    lv_obj_set_size(bar, lv_pct(100), 30);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(bar, 6, 0);
+    note_button(bar, "Save Note", 0x10b981, 150, on_save_note);
+    note_button(bar, "KB", g_tBtnBg, 44, on_note_kb_toggle);
 
-    lv_obj_t *sLbl = lv_label_create(saveBtn);
-    lv_label_set_text(sLbl, "Save Note");
-    lv_obj_set_style_text_color(sLbl, lv_color_hex(0xffffff), 0);
-    lv_obj_set_style_text_font(sLbl, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_align(sLbl, LV_ALIGN_CENTER, 0);
-
-    // Text Area
-    g_noteTa = lv_textarea_create(body);
-    lv_obj_set_size(g_noteTa, lv_pct(100), 180);
-    lv_obj_set_style_bg_color(g_noteTa, lv_color_hex(g_tItemBg), 0);
-    lv_obj_set_style_text_color(g_noteTa, lv_color_hex(0xffffff), 0);
-    lv_obj_set_style_text_font(g_noteTa, &ui_font_montserrat_14, 0);
-    lv_obj_set_style_radius(g_noteTa, 6, 0);
-    lv_textarea_set_placeholder_text(g_noteTa, "Type field notes here...");
-
-    // Click handler to summon keyboard
-    lv_obj_add_event_cb(g_noteTa, [](lv_event_t *e) {
-        lv_event_code_t code = lv_event_get_code(e);
-        if (code == LV_EVENT_CLICKED || code == LV_EVENT_FOCUSED) {
-            if (g_kb) {
-                lv_obj_clear_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_move_foreground(g_kb);
-            }
-            if (g_showKb) g_showKb(g_noteTa);
-        }
-    }, LV_EVENT_ALL, nullptr);
+    // File name (upper) and content (lower)
+    g_noteName = note_field(body, 34, "File name", true);
+    lv_textarea_set_max_length(g_noteName, 28);
+    const char *base = strrchr(path, '/');
+    lv_textarea_set_text(g_noteName, base ? base + 1 : path);
+    g_noteTa = note_field(body, 150, "Type field notes here...", false);
+    g_noteFocus = g_noteTa;
 
     // Load existing content
-    char content[512] = {0};
+    static char content[2048];
+    content[0] = 0;
 #ifdef HAS_SDCARD
     if (emoji_sd_ready && emoji_sd_ready()) {
         ISpiLock::Guard bus;
         if (SDFs.exists(path)) {
             FsFile f = SDFs.open(path, O_RDONLY);
             if (f) {
-                f.read(content, sizeof(content) - 1);
+                int n = f.read(content, sizeof(content) - 1);
+                content[n > 0 ? n : 0] = 0;
                 f.close();
             }
         }
     }
 #endif
-    if (content[0] == 0) {
+#if defined(ARCH_PORTDUINO)
+    if (FILE *lf = fopen(nf_rel(path), "r")) {
+        size_t n = fread(content, 1, sizeof(content) - 1, lf);
+        content[n] = 0;
+        fclose(lf);
+    }
+#endif
+    if (content[0] == 0 && strstr(path, "scratchpad")) {
         Preferences p;
         if (p.begin("fnotes", true)) {
             snprintf(content, sizeof(content), "%s", p.getString("note", "").c_str());
@@ -1052,13 +2020,33 @@ static void on_open_note_click(lv_event_t *e)
 
 static void on_new_note_click(lv_event_t *e)
 {
-    open_note_editor("/notes/scratchpad.txt", "Scratchpad");
+    char path[64] = "/notes/note_1.txt", title[32] = "note_1.txt";
+#ifdef HAS_SDCARD
+    if (emoji_sd_ready && emoji_sd_ready()) {
+        ISpiLock::Guard bus;
+        if (!SDFs.exists("/notes")) SDFs.mkdir("/notes");
+        for (int i = 1; i < 1000; i++) {
+            snprintf(title, sizeof(title), "note_%d.txt", i);
+            snprintf(path, sizeof(path), "/notes/%s", title);
+            if (!SDFs.exists(path)) break;
+        }
+    }
+#endif
+#if defined(ARCH_PORTDUINO)
+    for (int i = 1; i < 1000; i++) {
+        snprintf(title, sizeof(title), "note_%d.txt", i);
+        snprintf(path, sizeof(path), "/notes/%s", title);
+        if (!nf_exists(path)) break;
+    }
+#endif
+    open_note_editor(path, title);
 }
 
 static void refresh_notes_list()
 {
     if (!g_notesList) return;
     lv_obj_clean(g_notesList);
+    struct JoyRefresh { lv_obj_t *c; ~JoyRefresh() { if (emoji_joy_refresh) emoji_joy_refresh(c); } } joyRefresh{g_notesList};
 
     std::vector<std::string> files;
 #ifdef HAS_SDCARD
@@ -1083,6 +2071,14 @@ static void refresh_notes_list()
     }
 #endif
 
+#if defined(ARCH_PORTDUINO)
+    if (DIR *d = opendir(nf_rel("/notes"))) {
+        while (struct dirent *de = readdir(d)) {
+            if (strstr(de->d_name, ".txt")) files.push_back(de->d_name);
+        }
+        closedir(d);
+    }
+#endif
     if (files.empty()) {
         // Show default Scratchpad row
         files.push_back("scratchpad.txt");
@@ -1136,7 +2132,7 @@ static void open_field_notes_screen(lv_event_t *e)
     lv_obj_add_event_cb(newBtn, on_new_note_click, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *nLbl = lv_label_create(newBtn);
-    lv_label_set_text(nLbl, "+ Open Scratchpad");
+    lv_label_set_text(nLbl, "+ New Note");
     lv_obj_set_style_text_color(nLbl, lv_color_hex(0xffffff), 0);
     lv_obj_set_style_text_font(nLbl, &ui_font_montserrat_12, 0);
     lv_obj_set_style_align(nLbl, LV_ALIGN_CENTER, 0);
@@ -1146,6 +2142,7 @@ static void open_field_notes_screen(lv_event_t *e)
     lv_obj_set_size(g_notesList, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(g_notesList, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(g_notesList, 6, 0);
+    lv_obj_add_event_cb(g_notesList, [](lv_event_t *) { g_notesList = nullptr; }, LV_EVENT_DELETE, nullptr);
 
     refresh_notes_list();
 }
@@ -1153,6 +2150,457 @@ static void open_field_notes_screen(lv_event_t *e)
 // -------------------------------------------------------------
 // Native Tools Tab Hook (EXTRAS Section Divider + 4 Buttons)
 // -------------------------------------------------------------
+
+// -------------------------------------------------------------
+// Compass tool (not tied to a waypoint): dial, heading, calibration, position
+// -------------------------------------------------------------
+
+static bool g_cpDemo = false;         // sweeping demo heading, not a sensor
+static int g_cpOffset = 0;            // magnetic to true north in degrees, applied to the magnetometer only
+static bool g_cpLoaded = false;
+
+extern "C" void emoji_tools_record_sats(uint32_t sats)
+{
+    g_gpsSats = sats;
+}
+
+static void cp_load()
+{
+    if (g_cpLoaded) return;
+    g_cpLoaded = true;
+    Preferences p;
+    if (p.begin("compass", true)) {
+        g_cpOffset = p.getInt("off", 0);
+        if (g_cpOffset < -30 || g_cpOffset > 30) g_cpOffset = 0;
+        if (p.getInt("cal", 0) == 1) {
+            g_magMin[0] = p.getFloat("mn0", g_magMin[0]);
+            g_magMin[1] = p.getFloat("mn1", g_magMin[1]);
+            g_magMax[0] = p.getFloat("mx0", g_magMax[0]);
+            g_magMax[1] = p.getFloat("mx1", g_magMax[1]);
+        }
+        p.end();
+    }
+}
+
+static void cp_save_offset()
+{
+    Preferences p;
+    if (p.begin("compass", false)) {
+        p.putInt("off", g_cpOffset);
+        p.end();
+    }
+}
+
+static void cp_save_cal(bool valid)
+{
+    Preferences p;
+    if (p.begin("compass", false)) {
+        p.putInt("cal", valid ? 1 : 0);
+        if (valid) {
+            p.putFloat("mn0", g_magMin[0]);
+            p.putFloat("mn1", g_magMin[1]);
+            p.putFloat("mx0", g_magMax[0]);
+            p.putFloat("mx1", g_magMax[1]);
+        }
+        p.end();
+    }
+}
+
+static void cp_reset_cal()
+{
+    g_magMin[0] = g_magMin[1] = 32767.0f;
+    g_magMax[0] = g_magMax[1] = -32767.0f;
+}
+
+struct CompassUi {
+    lv_obj_t *dial = nullptr, *card[4] = {nullptr, nullptr, nullptr, nullptr}, *dot[4] = {nullptr, nullptr, nullptr, nullptr};
+    lv_obj_t *arrow = nullptr, *headLbl = nullptr, *subLbl = nullptr, *sensorLbl = nullptr, *posLbl = nullptr;
+    lv_obj_t *offRow = nullptr, *offLbl = nullptr, *calBox = nullptr, *calBar = nullptr, *calLbl = nullptr, *calRow = nullptr;
+    lv_obj_t *calBtnLbl = nullptr, *demoBtnLbl = nullptr;
+    lv_point_precise_t arrowPts[5];
+    bool calibrating = false;
+    bool calDone = false;
+    bool bins[36];
+    int covered = 0;
+    float shown = 0.0f;
+    bool haveShown = false;
+};
+static CompassUi *g_cu = nullptr;
+
+static float cp_wrap180(float d)
+{
+    while (d > 180.0f) d -= 360.0f;
+    while (d < -180.0f) d += 360.0f;
+    return d;
+}
+
+// under 200 px of height the compass is laid out side by side, nothing has to scroll
+static bool cp_short(void) // the side by side compass is the CardputerZero layout (320 x 170)
+{
+#ifdef RIV_CZ
+    return lv_display_get_vertical_resolution(lv_display_get_default()) < 200;
+#else
+    return false;
+#endif
+}
+
+static void cp_refresh(CompassUi *u)
+{
+    float head = 0.0f;
+    int src;
+    if (g_cpDemo) {
+        head = fmodf((float)millis() * 0.012f, 360.0f);
+        src = 3;
+    } else {
+        src = current_heading(head);
+    }
+    bool sim = sim_compass_on();
+    bool realMag = src == 2 && !sim;
+
+    // learning the magnetometer: every ten degrees of a full turn that was seen counts
+    if (u->calibrating && realMag) {
+        int b = ((int)(head / 10.0f)) % 36;
+        if (!u->bins[b]) {
+            u->bins[b] = true;
+            u->covered++;
+        }
+        if (u->covered >= 32) {
+            u->calibrating = false;
+            u->calDone = true;
+            cp_save_cal(true);
+        }
+    }
+
+    // the sensor value is smoothed, a raw magnetometer jitters by a few degrees
+    float target = head;
+    if (src == 2) target = fmodf(head + (realMag ? (float)g_cpOffset : 0.0f) + 360.0f, 360.0f);
+    if (src == 0) {
+        u->haveShown = false;
+    } else if (!u->haveShown || src != 2) {
+        u->shown = target;
+        u->haveShown = true;
+    } else {
+        u->shown = fmodf(u->shown + cp_wrap180(target - u->shown) * 0.35f + 360.0f, 360.0f);
+    }
+    float h = src ? u->shown : 0.0f;
+
+    char buf[110];
+    const char *msg;
+    uint32_t col;
+    if (src == 3) {
+        msg = "Demo heading, not a sensor reading.";
+        col = 0xb28dff;
+    } else if (sim) {
+        msg = "SIMULATED compass (demo mode), not a real sensor reading.";
+        col = 0xb28dff;
+    } else if (g_magType > MAG_NONE) {
+        snprintf(buf, sizeof(buf), "Compass sensor: %s%s", mag_name(), src == 1 ? ". Using the GPS course while moving." : (u->calibrating ? ". Calibrating." : ". Heading is live."));
+        msg = buf;
+        col = 0x4dd68c;
+    } else if (src == 1) {
+        msg = "No compass sensor found. Heading comes from the GPS track, keep moving.";
+        col = 0xffd54a;
+    } else {
+        msg = "No compass sensor and no GPS movement. There is no heading.";
+        col = 0xe5484d;
+    }
+    if (cp_short() && src != 3 && !sim && g_magType <= MAG_NONE)
+        msg = src == 1 ? "No compass sensor.\nHeading from GPS movement" : "No compass sensor.\nWalk outdoors for a heading";
+    lv_label_set_text(u->sensorLbl, msg);
+    lv_obj_set_style_text_color(u->sensorLbl, lv_color_hex(col), 0);
+
+    const int cx = cp_short() ? 58 : 75, cy = cx, R = cx - 9;
+    for (int i = 0; i < 4; i++) {
+        float a = ((float)i * 90.0f - h) * 0.0174533f;
+        lv_obj_set_pos(u->card[i], cx + (int)((R - 9) * sinf(a)) - 5, cy - (int)((R - 9) * cosf(a)) - 8);
+        float d = ((float)i * 90.0f + 45.0f - h) * 0.0174533f;
+        lv_obj_set_pos(u->dot[i], cx + (int)((R - 7) * sinf(d)) - 2, cy - (int)((R - 7) * cosf(d)) - 2);
+    }
+    if (src == 0) {
+        lv_label_set_text(u->headLbl, "---");
+        lv_label_set_text(u->subLbl, "no heading");
+    } else {
+        static const char *card8[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+        snprintf(buf, sizeof(buf), "%03d° %s", (int)(h + 0.5f) % 360, card8[((int)(h / 45.0f + 0.5f)) % 8]);
+        lv_label_set_text(u->headLbl, buf);
+        lv_label_set_text(u->subLbl, src == 1 ? "true north (GPS course)" : (src == 3 ? "demo heading" : (realMag && g_cpOffset == 0 ? "magnetic north" : (realMag ? "true north (offset)" : "simulated"))));
+    }
+
+    // position
+    bool fix = g_gpsSats > 0 && (g_myLat != 0 || g_myLon != 0);
+    if (fix) {
+        float spd = (g_gpsSpeedAt && millis() - g_gpsSpeedAt < 60000) ? g_gpsSpeedKmh : 0.0f;
+        snprintf(buf, sizeof(buf), "%.5f, %.5f\nAltitude %d m  |  %u satellites\nSpeed %.1f km/h", (double)g_myLat * 1e-7, (double)g_myLon * 1e-7,
+                 (int)g_myAlt, (unsigned)g_gpsSats, (double)spd);
+    } else if (g_myLat != 0 || g_myLon != 0) {
+        snprintf(buf, sizeof(buf), "No GPS fix yet\nLast position %.5f, %.5f", (double)g_myLat * 1e-7, (double)g_myLon * 1e-7);
+    } else {
+        snprintf(buf, sizeof(buf), "No GPS fix yet");
+    }
+    if (cp_short()) {
+        float spd = (g_gpsSpeedAt && millis() - g_gpsSpeedAt < 60000) ? g_gpsSpeedKmh : 0.0f;
+        if (fix)
+            snprintf(buf, sizeof(buf), "GPS fix, %u satellites\nSpeed %.1f km/h\n%.5f, %.5f", (unsigned)g_gpsSats, (double)spd,
+                     (double)g_myLat * 1e-7, (double)g_myLon * 1e-7);
+        else if (g_myLat != 0 || g_myLon != 0)
+            snprintf(buf, sizeof(buf), "No GPS fix. Last position\n%.5f, %.5f", (double)g_myLat * 1e-7, (double)g_myLon * 1e-7);
+    }
+    lv_label_set_text(u->posLbl, buf);
+
+    // north offset, calibration and demo controls follow the state
+    char ob[40];
+    snprintf(ob, sizeof(ob), "%s offset: %s%d°", cp_short() ? "North" : "True north", g_cpOffset > 0 ? "+" : "", g_cpOffset);
+    lv_label_set_text(u->offLbl, ob);
+    bool magUsable = (g_magType > MAG_NONE) && !sim && !g_cpDemo;
+    if (magUsable) lv_obj_clear_flag(u->calRow, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(u->calRow, LV_OBJ_FLAG_HIDDEN);
+    if (u->calibrating || u->calDone) {
+        lv_obj_clear_flag(u->calBox, LV_OBJ_FLAG_HIDDEN);
+        lv_bar_set_value(u->calBar, u->covered * 100 / 36, LV_ANIM_OFF);
+        if (u->calDone) {
+            snprintf(buf, sizeof(buf), "Calibrated and saved.");
+        } else {
+            snprintf(buf, sizeof(buf), "Turn the device slowly through a full circle, flat. %d of 360 degrees covered.", u->covered * 10);
+        }
+        lv_label_set_text(u->calLbl, buf);
+    } else {
+        lv_obj_add_flag(u->calBox, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_label_set_text(u->calBtnLbl, u->calibrating ? "Stop" : "Calibrate");
+    lv_label_set_text(u->demoBtnLbl, g_cpDemo ? "Demo heading: on" : "Demo heading: off");
+}
+
+static void cp_timer_cb(lv_timer_t *t)
+{
+    CompassUi *u = (CompassUi *)lv_timer_get_user_data(t);
+    if (u == g_cu) cp_refresh(u);
+}
+
+static void on_cp_calibrate(lv_event_t *e)
+{
+    if (!g_cu) return;
+    if (g_cu->calibrating) {
+        g_cu->calibrating = false;
+    } else {
+        cp_reset_cal();
+        memset(g_cu->bins, 0, sizeof(g_cu->bins));
+        g_cu->covered = 0;
+        g_cu->calDone = false;
+        g_cu->calibrating = true;
+    }
+    cp_refresh(g_cu);
+}
+
+static void on_cp_reset(lv_event_t *e)
+{
+    if (!g_cu) return;
+    cp_reset_cal();
+    cp_save_cal(false);
+    g_cu->calibrating = false;
+    g_cu->calDone = false;
+    g_cu->covered = 0;
+    cp_refresh(g_cu);
+}
+
+static void on_cp_demo(lv_event_t *e)
+{
+    g_cpDemo = !g_cpDemo;
+    if (g_cu) {
+        g_cu->haveShown = false;
+        cp_refresh(g_cu);
+    }
+}
+
+static void on_cp_offset(lv_event_t *e)
+{
+    int d = (int)(intptr_t)lv_event_get_user_data(e);
+    g_cpOffset += d;
+    if (g_cpOffset < -30) g_cpOffset = -30;
+    if (g_cpOffset > 30) g_cpOffset = 30;
+    cp_save_offset();
+    if (g_cu) cp_refresh(g_cu);
+}
+
+static lv_obj_t *cp_button(lv_obj_t *parent, const char *text, int w, lv_event_cb_t cb, void *ud, lv_obj_t **lblOut)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_size(b, w, 30);
+    lv_obj_set_style_bg_color(b, lv_color_hex(g_tBtnBg), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(0xffffff), 0);
+    lv_obj_center(l);
+    if (lblOut) *lblOut = l;
+    return b;
+}
+
+static lv_obj_t *cp_row(lv_obj_t *parent)
+{
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, 6, 0);
+    return r;
+}
+
+static void open_compass_screen(lv_event_t *e)
+{
+    cp_load();
+    mag_probe();
+
+    lv_obj_t *body = nullptr;
+    lv_obj_t *root = create_subscreen("Compass", &body);
+    if (!root || !body) return;
+
+    CompassUi *u = new CompassUi();
+    memset(u->bins, 0, sizeof(u->bins));
+    g_cu = u;
+    lv_obj_set_flex_align(body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    u->dial = lv_obj_create(body);
+    lv_obj_remove_style_all(u->dial);
+    lv_obj_set_size(u->dial, 150, 150);
+    lv_obj_set_style_radius(u->dial, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(u->dial, lv_color_hex(0x0e1517), 0);
+    lv_obj_set_style_bg_opa(u->dial, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(u->dial, 2, 0);
+    lv_obj_set_style_border_color(u->dial, lv_color_hex(g_tBorder), 0);
+    lv_obj_clear_flag(u->dial, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(u->dial, LV_OBJ_FLAG_CLICKABLE);
+    const char *cards[4] = {"N", "E", "S", "W"};
+    for (int i = 0; i < 4; i++) {
+        u->card[i] = lv_label_create(u->dial);
+        lv_label_set_text(u->card[i], cards[i]);
+        lv_obj_set_style_text_font(u->card[i], &ui_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(u->card[i], lv_color_hex(i == 0 ? 0xe5484d : 0x9ca3af), 0);
+        u->dot[i] = guide_dot(u->dial, 75, 75, 2, 0x6c8b87);
+    }
+    // the arrow stays pointing up, the dial turns under it
+    u->arrow = lv_line_create(u->dial);
+    lv_obj_set_style_line_color(u->arrow, lv_color_hex(0x4dd68c), 0);
+    lv_obj_set_style_line_width(u->arrow, 4, 0);
+    lv_obj_set_style_line_rounded(u->arrow, true, 0);
+    u->arrowPts[0] = {75, 20};
+    u->arrowPts[1] = {87, 58};
+    u->arrowPts[2] = {75, 50};
+    u->arrowPts[3] = {63, 58};
+    u->arrowPts[4] = {75, 20};
+    lv_line_set_points(u->arrow, u->arrowPts, 5);
+
+    u->headLbl = lv_label_create(body);
+    lv_obj_set_style_text_font(u->headLbl, &ui_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(u->headLbl, lv_color_hex(0xffffff), 0);
+    lv_label_set_text(u->headLbl, "");
+    u->subLbl = lv_label_create(body);
+    lv_obj_set_style_text_font(u->subLbl, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->subLbl, lv_color_hex(0x9ca3af), 0);
+    lv_label_set_text(u->subLbl, "");
+
+    u->sensorLbl = lv_label_create(body);
+    lv_obj_set_width(u->sensorLbl, lv_pct(100));
+    lv_label_set_long_mode(u->sensorLbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(u->sensorLbl, &ui_font_montserrat_12, 0);
+
+    // north offset
+    u->offRow = cp_row(body);
+    cp_button(u->offRow, "-", 36, on_cp_offset, (void *)(intptr_t)-1, nullptr);
+    lv_obj_t *offWrap = lv_obj_create(u->offRow);
+    lv_obj_remove_style_all(offWrap);
+    lv_obj_set_size(offWrap, 150, 30);
+    u->offLbl = lv_label_create(offWrap);
+    lv_obj_set_style_text_font(u->offLbl, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->offLbl, lv_color_hex(0xe5e7eb), 0);
+    lv_obj_center(u->offLbl);
+    cp_button(u->offRow, "+", 36, on_cp_offset, (void *)(intptr_t)1, nullptr);
+
+    // calibration
+    u->calBox = lv_obj_create(body);
+    lv_obj_remove_style_all(u->calBox);
+    lv_obj_set_size(u->calBox, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(u->calBox, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(u->calBox, 3, 0);
+    u->calBar = lv_bar_create(u->calBox);
+    lv_obj_set_size(u->calBar, lv_pct(100), 8);
+    lv_bar_set_range(u->calBar, 0, 100);
+    lv_obj_set_style_bg_color(u->calBar, lv_color_hex(0x243236), 0);
+    lv_obj_set_style_bg_color(u->calBar, lv_color_hex(0x4dd68c), LV_PART_INDICATOR);
+    u->calLbl = lv_label_create(u->calBox);
+    lv_obj_set_width(u->calLbl, lv_pct(100));
+    lv_label_set_long_mode(u->calLbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(u->calLbl, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->calLbl, lv_color_hex(0x9ca3af), 0);
+    lv_obj_add_flag(u->calBox, LV_OBJ_FLAG_HIDDEN);
+    u->calRow = cp_row(body);
+    cp_button(u->calRow, "Calibrate", 100, on_cp_calibrate, nullptr, &u->calBtnLbl);
+    cp_button(u->calRow, "Reset", 70, on_cp_reset, nullptr, nullptr);
+    lv_obj_add_flag(u->calRow, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *demoRow = cp_row(body);
+    cp_button(demoRow, "Demo heading: off", 176, on_cp_demo, nullptr, &u->demoBtnLbl);
+
+    u->posLbl = lv_label_create(body);
+    lv_obj_set_width(u->posLbl, lv_pct(100));
+    lv_label_set_long_mode(u->posLbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(u->posLbl, &ui_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(u->posLbl, lv_color_hex(0x9ca3af), 0);
+    lv_obj_set_style_bg_color(u->posLbl, lv_color_hex(0x0e1517), 0);
+    lv_obj_set_style_bg_opa(u->posLbl, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(u->posLbl, 6, 0);
+    lv_obj_set_style_radius(u->posLbl, 6, 0);
+
+    if (cp_short()) {
+        lv_obj_set_layout(body, LV_LAYOUT_NONE);
+        lv_obj_set_size(u->dial, 116, 116);
+        lv_obj_set_pos(u->dial, 0, 0);
+        static const lv_point_precise_t ARROW[5] = {{58, 15}, {67, 45}, {58, 39}, {49, 45}, {58, 15}};
+        for (int i = 0; i < 5; i++)
+            u->arrowPts[i] = ARROW[i];
+        lv_line_set_points(u->arrow, u->arrowPts, 5);
+        lv_obj_set_pos(u->headLbl, 126, 0);
+        lv_obj_set_pos(u->subLbl, 126, 23);
+        lv_obj_set_pos(u->sensorLbl, 126, 38);
+        lv_obj_set_width(u->sensorLbl, 186);
+        lv_obj_set_pos(u->posLbl, 126, 68);
+        lv_obj_set_width(u->posLbl, 186);
+        lv_obj_set_style_pad_all(u->posLbl, 4, 0);
+        // bottom row: - offset + and the demo button
+        lv_obj_set_pos(u->offRow, 0, 119);
+        lv_obj_set_size(u->offRow, 178, 22);
+        lv_obj_set_style_pad_all(u->offRow, 0, 0);
+        lv_obj_set_style_pad_column(u->offRow, 2, 0);
+        for (uint32_t i = 0; i < lv_obj_get_child_count(u->offRow); i++) {
+            lv_obj_t *part = lv_obj_get_child(u->offRow, i);
+            lv_obj_set_height(part, 21);
+            lv_obj_set_width(part, i == 1 ? 110 : 30);
+        }
+        lv_obj_set_pos(demoRow, 180, 119);
+        lv_obj_set_size(demoRow, 132, 22);
+        lv_obj_set_style_pad_all(demoRow, 0, 0);
+        lv_obj_set_size(lv_obj_get_child(demoRow, 0), 132, 21);
+        // only with a real compass sensor: calibration sits below, the arrows scroll down to it
+        lv_obj_set_pos(u->calRow, 0, 146);
+        lv_obj_set_pos(u->calBox, 0, 184);
+    }
+    lv_timer_t *tmr = lv_timer_create(cp_timer_cb, 200, u);
+    cp_refresh(u);
+
+    lv_obj_add_event_cb(root, [](lv_event_t *ev) {
+        lv_timer_t *t = (lv_timer_t *)lv_event_get_user_data(ev);
+        if (t) {
+            CompassUi *cu = (CompassUi *)lv_timer_get_user_data(t);
+            lv_timer_delete(t);
+            if (cu == g_cu) g_cu = nullptr;
+            delete cu;
+        }
+    }, LV_EVENT_DELETE, tmr);
+}
 
 static lv_obj_t *create_extras_tool_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb)
 {
@@ -1174,6 +2622,472 @@ static lv_obj_t *create_extras_tool_button(lv_obj_t *parent, const char *text, l
 
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
     return btn;
+}
+
+// -------------------------------------------------------------
+// Sound Signals: text to Morse on the buzzer, and a locator sound for when you are lost (made to stand out from wind, water and
+// birds so a search team can find you by ear)
+// -------------------------------------------------------------
+extern "C" bool emoji_buzz_ready(void) __attribute__((weak));
+extern "C" void emoji_buzz_tone(float freq, uint32_t ms) __attribute__((weak));
+extern "C" void emoji_buzz_full(bool on) __attribute__((weak));
+
+static const char *ss_morse_of(char c)
+{
+    static const char *const L[26] = {".-",   "-...", "-.-.", "-..",  ".",   "..-.", "--.",  "....", "..",
+                                      ".---", "-.-",  ".-..", "--",   "-.",  "---",  ".--.", "--.-", ".-.",
+                                      "...",  "-",    "..-",  "...-", ".--", "-..-", "-.--", "--.."};
+    static const char *const N[10] = {"-----", ".----", "..---", "...--", "....-", ".....", "-....", "--...", "---..", "----."};
+    if (c >= 'a' && c <= 'z')
+        c -= 32;
+    if (c >= 'A' && c <= 'Z')
+        return L[c - 'A'];
+    if (c >= '0' && c <= '9')
+        return N[c - '0'];
+    switch (c) {
+    case '.': return ".-.-.-";
+    case ',': return "--..--";
+    case '?': return "..--..";
+    case '/': return "-..-.";
+    case '-': return "-....-";
+    case '@': return ".--.-.";
+    case '!': return "-.-.--";
+    default: return nullptr;
+    }
+}
+// "SOS LOST" -> "... --- ... / .-.. --- ... -"
+static void ss_morse_text(const char *in, char *out, size_t n)
+{
+    size_t o = 0;
+    bool word = false;
+    out[0] = 0;
+    for (const char *p = in; *p && o + 8 < n; p++) {
+        if (*p == ' ') {
+            word = o > 0;
+            continue;
+        }
+        const char *m = ss_morse_of(*p);
+        if (!m)
+            continue;
+        if (o > 0)
+            o += snprintf(out + o, n - o, word ? " / " : " ");
+        word = false;
+        o += snprintf(out + o, n - o, "%s", m);
+    }
+}
+
+static volatile int g_ssMode = 0; // 0 nothing, 1 Morse, 2 locator
+static volatile bool g_ssStop = false;
+static volatile bool g_ssSounding = false; // for the screen flash
+#ifndef ARDUINO_ARCH_ESP32
+// no sound task outside the ESP32 (Linux builds have no buzzer): the signals report that they cannot start
+typedef void *TaskHandle_t;
+#ifndef pdPASS
+#define pdPASS 1
+#endif
+static inline int xTaskCreatePinnedToCore(void (*)(void *), const char *, int, void *, int, TaskHandle_t *, int) { return 0; }
+static inline void vTaskDelete(TaskHandle_t) {}
+#endif
+static TaskHandle_t g_ssTask = nullptr;
+static char g_ssMorse[300];
+static int g_ssWpm = 12, g_ssHz = 2000, g_ssPattern = 0;
+static bool g_ssRepeat = false, g_ssFlash = true, g_ssAwake = true;
+
+static void ss_tone(float f, uint32_t ms)
+{
+    if (g_ssStop)
+        return;
+    g_ssSounding = true;
+    if (emoji_buzz_tone)
+        emoji_buzz_tone(f, ms);
+    else
+        delay(ms);
+    g_ssSounding = false;
+}
+static void ss_wait(uint32_t ms)
+{
+    while (ms && !g_ssStop) {
+        uint32_t s = ms > 50 ? 50 : ms;
+        delay(s);
+        ms -= s;
+    }
+}
+// dot one unit, dash three, one unit between signs, three between letters, seven between words
+static void ss_play_morse(const char *code, int wpm, float hz)
+{
+    uint32_t u = 1200 / (uint32_t)(wpm < 5 ? 5 : wpm);
+    for (const char *c = code; *c && !g_ssStop; c++) {
+        if (*c == '.') {
+            ss_tone(hz, u);
+            ss_wait(u);
+        } else if (*c == '-') {
+            ss_tone(hz, 3 * u);
+            ss_wait(u);
+        } else if (*c == ' ') {
+            ss_wait(2 * u);
+        } else if (*c == '/') {
+            ss_wait(2 * u); // with the spaces around it, seven units
+        }
+    }
+}
+// fast rising sweeps around the buzzer's loudest pitch: carries far, and nothing in nature sounds like it
+static void ss_warble(uint32_t totalMs)
+{
+    uint32_t t = 0;
+    while (t < totalMs && !g_ssStop) {
+        for (float f = 3800.0f; f <= 6400.0f && !g_ssStop; f += 325.0f) {
+            ss_tone(f, 12);
+            t += 12;
+        }
+    }
+}
+static void ss_task(void *arg)
+{
+    bool locator = g_ssMode == 2;
+    if (locator && emoji_buzz_full)
+        emoji_buzz_full(true); // full volume while the locator runs
+    do {
+        if (!locator) {
+            ss_play_morse(g_ssMorse, g_ssWpm, (float)g_ssHz);
+            if (g_ssRepeat)
+                ss_wait(1200 / (uint32_t)g_ssWpm * 7);
+        } else if (g_ssPattern == 0) {
+            ss_warble(2000);
+            ss_wait(800);
+        } else if (g_ssPattern == 1) {
+            // the alpine distress signal: six blasts a minute, then a minute of quiet
+            for (int i = 0; i < 6 && !g_ssStop; i++) {
+                ss_warble(1500);
+                ss_wait(8500);
+            }
+            ss_wait(60000);
+        } else {
+            ss_play_morse("... --- ...", 15, 3500.0f);
+            ss_wait(1500);
+        }
+    } while (!g_ssStop && (locator || g_ssRepeat));
+    if (locator && emoji_buzz_full)
+        emoji_buzz_full(false);
+    g_ssSounding = false;
+    g_ssMode = 0;
+    g_ssTask = nullptr;
+    vTaskDelete(NULL);
+}
+static bool ss_start(int mode)
+{
+    if (g_ssTask || !emoji_buzz_tone || (emoji_buzz_ready && !emoji_buzz_ready()))
+        return false;
+    g_ssStop = false;
+    g_ssMode = mode;
+    if (xTaskCreatePinnedToCore(ss_task, "sound_sig", 4096, nullptr, 1, &g_ssTask, 1) != pdPASS) {
+        g_ssTask = nullptr;
+        g_ssMode = 0;
+        return false;
+    }
+    return true;
+}
+
+// ---- the page ----
+static lv_obj_t *g_ssTa = nullptr, *g_ssMorseLbl = nullptr, *g_ssWpmLbl = nullptr, *g_ssHzLbl = nullptr, *g_ssPlayBtn = nullptr;
+static lv_obj_t *g_ssRepBtn = nullptr, *g_ssPatBtn[3], *g_ssHint = nullptr;
+static lv_timer_t *g_ssPageTimer = nullptr;
+// ---- the locator screen ----
+static lv_obj_t *g_ssRun = nullptr, *g_ssRunTime = nullptr;
+static lv_timer_t *g_ssRunTimer = nullptr;
+static uint32_t g_ssRunStart = 0;
+
+static lv_obj_t *ss_btn(lv_obj_t *parent, const char *text, uint32_t col, lv_event_cb_t cb, intptr_t ud)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_height(b, 32);
+    lv_obj_set_style_bg_color(b, lv_color_hex(col), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_hor(b, 6, 0);
+    lv_obj_set_user_data(b, (void *)ud);
+    if (cb)
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_color(l, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+    lv_obj_center(l);
+    return b;
+}
+static lv_obj_t *ss_row(lv_obj_t *parent)
+{
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, 4, 0);
+    lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    return r;
+}
+static void ss_grow(lv_obj_t *o, int g)
+{
+    lv_obj_set_width(o, 1);
+    lv_obj_set_flex_grow(o, g);
+}
+static lv_obj_t *ss_section(lv_obj_t *parent, const char *text)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_color(l, lv_color_hex(g_tAccent), 0);
+    lv_obj_set_style_text_font(l, &ui_font_montserrat_12, 0);
+    return l;
+}
+static void ss_labels(void)
+{
+    char b[24];
+    snprintf(b, sizeof(b), "%d wpm", g_ssWpm);
+    if (g_ssWpmLbl)
+        lv_label_set_text(lv_obj_get_child(g_ssWpmLbl, 0), b);
+    snprintf(b, sizeof(b), "%d.%d kHz", g_ssHz / 1000, (g_ssHz % 1000) / 100);
+    if (g_ssHzLbl)
+        lv_label_set_text(lv_obj_get_child(g_ssHzLbl, 0), b);
+    if (g_ssRepBtn)
+        lv_label_set_text(lv_obj_get_child(g_ssRepBtn, 0), g_ssRepeat ? LV_SYMBOL_LOOP " Repeat: on" : LV_SYMBOL_LOOP " Repeat: off");
+    static const char *const HINT[3] = {
+        "Fast rising sweeps near the buzzer's loudest pitch. Carries furthest, nothing in nature sounds like it.",
+        "The mountain distress signal: six blasts a minute, then a minute of quiet. Rescuers know it.",
+        "SOS in Morse ( ... --- ... ), again and again."};
+    for (int i = 0; i < 3; i++)
+        if (g_ssPatBtn[i])
+            lv_obj_set_style_bg_color(g_ssPatBtn[i], lv_color_hex(i == g_ssPattern ? 0xc0392b : g_tItemBg), 0);
+    if (g_ssHint)
+        lv_label_set_text(g_ssHint, HINT[g_ssPattern]);
+}
+static void ss_text_cb(lv_event_t *e)
+{
+    ss_morse_text(lv_textarea_get_text(g_ssTa), g_ssMorse, sizeof(g_ssMorse));
+    lv_label_set_text(g_ssMorseLbl, g_ssMorse[0] ? g_ssMorse : "type some text above");
+}
+static void ss_wpm_cb(lv_event_t *e)
+{
+    int d = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    g_ssWpm += d;
+    if (g_ssWpm < 5)
+        g_ssWpm = 5;
+    if (g_ssWpm > 30)
+        g_ssWpm = 30;
+    ss_labels();
+}
+static void ss_hz_cb(lv_event_t *e)
+{
+    int d = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    g_ssHz += d;
+    if (g_ssHz < 800)
+        g_ssHz = 800;
+    if (g_ssHz > 6400)
+        g_ssHz = 6400;
+    ss_labels();
+}
+static void ss_rep_cb(lv_event_t *e)
+{
+    g_ssRepeat = !g_ssRepeat;
+    ss_labels();
+}
+static void ss_play_cb(lv_event_t *e)
+{
+    if (g_ssMode == 1) {
+        g_ssStop = true;
+        return;
+    }
+    if (g_ssMode != 0 || !g_ssMorse[0])
+        return;
+    ss_start(1);
+}
+static void ss_pat_cb(lv_event_t *e)
+{
+    g_ssPattern = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    ss_labels();
+}
+static void ss_page_timer_cb(lv_timer_t *tm)
+{
+    if (g_ssPlayBtn)
+        lv_label_set_text(lv_obj_get_child(g_ssPlayBtn, 0), g_ssMode == 1 ? LV_SYMBOL_STOP " Stop" : LV_SYMBOL_PLAY " Play");
+}
+static void ss_page_deleted_cb(lv_event_t *e)
+{
+    if (g_ssMode == 1)
+        g_ssStop = true; // Morse ends with the page, the locator keeps going on its own screen
+    if (g_ssPageTimer) {
+        lv_timer_delete(g_ssPageTimer);
+        g_ssPageTimer = nullptr;
+    }
+    g_ssTa = g_ssMorseLbl = g_ssWpmLbl = g_ssHzLbl = g_ssPlayBtn = g_ssRepBtn = g_ssHint = nullptr;
+    for (int i = 0; i < 3; i++)
+        g_ssPatBtn[i] = nullptr;
+}
+
+static void ss_run_close(void)
+{
+    if (g_ssRunTimer) {
+        lv_timer_delete(g_ssRunTimer);
+        g_ssRunTimer = nullptr;
+    }
+    if (g_ssRun) {
+        lv_obj_delete(g_ssRun);
+        g_ssRun = nullptr;
+        g_ssRunTime = nullptr;
+    }
+}
+static void ss_run_stop_cb(lv_event_t *e)
+{
+    g_ssStop = true;
+    ss_run_close();
+}
+static void ss_run_timer_cb(lv_timer_t *tm)
+{
+    if (!g_ssRun)
+        return;
+    if (g_ssMode != 2) { // the task ended
+        ss_run_close();
+        return;
+    }
+    uint32_t s = (millis() - g_ssRunStart) / 1000;
+    char b[48];
+    snprintf(b, sizeof(b), "Running %02u:%02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60));
+    lv_label_set_text(g_ssRunTime, b);
+    bool white = g_ssFlash && g_ssSounding;
+    lv_obj_set_style_bg_color(g_ssRun, lv_color_hex(white ? 0xffffff : 0xc0392b), 0);
+    if (g_ssAwake)
+        lv_display_trigger_activity(NULL); // no screen timeout while it sounds
+}
+static void ss_locator_cb(lv_event_t *e)
+{
+    if (g_ssMode == 1)
+        g_ssStop = true;
+    if (g_ssRun)
+        return;
+    if (g_ssMode != 0) {
+        // the Morse task is ending, try again in a moment
+        return;
+    }
+    if (!ss_start(2))
+        return;
+    g_ssRunStart = millis();
+    if (g_kb)
+        lv_obj_add_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+    g_ssRun = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(g_ssRun);
+    lv_obj_set_size(g_ssRun, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(g_ssRun, lv_color_hex(0xc0392b), 0);
+    lv_obj_set_style_bg_opa(g_ssRun, LV_OPA_COVER, 0);
+    lv_obj_add_flag(g_ssRun, LV_OBJ_FLAG_CLICKABLE); // nothing behind it gets the touches
+    lv_obj_set_flex_flow(g_ssRun, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(g_ssRun, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(g_ssRun, 12, 0);
+    lv_obj_t *t = lv_label_create(g_ssRun);
+    lv_label_set_text(t, "LOCATOR ON");
+    lv_obj_set_style_text_font(t, &ui_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(t, lv_color_hex(0xffffff), 0);
+    lv_obj_t *pl = lv_label_create(g_ssRun);
+    static const char *const PN[3] = {"Warble, full volume", "Alpine 6 per minute, full volume", "SOS, full volume"};
+    lv_label_set_text(pl, PN[g_ssPattern]);
+    lv_obj_set_style_text_color(pl, lv_color_hex(0xffffff), 0);
+    g_ssRunTime = lv_label_create(g_ssRun);
+    lv_label_set_text(g_ssRunTime, "Running 00:00:00");
+    lv_obj_set_style_text_color(g_ssRunTime, lv_color_hex(0xffffff), 0);
+    lv_obj_t *stop = lv_button_create(g_ssRun);
+    lv_obj_set_size(stop, 180, 64);
+    lv_obj_set_style_bg_color(stop, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_bg_opa(stop, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(stop, 14, 0);
+    lv_obj_add_event_cb(stop, ss_run_stop_cb, LV_EVENT_LONG_PRESSED, nullptr);
+    lv_obj_t *sl = lv_label_create(stop);
+    lv_label_set_text(sl, "STOP");
+    lv_obj_set_style_text_font(sl, &ui_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(sl, lv_color_hex(0xc0392b), 0);
+    lv_obj_center(sl);
+    lv_obj_t *hl = lv_label_create(g_ssRun);
+    lv_label_set_text(hl, "Hold STOP to end it");
+    lv_obj_set_style_text_color(hl, lv_color_hex(0xffffff), 0);
+    lv_obj_set_style_text_font(hl, &ui_font_montserrat_12, 0);
+    g_ssRunTimer = lv_timer_create(ss_run_timer_cb, 100, nullptr);
+}
+static void ss_chk_cb(lv_event_t *e)
+{
+    lv_obj_t *c = (lv_obj_t *)lv_event_get_target(e);
+    bool on = lv_obj_has_state(c, LV_STATE_CHECKED);
+    if ((intptr_t)lv_obj_get_user_data(c) == 0)
+        g_ssFlash = on;
+    else
+        g_ssAwake = on;
+}
+static lv_obj_t *ss_check(lv_obj_t *parent, const char *text, bool on, intptr_t which)
+{
+    lv_obj_t *c = lv_checkbox_create(parent);
+    lv_checkbox_set_text(c, text);
+    lv_obj_set_style_text_color(c, lv_color_hex(g_tItemText), 0);
+    lv_obj_set_style_text_font(c, &ui_font_montserrat_12, 0);
+    if (on)
+        lv_obj_add_state(c, LV_STATE_CHECKED);
+    lv_obj_set_user_data(c, (void *)which);
+    lv_obj_add_event_cb(c, ss_chk_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    return c;
+}
+static void open_sound_signals_screen(lv_event_t *e)
+{
+    lv_obj_t *body = nullptr;
+    lv_obj_t *root = create_subscreen("Sound Signals", &body);
+    if (!root || !body)
+        return;
+    lv_obj_add_event_cb(root, ss_page_deleted_cb, LV_EVENT_DELETE, nullptr);
+    // text to Morse
+    ss_section(body, "TEXT TO MORSE");
+    g_ssTa = lv_textarea_create(body);
+    lv_obj_set_width(g_ssTa, lv_pct(100));
+    lv_textarea_set_one_line(g_ssTa, true);
+    lv_textarea_set_max_length(g_ssTa, 60);
+    lv_textarea_set_placeholder_text(g_ssTa, "SOS LOST NEAR SUMMIT");
+    lv_obj_add_event_cb(g_ssTa, on_note_field_event, LV_EVENT_ALL, nullptr);
+    lv_obj_add_event_cb(g_ssTa, ss_text_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    g_ssMorseLbl = lv_label_create(body);
+    lv_label_set_long_mode(g_ssMorseLbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(g_ssMorseLbl, lv_pct(100));
+    lv_obj_set_style_text_color(g_ssMorseLbl, lv_color_hex(0xffd54a), 0);
+    lv_obj_t *r = ss_row(body);
+    ss_grow(ss_btn(r, "-", g_tItemBg, ss_wpm_cb, -1), 1);
+    g_ssWpmLbl = ss_btn(r, "12 wpm", g_tBorder, ss_wpm_cb, 0);
+    ss_grow(g_ssWpmLbl, 2);
+    ss_grow(ss_btn(r, "+", g_tItemBg, ss_wpm_cb, 1), 1);
+    ss_grow(ss_btn(r, "-", g_tItemBg, ss_hz_cb, -200), 1);
+    g_ssHzLbl = ss_btn(r, "2.0 kHz", g_tBorder, ss_hz_cb, 0);
+    ss_grow(g_ssHzLbl, 2);
+    ss_grow(ss_btn(r, "+", g_tItemBg, ss_hz_cb, 200), 1);
+    r = ss_row(body);
+    g_ssPlayBtn = ss_btn(r, LV_SYMBOL_PLAY " Play", 0x2F7D4F, ss_play_cb, 0);
+    ss_grow(g_ssPlayBtn, 1);
+    g_ssRepBtn = ss_btn(r, LV_SYMBOL_LOOP " Repeat: off", g_tItemBg, ss_rep_cb, 0);
+    ss_grow(g_ssRepBtn, 1);
+    // the locator
+    ss_section(body, "LOCATOR SOUND");
+    r = ss_row(body);
+    static const char *const PAT[3] = {"Warble", "Alpine 6/min", "SOS"};
+    for (int i = 0; i < 3; i++) {
+        g_ssPatBtn[i] = ss_btn(r, PAT[i], g_tItemBg, ss_pat_cb, i);
+        ss_grow(g_ssPatBtn[i], 1);
+    }
+    g_ssHint = lv_label_create(body);
+    lv_label_set_long_mode(g_ssHint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(g_ssHint, lv_pct(100));
+    lv_obj_set_style_text_color(g_ssHint, lv_color_hex(0xbbbbbb), 0);
+    lv_obj_set_style_text_font(g_ssHint, &ui_font_montserrat_12, 0);
+    ss_check(body, "Flash the screen with the sound", g_ssFlash, 0);
+    ss_check(body, "Keep the screen on while it sounds", g_ssAwake, 1);
+    lv_obj_t *go = ss_btn(body, LV_SYMBOL_WARNING " START LOCATOR", 0xc0392b, ss_locator_cb, 0);
+    lv_obj_set_size(go, lv_pct(100), 44);
+    lv_obj_set_style_text_font(lv_obj_get_child(go, 0), &ui_font_montserrat_16, 0);
+    lv_obj_t *pad = lv_obj_create(body);
+    lv_obj_remove_style_all(pad);
+    lv_obj_set_size(pad, 10, 120);
+    ss_text_cb(nullptr);
+    ss_labels();
+    g_ssPageTimer = lv_timer_create(ss_page_timer_cb, 250, nullptr);
 }
 
 extern "C" void emoji_tools_extras_init(lv_obj_t *tab_page_tools, lv_obj_t *screen, lv_obj_t *keyboard, KbFn showKb)
@@ -1211,7 +3125,11 @@ extern "C" void emoji_tools_extras_init(lv_obj_t *tab_page_tools, lv_obj_t *scre
 
     // 4 Field Tools Buttons
     create_extras_tool_button(tab_page_tools, "Waypoints & Compass", open_waypoints_screen);
+    create_extras_tool_button(tab_page_tools, "Compass", open_compass_screen);
     create_extras_tool_button(tab_page_tools, "Node Radar", open_node_radar_screen);
     create_extras_tool_button(tab_page_tools, "RF Channel Monitor", open_rf_monitor_screen);
     create_extras_tool_button(tab_page_tools, "Field Notes", open_field_notes_screen);
+#ifdef RIV_NOTIF_SIMPLE
+    create_extras_tool_button(tab_page_tools, "Sound Signals", open_sound_signals_screen);
+#endif
 }

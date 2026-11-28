@@ -93,6 +93,33 @@ public:
         return len;
     }
 
+    // the rest of the ESP32 calls the extras use
+    size_t putUInt(const char *key, uint32_t value) {
+        char buf[16]; snprintf(buf, sizeof(buf), "%u", (unsigned)value);
+        return putString(key, buf);
+    }
+
+    uint32_t getUInt(const char *key, uint32_t defaultValue = 0) {
+        std::string val = getVal(key);
+        return val.empty() ? defaultValue : (uint32_t)strtoul(val.c_str(), nullptr, 10);
+    }
+
+    size_t putFloat(const char *key, float value) {
+        char buf[32]; snprintf(buf, sizeof(buf), "%.9g", (double)value);
+        return putString(key, buf);
+    }
+
+    float getFloat(const char *key, float defaultValue = 0) {
+        std::string val = getVal(key);
+        return val.empty() ? defaultValue : strtof(val.c_str(), nullptr);
+    }
+
+    bool remove(const char *key) {
+        if (!opened || readOnly || !key || !store[ns].erase(key)) return false;
+        dirty = true;
+        return true;
+    }
+
 private:
     std::string ns;
     bool opened;

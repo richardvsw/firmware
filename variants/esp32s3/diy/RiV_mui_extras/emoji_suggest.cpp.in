@@ -317,6 +317,7 @@ extern "C" bool emoji_long_names(void)
     return emoji_name_mode() != 0;
 }
 
+extern "C" void emoji_names_refresh_all(void) __attribute__((weak));
 extern "C" int emoji_name_mode_cycle(void)
 {
     names_load();
@@ -326,6 +327,8 @@ extern "C" int emoji_name_mode_cycle(void)
         prefs.putInt("chatnames", g_nameMode);
         prefs.end();
     }
+    if (emoji_names_refresh_all)
+        emoji_names_refresh_all(); // the group bubbles on screen take the new mode
     return g_nameMode;
 }
 

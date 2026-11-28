@@ -62,6 +62,7 @@ struct BubbleRef {
     uint32_t id;
     uint32_t nodeNum;
     lv_obj_t *panel; // panel holding the bubble label
+    lv_obj_t *label; // the bubble itself
     lv_obj_t *chipLabel; // the row of reaction chips under the bubble, nullptr until the first reaction
     char em[4][13];
     uint8_t cnt[4];
@@ -72,6 +73,8 @@ static uint32_t g_pendingNodeNum = 0;
 extern "C" bool emoji_node_distance_str(uint32_t nodeNum, char *out, size_t outSize) __attribute__((weak));
 extern "C" void emoji_trigger_traceroute(uint32_t toNode, uint8_t ch) __attribute__((weak));
 extern "C" void emoji_show_paste_pill(void) __attribute__((weak));
+extern "C" void emoji_joy_screen_open(lv_obj_t *root) __attribute__((weak));
+extern "C" void emoji_joy_screen_closed(lv_obj_t *root) __attribute__((weak));
 
 static BubbleRef g_bubbles[24];
 static uint32_t g_popupId = 0;
@@ -198,59 +201,131 @@ static void chip_color(uint32_t num, uint32_t *bg, uint32_t *fg)
     *fg = (2 * red + 2 * green + blue) > 600 ? 0x000000 : 0xFFFFFF;
 }
 
-// a chip with the short name in the node's colour on the first line of a group message, the long name after it is cut with ..
-// so that chip, name and time stay on one line
-extern "C" void emoji_name_chip(lv_obj_t *label, uint32_t nodeNum, const char *shortName)
+// names of a node for the chip and the header, asked from the view (its node list); false while the node is not known yet
+static bool (*g_nameLookup)(uint32_t, char *, size_t, char *, size_t) = nullptr;
+extern "C" void emoji_names_host(bool (*fn)(uint32_t, char *, size_t, char *, size_t))
 {
-    g_pendingNodeNum = nodeNum;
-    bool group = g_chipGroup;
-    g_chipGroup = false;
-    int mode = emoji_name_mode();
-    if (!group || !label || mode == 1 || !shortName || !shortName[0])
+    g_nameLookup = fn;
+}
+// the view relabels its chat list (direct chats) when the chat names mode or a node's names change
+static void (*g_chatsRelabel)(void) = nullptr;
+extern "C" void emoji_names_chats_host(void (*fn)(void))
+{
+    g_chatsRelabel = fn;
+}
+// a node's name as the chat names mode wants it: short, long, or "short: long"; used by the chat list and the chat title
+extern "C" void emoji_names_format(char *out, size_t n, const char *sh, const char *ln)
+{
+    if (!out || !n)
         return;
+    bool hs = sh && sh[0], hl = ln && ln[0];
+    int mode = emoji_name_mode();
+    if (mode == 1 && hl)
+        snprintf(out, n, "%s", ln);
+    else if (mode == 2 && hs && hl)
+        snprintf(out, n, "%s: %s", sh, ln);
+    else if (hs)
+        snprintf(out, n, "%s", sh);
+    else
+        snprintf(out, n, "%s", hl ? ln : "");
+}
+// the length of the sender's name at the start of the next bubble's header, given by the view (the time can hold a space when
+// it shows the date, so the name cannot be found from the last space)
+static int g_chipNameLen = -1;
+extern "C" void emoji_chip_name_len(int n)
+{
+    g_chipNameLen = n;
+}
+
+// every group bubble remembers what its first line is made of, so it is drawn again when the chat names mode changes or when the
+// node's names arrive after its message (a node heard over MQTT before its node info): chip with the short name, the long name, or
+// both, then the time and the distance and hops badges
+struct NameBubble {
+    lv_obj_t *label;
+    lv_obj_t *chip;
+    uint32_t nodeNum;
+    char shortName[8];
+    char name[48]; // the name the header had when the bubble was built
+    char tail[64]; // time word, distance and hops badges
+};
+static NameBubble g_nameBubbles[48];
+static int g_nameNext = 0;
+
+static void name_bubble_deleted_cb(lv_event_t *e)
+{
+    lv_obj_t *o = (lv_obj_t *)lv_event_get_target(e);
+    for (auto &nb : g_nameBubbles) {
+        if (nb.label == o) {
+            nb.label = nullptr;
+            nb.chip = nullptr;
+        } else if (nb.chip == o) {
+            nb.chip = nullptr;
+        }
+    }
+}
+
+static void name_bubble_render(NameBubble &nb)
+{
+    lv_obj_t *label = nb.label;
+    if (!label || !lv_obj_is_valid(label)) {
+        nb.label = nullptr;
+        return;
+    }
+    int mode = emoji_name_mode();
+    char sn[8], ln[48];
+    snprintf(sn, sizeof(sn), "%s", nb.shortName);
+    snprintf(ln, sizeof(ln), "%s", nb.name);
+    if (g_nameLookup) {
+        char s2[8] = {0}, l2[48] = {0};
+        if (g_nameLookup(nb.nodeNum, s2, sizeof(s2), l2, sizeof(l2))) {
+            if (s2[0])
+                snprintf(sn, sizeof(sn), "%s", s2);
+            if (l2[0])
+                snprintf(ln, sizeof(ln), "%s", l2);
+        }
+    }
     const char *txt = lv_label_get_text(label);
-    const char *nl = strchr(txt, '\n');
+    const char *nl = txt ? strchr(txt, '\n') : nullptr;
     if (!nl)
         return;
-    const char *tw0 = nl; // start of the time word, the header is "name time"
-    while (tw0 > txt && tw0[-1] != ' ')
-        tw0--;
-    if (tw0 == txt)
-        return;
-    size_t nameLen = (size_t)(tw0 - txt) - 1;
-    size_t timeLen = (size_t)(nl - tw0);
     const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     int bw = lv_obj_get_style_border_width(label, LV_PART_MAIN);
     int padL = lv_obj_get_style_pad_left(label, LV_PART_MAIN) + bw;
     int padR = lv_obj_get_style_pad_right(label, LV_PART_MAIN) + bw;
     int padT = lv_obj_get_style_pad_top(label, LV_PART_MAIN) + bw;
-    int chipW = lv_text_get_width(shortName, (uint32_t)strlen(shortName), &ui_font_montserrat_12, 0) + 10;
     int spaceW = lv_font_get_glyph_width(font, ' ', ' ');
     if (spaceW < 2)
         spaceW = 4;
-    int nsp = (chipW + 4 + spaceW - 1) / spaceW;
-    if (nsp > 14)
-        nsp = 14;
-    size_t restLen = strlen(nl);
-    char *nt = (char *)malloc(restLen + 120);
-    if (!nt)
-        return;
-    size_t o = 0;
-    for (int i = 0; i < nsp; i++)
-        nt[o++] = ' ';
-    int maxBubbleW = lv_obj_get_width(lv_obj_get_parent(label));
+    lv_obj_t *panel = lv_obj_get_parent(label);
+    int maxBubbleW = lv_obj_get_width(panel);
     if (maxBubbleW <= 0) {
         lv_display_t *disp = lv_display_get_default();
         maxBubbleW = disp ? (lv_display_get_horizontal_resolution(disp) - 40) : 380;
     }
     if (maxBubbleW <= 0)
         maxBubbleW = 380;
-    if (mode == 2 && nameLen > 0) {
-        int timeW = lv_text_get_width(tw0, (uint32_t)timeLen, font, 0);
+
+    char line[200];
+    size_t o = 0;
+    bool withChip = mode != 1 && sn[0];
+    int nsp = 0;
+    if (withChip) {
+        int chipW = lv_text_get_width(sn, (uint32_t)strlen(sn), &ui_font_montserrat_12, 0) + 10;
+        nsp = (chipW + 4 + spaceW - 1) / spaceW;
+        if (nsp > 14)
+            nsp = 14;
+        for (int i = 0; i < nsp; i++)
+            line[o++] = ' ';
+    }
+    if (mode != 0 && ln[0]) {
+        // the long name, cut with .. so that chip, name and time stay on one line
+        int timeW = lv_text_get_width(nb.tail, (uint32_t)strlen(nb.tail), font, 0);
         int avail = maxBubbleW - padL - padR - nsp * spaceW - spaceW - timeW;
-        char nm[64];
-        size_t n = nameLen < sizeof(nm) - 1 ? nameLen : sizeof(nm) - 1;
-        memcpy(nm, txt, n);
+        char nm[48];
+        size_t n = strlen(ln);
+        if (n > sizeof(nm) - 1)
+            n = sizeof(nm) - 1;
+        memcpy(nm, ln, n);
         nm[n] = 0;
         bool cut = false;
         int dotsW = lv_text_get_width("..", 2, font, 0);
@@ -262,65 +337,148 @@ extern "C" void emoji_name_chip(lv_obj_t *label, uint32_t nodeNum, const char *s
             cut = true;
         }
         if (n > 0) {
-            memcpy(nt + o, nm, n);
+            memcpy(line + o, nm, n);
             o += n;
             if (cut) {
-                nt[o++] = '.';
-                nt[o++] = '.';
+                line[o++] = '.';
+                line[o++] = '.';
             }
-            nt[o++] = ' ';
+            line[o++] = ' ';
         }
     }
-    memcpy(nt + o, tw0, timeLen);
-    o += timeLen;
-    char distBuf[24] = {0};
-    if (emoji_node_distance_str && emoji_node_distance_str(nodeNum, distBuf, sizeof(distBuf))) {
-        char distBadge[32];
-        int dlen = snprintf(distBadge, sizeof(distBadge), " [%s]", distBuf);
-        if (dlen > 0) {
-            memcpy(nt + o, distBadge, dlen);
-            o += dlen;
-        }
-    }
-    if (g_hasPendingMeta) {
-        if (is_hops_active()) {
-            char metaBadge[32];
-            int mlen = snprintf(metaBadge, sizeof(metaBadge), " %s🐰%u", g_pendingMqtt ? "☁ " : "", (unsigned)g_pendingHops);
-            if (mlen > 0) {
-                memcpy(nt + o, metaBadge, mlen);
-                o += mlen;
-            }
-        }
-        g_hasPendingMeta = false;
-    }
+    size_t tl = strlen(nb.tail);
+    if (o + tl > sizeof(line) - 1)
+        tl = sizeof(line) - 1 - o;
+    memcpy(line + o, nb.tail, tl);
+    o += tl;
+    line[o] = 0;
+
+    size_t restLen = strlen(nl);
+    char *nt = (char *)malloc(o + restLen + 1);
+    if (!nt)
+        return;
+    memcpy(nt, line, o);
     memcpy(nt + o, nl, restLen + 1);
     lv_label_set_text(label, nt);
     // the bubble width follows the new first line, responsive to parent/screen width
     int w = lv_text_get_width(nt, (uint32_t)strlen(nt), &ui_font_montserrat_14, 0);
     int maxW = maxBubbleW - 20;
-    if (maxW < 160) maxW = 160;
+    if (maxW < 160)
+        maxW = 160;
     int lw = (w < maxW ? w : maxW) + 14;
     lv_obj_set_width(label, lw < 40 ? 40 : lw);
     free(nt);
-    lv_obj_t *panel = lv_obj_get_parent(label);
+
+    if (!withChip) {
+        if (nb.chip && lv_obj_is_valid(nb.chip))
+            lv_obj_add_flag(nb.chip, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
     uint32_t bg, fg;
-    chip_color(nodeNum, &bg, &fg);
-    lv_obj_t *chip = lv_label_create(panel);
-    lv_label_set_text(chip, shortName);
-    lv_obj_set_style_text_font(chip, &ui_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(chip, lv_color_hex(fg), 0);
-    lv_obj_set_style_bg_color(chip, lv_color_hex(bg), 0);
-    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(chip, 6, 0);
-    lv_obj_set_style_pad_hor(chip, 5, 0);
-    lv_obj_set_style_pad_ver(chip, 0, 0);
-    lv_obj_set_width(chip, LV_SIZE_CONTENT);
-    lv_obj_add_flag(chip, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_remove_flag(chip, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
+    chip_color(nb.nodeNum, &bg, &fg);
+    if (!nb.chip || !lv_obj_is_valid(nb.chip)) {
+        nb.chip = lv_label_create(panel);
+        lv_obj_set_style_text_font(nb.chip, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_bg_opa(nb.chip, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(nb.chip, 6, 0);
+        lv_obj_set_style_pad_hor(nb.chip, 5, 0);
+        lv_obj_set_style_pad_ver(nb.chip, 0, 0);
+        lv_obj_set_width(nb.chip, LV_SIZE_CONTENT);
+        lv_obj_add_flag(nb.chip, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_remove_flag(nb.chip, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
+        lv_obj_add_event_cb(nb.chip, name_bubble_deleted_cb, LV_EVENT_DELETE, nullptr);
+    }
+    lv_label_set_text(nb.chip, sn);
+    lv_obj_set_style_text_color(nb.chip, lv_color_hex(fg), 0);
+    lv_obj_set_style_bg_color(nb.chip, lv_color_hex(bg), 0);
+    lv_obj_remove_flag(nb.chip, LV_OBJ_FLAG_HIDDEN);
     lv_obj_update_layout(panel);
-    lv_obj_align_to(chip, label, LV_ALIGN_TOP_LEFT, padL, padT + 1);
+    lv_obj_align_to(nb.chip, label, LV_ALIGN_TOP_LEFT, padL, padT + 1);
 }
 
+// called when the chat names mode changes
+extern "C" void emoji_names_refresh_all(void)
+{
+    for (auto &nb : g_nameBubbles)
+        if (nb.label)
+            name_bubble_render(nb);
+    if (g_chatsRelabel)
+        g_chatsRelabel();
+}
+
+static void names_node_async_cb(void *p)
+{
+    uint32_t num = (uint32_t)(uintptr_t)p;
+    for (auto &nb : g_nameBubbles)
+        if (nb.label && nb.nodeNum == num)
+            name_bubble_render(nb);
+    if (g_chatsRelabel)
+        g_chatsRelabel();
+}
+
+// called when a node is added to the node list: its bubbles and its chat list entry get its names once the node exists (after
+// addNode has run)
+extern "C" void emoji_names_node_changed(uint32_t nodeNum)
+{
+    lv_async_call(names_node_async_cb, (void *)(uintptr_t)nodeNum);
+}
+
+// a received message (group or direct): the header "name time" becomes the chip with the short name, the long name or both
+// (chat names mode), then the time and the distance and hops badges
+extern "C" void emoji_name_chip(lv_obj_t *label, uint32_t nodeNum, const char *shortName)
+{
+    g_pendingNodeNum = nodeNum;
+    bool group = g_chipGroup;
+    g_chipGroup = false;
+    int givenLen = g_chipNameLen;
+    g_chipNameLen = -1;
+    if (!group || !label || !shortName || !shortName[0])
+        return;
+    const char *txt = lv_label_get_text(label);
+    const char *nl = strchr(txt, '\n');
+    if (!nl)
+        return;
+    const char *tw0;
+    if (givenLen > 0 && txt + givenLen < nl && txt[givenLen] == ' ') {
+        tw0 = txt + givenLen + 1; // the name length is known, the time may hold a space (date and time)
+    } else {
+        tw0 = nl; // start of the time word, the header is "name time"
+        while (tw0 > txt && tw0[-1] != ' ')
+            tw0--;
+        if (tw0 == txt)
+            return;
+    }
+    NameBubble &nb = g_nameBubbles[g_nameNext];
+    g_nameNext = (g_nameNext + 1) % (int)(sizeof(g_nameBubbles) / sizeof(g_nameBubbles[0]));
+    nb.label = label;
+    nb.chip = nullptr;
+    nb.nodeNum = nodeNum;
+    snprintf(nb.shortName, sizeof(nb.shortName), "%s", shortName);
+    size_t nameLen = (size_t)(tw0 - txt) - 1;
+    if (nameLen > sizeof(nb.name) - 1)
+        nameLen = sizeof(nb.name) - 1;
+    memcpy(nb.name, txt, nameLen);
+    nb.name[nameLen] = 0;
+    size_t timeLen = (size_t)(nl - tw0);
+    if (timeLen > sizeof(nb.tail) - 1)
+        timeLen = sizeof(nb.tail) - 1;
+    memcpy(nb.tail, tw0, timeLen);
+    nb.tail[timeLen] = 0;
+    char distBuf[24] = {0};
+    if (emoji_node_distance_str && emoji_node_distance_str(nodeNum, distBuf, sizeof(distBuf))) {
+        size_t l = strlen(nb.tail);
+        snprintf(nb.tail + l, sizeof(nb.tail) - l, " [%s]", distBuf);
+    }
+    if (g_hasPendingMeta) {
+        if (is_hops_active()) {
+            size_t l = strlen(nb.tail);
+            snprintf(nb.tail + l, sizeof(nb.tail) - l, " %s🐰%u", g_pendingMqtt ? "☁ " : "", (unsigned)g_pendingHops);
+        }
+        g_hasPendingMeta = false;
+    }
+    lv_obj_add_event_cb(label, name_bubble_deleted_cb, LV_EVENT_DELETE, nullptr);
+    name_bubble_render(nb);
+}
 extern "C" void emoji_pending_id(uint32_t id)
 {
     g_pendingId = id;
@@ -436,6 +594,8 @@ static void show_reply_strip(const char *quote)
 static void close_popup(void)
 {
     if (g_backdrop) {
+        if (emoji_joy_screen_closed)
+            emoji_joy_screen_closed(g_backdrop);
         lv_obj_delete_async(g_backdrop);
         g_backdrop = nullptr;
     }
@@ -696,6 +856,8 @@ static void bubble_click_cb(lv_event_t *e)
             lv_obj_set_user_data(b, (void *)s_multiCmds[i]);
         }
         popup_button(pbox, "Cancel", 0x5A6078, cancel_popup_cb);
+        if (emoji_joy_screen_open)
+            emoji_joy_screen_open(g_backdrop);
     }
 }
 
@@ -749,7 +911,9 @@ static void longpress_cb(lv_event_t *e)
     lv_obj_t *buttons = lv_obj_create(panel);
     lv_obj_remove_style_all(buttons);
     lv_obj_set_size(buttons, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW_WRAP); // five buttons do not fit one line of the 280 px menu
+    lv_obj_set_style_pad_row(buttons, 6, 0);
+    lv_obj_set_style_pad_column(buttons, 6, 0);
     lv_obj_set_flex_align(buttons, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_remove_flag(buttons, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *reply = popup_button(buttons, "Reply", 0x2F7D4F, reply_cb);
@@ -779,6 +943,60 @@ static void longpress_cb(lv_event_t *e)
         }
     }
     popup_button(buttons, "Cancel", 0x5A6078, cancel_popup_cb);
+    if (emoji_joy_screen_open)
+        emoji_joy_screen_open(g_backdrop);
+}
+
+// joystick: the message list is scrolled with up and down, the bubble nearest to the middle is outlined and OK opens its menu
+// (a bot message with commands runs them like a tap). chat == nullptr only clears the outline.
+extern "C" bool emoji_joy_chat_pick(lv_obj_t *chat, bool open)
+{
+    static lv_obj_t *s_hi = nullptr;
+    if (s_hi && lv_obj_is_valid(s_hi))
+        lv_obj_set_style_outline_width(s_hi, 0, 0);
+    s_hi = nullptr;
+    if (!chat)
+        return false;
+    lv_area_t ca;
+    lv_obj_get_coords(chat, &ca);
+    int mid = (ca.y1 + ca.y2) / 2;
+    BubbleRef *best = nullptr;
+    int bestD = 100000;
+    for (int i = 0; i < 24; i++) {
+        BubbleRef &b = g_bubbles[i];
+        if (!b.id || !b.panel || !b.label || !lv_obj_is_valid(b.panel) || !lv_obj_is_valid(b.label) ||
+            lv_obj_get_parent(b.panel) != chat)
+            continue;
+        lv_area_t a;
+        lv_obj_get_coords(b.panel, &a);
+        int d = (a.y1 + a.y2) / 2 - mid;
+        if (d < 0)
+            d = -d;
+        if (d < bestD) {
+            bestD = d;
+            best = &b;
+        }
+    }
+    if (!best)
+        return false;
+    if (!open) {
+        s_hi = best->panel;
+        lv_obj_set_style_outline_width(s_hi, 2, 0);
+        lv_obj_set_style_outline_color(s_hi, lv_color_hex(0xFFD54A), 0);
+        lv_obj_set_style_outline_pad(s_hi, 1, 0);
+        return true;
+    }
+    bool cmds = false;
+    if (emoji_bot_container(chat) && (!emoji_meshbot_cmd_enabled || emoji_meshbot_cmd_enabled())) {
+        const char *t = lv_label_get_text(best->label);
+        for (; t && *t; t++)
+            if (*t == '!' && isalnum((unsigned char)t[1])) {
+                cmds = true;
+                break;
+            }
+    }
+    lv_obj_send_event(best->label, cmds ? LV_EVENT_CLICKED : LV_EVENT_LONG_PRESSED, nullptr);
+    return true;
 }
 
 static void unflash_cb(lv_timer_t *t)
@@ -908,6 +1126,7 @@ extern "C" void emoji_bubble_register(lv_obj_t *label, uint32_t id)
     b.nodeNum = g_pendingNodeNum;
     g_pendingNodeNum = 0;
     b.panel = panel;
+    b.label = label;
     b.chipLabel = nullptr;
     b.n = 0;
     b.sent = sent;

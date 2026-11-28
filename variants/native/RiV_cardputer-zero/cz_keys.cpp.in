@@ -1,0 +1,245 @@
+// ---- RiV CardputerZero: the built-in keyboard is a Linux input device ----------------------------------------------------------
+// The kernel scans the matrix. Fn + arrow arrives as a normal arrow key code. The device is grabbed so the desktop does not see it.
+#include <fcntl.h>
+#include <linux/input.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/ioctl.h>
+#include <time.h>
+#include <unistd.h>
+
+#define CZ_KBD "/dev/input/cardputer-zero-internal"
+
+static int czFd = -1;
+static bool dkReady = false;
+
+// typed keys wait here for the keypad input device
+static uint32_t dkQ[32];
+static uint8_t dkQHead = 0, dkQTail = 0;
+static void dkPush(uint32_t c)
+{
+    uint8_t n = (dkQHead + 1) & 31;
+    if (n == dkQTail)
+        return;
+    dkQ[dkQHead] = c;
+    dkQHead = n;
+}
+
+extern "C" void emoji_board_key(void) __attribute__((weak));
+extern "C" void emoji_format_key(int kind) __attribute__((weak));
+extern "C" uint32_t emoji_joy_count;
+extern "C" void riv_wake_request(void) __attribute__((weak));
+// cz_layout.cpp.in: keys 4 to 8 change the page; false = type the key as usual
+extern "C" bool riv_cz_page(int key) __attribute__((weak));
+
+static uint8_t dkNavEvent = 0; // 1 up, 2 down, 3 left, 4 right
+static bool czShift = false, czAlt = false, czCaps = false;
+
+// Esc held this long quits the app. The keyboard is grabbed, so the launcher's own hold-Esc exit never sees the key.
+#define CZ_QUIT_HOLD_MS 3000
+static uint64_t czEscSince = 0; // 0 = Esc is not held
+
+static uint64_t czMillis(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+// US layout by key code, unshifted and shifted
+static const char CZ_PLAIN[58] = {0,   0,   '1', '2', '3', '4', '5', '6',  '7', '8', '9',  '0',  '-', '=', 0,   0,
+                                  'q', 'w', 'e', 'r', 't', 'y', 'u', 'i',  'o', 'p', '[',  ']',  0,   0,   'a', 's',
+                                  'd', 'f', 'g', 'h', 'j', 'k', 'l', ';',  '\'', '`', 0,   '\\', 'z', 'x', 'c', 'v',
+                                  'b', 'n', 'm', ',', '.', '/', 0,   '*',  0,   ' '};
+static const char CZ_SHIFTED[58] = {0,   0,   '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '_', '+', 0,   0,
+                                    'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '{', '}', 0,   0,   'A', 'S',
+                                    'D', 'F', 'G', 'H', 'J', 'K', 'L', ':', '"', '~', 0,   '|', 'Z', 'X', 'C', 'V',
+                                    'B', 'N', 'M', '<', '>', '?', 0,   '*', 0,   ' '};
+
+// sym + key: the keyboard driver does not send "sym" with the letter, it sends another key code for the blue symbol.
+// The codes look like those of a US keyboard but mean something else. Table of the CardputerZero:
+// /usr/share/keymaps/tca8418_keypad_m5stack_keymap.map. The normal layer sends none of these codes.
+static const struct {
+    uint16_t code;
+    char ch;
+} CZ_SYM[] = {
+    {26, '!'}, {27, '@'}, {39, '#'}, {40, '$'}, {41, '%'}, {43, '^'}, {51, '&'}, {52, '*'},
+    {53, '('}, {94, ')'}, {55, '~'}, {69, '`'}, {70, '_'}, {71, '-'}, {72, '+'}, {73, '='},
+    {74, '['}, {75, ']'}, {76, '{'}, {77, '}'}, {79, ';'}, {80, ':'}, {81, '\''}, {82, '"'},
+    {83, '<'}, {85, '>'}, {86, '\\'}, {89, '|'}, {90, ','}, {91, '.'}, {92, '/'}, {93, '?'},
+};
+
+static char czSymbol(uint16_t code)
+{
+    for (const auto &s : CZ_SYM)
+        if (s.code == code)
+            return s.ch;
+    return 0;
+}
+
+// Fn + A / S / D (the speaker pictures on the keys) arrive as mute, volume down and volume up. The sound system does it,
+// then the result is shown in the one line over the header (the status file of riv_voice_view.cpp.in)
+static void czVolume(const char *change)
+{
+    // the parts are joined as plain text: the awk program has percent signs of its own
+    static const char *const BEFORE = "(export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; wpctl ";
+    static const char *const AFTER =
+        "; mkdir -p /tmp/riv_voice; wpctl get-volume @DEFAULT_AUDIO_SINK@ | "
+        "awk '{printf \"Volume %d%%%s\", $2 * 100 + 0.5, (NF > 2 ? \"  muted\" : \"\")}' "
+        "> /tmp/riv_voice/status) >/dev/null 2>&1 &";
+    char cmd[520];
+    snprintf(cmd, sizeof(cmd), "%s%s%s", BEFORE, change, AFTER);
+    if (system(cmd) != 0)
+        fprintf(stderr, "CZ keyboard: volume command failed\n");
+}
+
+// F Z X C carry the arrows. While no text is being typed they work as arrows without Fn; with a text field (or the
+// on-screen keyboard) selected they type their letters, and Fn + key stays the arrow there
+static bool czTyping(void)
+{
+    lv_group_t *g = lv_group_get_default();
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    if (f && lv_obj_check_type(f, &lv_keyboard_class) && lv_keyboard_get_mode(f) == LV_KEYBOARD_MODE_USER_1)
+        return false;
+    return f && (lv_obj_check_type(f, &lv_textarea_class) || lv_obj_check_type(f, &lv_keyboard_class)) && lv_obj_is_visible(f);
+}
+
+static uint16_t czBareArrow(uint16_t code)
+{
+    uint16_t arrow = code == KEY_F ? KEY_UP : code == KEY_Z ? KEY_LEFT : code == KEY_X ? KEY_DOWN : code == KEY_C ? KEY_RIGHT : 0;
+    return arrow && !czShift && !czAlt && !czTyping() ? arrow : code;
+}
+
+static void czOpen(void)
+{
+    // O_CLOEXEC: the in-app reboot execs this program again in the same process. A handle that survived would keep the grab,
+    // and the new instance would get no keys at all.
+    czFd = open(CZ_KBD, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (czFd < 0) {
+        fprintf(stderr, "CZ keyboard: cannot open " CZ_KBD "\n");
+        return;
+    }
+    if (ioctl(czFd, EVIOCGRAB, 1) != 0)
+        fprintf(stderr, "CZ keyboard: grab failed\n");
+    fprintf(stderr, "CZ keyboard: open\n");
+    dkReady = true;
+}
+
+// the emoji board (cz_emoji.cpp.in) takes the keys while it is open: the letters pick, so F Z X C need Fn for arrows
+extern "C" __attribute__((weak)) bool cz_board_open(void);
+extern "C" __attribute__((weak)) void cz_board_key(int key);
+
+static bool czBoardKey(uint16_t code)
+{
+    if (!cz_board_open || !cz_board_key || !cz_board_open() || czAlt)
+        return false;
+    int key = code == KEY_UP          ? 0x101
+              : code == KEY_DOWN      ? 0x102
+              : code == KEY_LEFT      ? 0x103
+              : code == KEY_RIGHT     ? 0x104
+              : code == KEY_ENTER     ? '\n'
+              : code == KEY_BACKSPACE ? '\b'
+              : code == KEY_ESC       ? 27
+              : code == KEY_TAB       ? -1
+              : code < sizeof(CZ_PLAIN) ? CZ_PLAIN[code]
+                                        : 0;
+    if (!key)
+        return false; // volume and the like keep working
+    if (key > 0)
+        cz_board_key(key);
+    return true;
+}
+
+// one pass over the pending events, stops after an arrow so no step is lost
+static void dkPoll(uint32_t now)
+{
+    (void)now;
+    struct input_event ev;
+    while (dkNavEvent == 0 && czFd >= 0 && read(czFd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
+        if (ev.type != EV_KEY)
+            continue;
+        bool down = ev.value != 0;
+        if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT) {
+            czShift = down;
+            continue;
+        }
+        if (ev.code == KEY_LEFTALT || ev.code == KEY_RIGHTALT) {
+            czAlt = down;
+            continue;
+        }
+        if (ev.code == KEY_ESC) {
+            if (ev.value == 0)
+                czEscSince = 0;
+            else if (ev.value == 1)
+                czEscSince = czMillis();
+            if (ev.value != 1) // auto-repeat must not press back again and again
+                continue;
+        }
+        if (!down)
+            continue;
+        lv_display_trigger_activity(NULL);
+        if (riv_wake_request)
+            riv_wake_request();
+        emoji_joy_count++;
+        if (czBoardKey(ev.code))
+            continue;
+        ev.code = czBareArrow(ev.code);
+        switch (ev.code) {
+        case KEY_UP: dkNavEvent = 1; break;
+        case KEY_DOWN: dkNavEvent = 2; break;
+        case KEY_LEFT: dkNavEvent = 3; break;
+        case KEY_RIGHT: dkNavEvent = 4; break;
+        case KEY_ENTER: dkPush(LV_KEY_ENTER); break;
+        case KEY_BACKSPACE: dkPush(LV_KEY_BACKSPACE); break;
+        case KEY_DELETE: dkPush(LV_KEY_DEL); break;
+        case KEY_ESC:
+            dkPush(LV_KEY_ESC); // back is handled by riv_nav_back (RiV_mui_extras)
+            break;
+        case KEY_TAB: dkPush(czShift ? LV_KEY_PREV : LV_KEY_NEXT); break;
+        case KEY_CAPSLOCK: czCaps = !czCaps; break;
+        default:
+            if (!czShift && !czAlt && ev.code >= KEY_4 && ev.code <= KEY_8 && riv_cz_page && riv_cz_page(ev.code - KEY_4 + 4))
+                break;
+            if (ev.code == KEY_MUTE) {
+                if (ev.value == 1)
+                    czVolume("set-mute @DEFAULT_AUDIO_SINK@ toggle");
+            } else if (ev.code == KEY_VOLUMEDOWN) {
+                czVolume("set-volume @DEFAULT_AUDIO_SINK@ 5%-");
+            } else if (ev.code == KEY_VOLUMEUP) {
+                czVolume("set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+");
+            } else if (ev.code == KEY_CD || ev.code == KEY_DVD) {
+                // the sym and Fn keys themselves: the driver handles their layers
+            } else if (char sym = czSymbol(ev.code)) {
+                dkPush((uint32_t)sym);
+            } else if (czAlt && ev.code == KEY_V) {
+                dkPush(0x16); // record a voice note (RiV_mui_extras, riv_voice_view.cpp.in)
+            } else if (czAlt && ev.code == KEY_SPACE) {
+                if (emoji_format_key)
+                    emoji_format_key(-1);
+            } else if (czAlt && ev.code == KEY_4) {
+                if (emoji_format_key)
+                    emoji_format_key(5);
+            } else if (ev.code < sizeof(CZ_PLAIN) && CZ_PLAIN[ev.code]) {
+                char c = czShift ? CZ_SHIFTED[ev.code] : CZ_PLAIN[ev.code];
+                if (czCaps && c >= 'a' && c <= 'z')
+                    c = c - 'a' + 'A';
+                dkPush((uint32_t)c);
+            } else {
+                fprintf(stderr, "CZ keyboard: unmapped key code %d\n", ev.code);
+            }
+        }
+    }
+    if (czEscSince && czMillis() - czEscSince >= CZ_QUIT_HOLD_MS) {
+        czEscSince = 0;
+        fprintf(stderr, "CZ keyboard: Esc held, quitting\n");
+        raise(SIGTERM);
+    }
+}
+
+// 0 no lock, 1 caps lock (the on-screen badge in emoji_compose.cpp.in)
+extern "C" int riv_kb_lock(void)
+{
+    return czCaps ? 1 : 0;
+}
+

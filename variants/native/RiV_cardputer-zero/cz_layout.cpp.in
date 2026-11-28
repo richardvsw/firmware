@@ -1,0 +1,457 @@
+// ---- RIV CZ LAYOUT: 320x170, bar at the bottom on keys 4 to 8 ----------------------------------------------------------------
+// A: 20 px header, 22 px bar. B: no bar inside a chat. C: one line per node and chat. D: Home and Settings in two columns.
+// Everything is set at run time, the generated screens stay as they are.
+#define CZ_HD 20
+#define CZ_NAV 22
+#define CZ_SEARCH 22
+#define CZ_NODE_H 28
+#define CZ_NODE_OPEN_H 117
+#define CZ_CHAT_H 26
+
+static void rivCzFont12(lv_obj_t *o)
+{
+    lv_obj_set_style_text_font(o, &ui_font_montserrat_12, LV_PART_MAIN | LV_STATE_DEFAULT);
+}
+
+// one line text fields are only about 22 px high here: without this the text sits high and its top is cut off
+static void rivCzTextField(lv_obj_t *ta)
+{
+    if (!ta)
+        return;
+    rivCzFont12(ta);
+    lv_obj_set_style_pad_top(ta, 2, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_bottom(ta, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_scroll_to_y(ta, 0, LV_ANIM_OFF);
+}
+
+// The button icons are 32 to 36 px background pictures, which cannot be scaled. A small image child shows them instead and follows
+// every later change of the picture or its colour (unread mail, bell, signal, active page).
+static struct { lv_obj_t *btn, *img; } rivCzIcons[24];
+static int rivCzIconCount = 0;
+
+static void rivCzIconSync(lv_timer_t *)
+{
+    for (int i = 0; i < rivCzIconCount; i++) {
+        lv_obj_t *b = rivCzIcons[i].btn, *img = rivCzIcons[i].img;
+        const void *src = lv_obj_get_style_bg_image_src(b, LV_PART_MAIN);
+        if (src && src != lv_image_get_src(img))
+            lv_image_set_src(img, src);
+        lv_color_t col = lv_obj_get_style_bg_image_recolor(b, LV_PART_MAIN);
+        lv_opa_t opa = lv_obj_get_style_bg_image_recolor_opa(b, LV_PART_MAIN);
+        if (!lv_color_eq(col, lv_obj_get_style_image_recolor(img, LV_PART_MAIN)))
+            lv_obj_set_style_image_recolor(img, col, 0);
+        if (opa != lv_obj_get_style_image_recolor_opa(img, LV_PART_MAIN))
+            lv_obj_set_style_image_recolor_opa(img, opa, 0);
+    }
+}
+
+static void rivCzIcon(lv_obj_t *b, int size, int dx)
+{
+    for (int i = 0; i < rivCzIconCount; i++)
+        if (rivCzIcons[i].btn == b)
+            return;
+    if (rivCzIconCount >= (int)(sizeof(rivCzIcons) / sizeof(rivCzIcons[0])))
+        return;
+    lv_obj_set_style_bg_image_opa(b, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_t *img = lv_image_create(b);
+    lv_obj_set_size(img, size, size);
+    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_STRETCH);
+    lv_obj_align(img, LV_ALIGN_CENTER, dx, 0);
+    rivCzIcons[rivCzIconCount].btn = b;
+    rivCzIcons[rivCzIconCount].img = img;
+    rivCzIconCount++;
+}
+
+// one node on one line: icon, short name, long name, signal, last heard
+static void rivCzNodeRow(lv_obj_t *p)
+{
+    if (!p || lv_obj_get_child_count(p) < 7)
+        return;
+    lv_obj_set_height(p, CZ_NODE_H);
+    lv_obj_set_style_pad_top(p, 0, 0);
+    lv_obj_set_style_pad_bottom(p, 0, 0);
+
+    lv_obj_t *img = lv_obj_get_child(p, 0);
+    lv_obj_set_pos(img, -6, 1);
+    lv_obj_set_size(img, 22, 22);
+    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_STRETCH);
+    lv_obj_set_style_border_width(img, 1, 0);
+
+    lv_obj_t *btn = lv_obj_get_child(p, 1);
+    lv_obj_set_style_min_height(btn, CZ_NODE_H - 4, 0);
+
+    lv_obj_t *sn = lv_obj_get_child(p, 3);
+    lv_obj_set_pos(sn, 20, 5);
+    lv_obj_set_size(sn, 40, 15);
+    lv_label_set_long_mode(sn, LV_LABEL_LONG_CLIP);
+    rivCzFont12(sn);
+
+    lv_obj_t *ln = lv_obj_get_child(p, 2);
+    lv_obj_set_pos(ln, 64, 5);
+    lv_obj_set_size(ln, 96, 15); // ends before the "hops" text
+    lv_label_set_long_mode(ln, LV_LABEL_LONG_CLIP); // not LONG_DOT: it rewrites the text that other code reads back
+    rivCzFont12(ln);
+
+    lv_obj_set_pos(lv_obj_get_child(p, 4), 8, 200); // battery: outside the row, it is in the node's details
+
+    lv_obj_t *heard = lv_obj_get_child(p, 5);
+    lv_obj_set_style_align(heard, LV_ALIGN_TOP_RIGHT, 0);
+    lv_obj_set_pos(heard, 4, 5);
+    rivCzFont12(heard);
+
+    lv_obj_t *sig = lv_obj_get_child(p, 6);
+    lv_obj_set_align(sig, LV_ALIGN_TOP_RIGHT);
+    lv_obj_set_pos(sig, -30, p == objects.node_panel ? 200 : 5); // own node: the long utilisation text does not fit
+    rivCzFont12(sig);
+}
+
+static void rivCzNodeOpen(lv_obj_t *p)
+{
+    lv_obj_set_height(p, CZ_NODE_OPEN_H);
+    if (lv_obj_get_child_count(p) > 11)
+        lv_obj_set_pos(lv_obj_get_child(p, 11), -5, CZ_NODE_H);
+}
+
+// Settings: the buttons of one tab page in two columns
+static void rivCzGrid(lv_obj_t *anyButton)
+{
+    if (!anyButton)
+        return;
+    lv_obj_t *page = lv_obj_get_parent(anyButton);
+    lv_obj_set_style_layout(page, LV_LAYOUT_FLEX, 0);
+    lv_obj_set_style_flex_flow(page, LV_FLEX_FLOW_ROW_WRAP, 0);
+    lv_obj_set_style_flex_main_place(page, LV_FLEX_ALIGN_START, 0);
+    lv_obj_set_style_pad_top(page, 3, 0);
+    lv_obj_set_style_pad_bottom(page, 3, 0);
+    lv_obj_set_style_pad_left(page, 4, 0);
+    lv_obj_set_style_pad_right(page, 2, 0);
+    lv_obj_set_style_pad_row(page, 3, 0);
+    lv_obj_set_style_pad_column(page, 4, 0);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(page); i++) {
+        lv_obj_t *b = lv_obj_get_child(page, i);
+        if (!lv_obj_check_type(b, &lv_button_class))
+            continue;
+        lv_obj_set_size(b, 153, 24);
+        lv_obj_set_style_pad_top(b, 0, 0);
+        lv_obj_set_style_pad_bottom(b, 0, 0);
+        lv_obj_set_style_pad_left(b, 4, 0);
+        lv_obj_set_style_pad_right(b, 2, 0);
+        for (uint32_t j = 0; j < lv_obj_get_child_count(b); j++) {
+            lv_obj_t *l = lv_obj_get_child(b, j);
+            if (!lv_obj_check_type(l, &lv_label_class))
+                continue;
+            rivCzFont12(l);
+            lv_obj_set_size(l, LV_PCT(100), 15);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+            lv_obj_set_style_align(l, LV_ALIGN_LEFT_MID, 0);
+        }
+    }
+}
+
+// Home: icon and text pairs, two pairs per row
+static void rivCzHome(void)
+{
+    lv_obj_t *c = objects.home_container;
+    if (!c)
+        return;
+    lv_obj_set_style_pad_top(objects.home_panel, 1, 0);
+    lv_obj_set_style_pad_bottom(objects.home_panel, 0, 0);
+    lv_obj_set_style_pad_left(objects.home_panel, 0, 0);
+    lv_obj_set_style_pad_right(objects.home_panel, 0, 0);
+    lv_obj_set_style_max_width(c, 320, 0);
+    lv_obj_set_size(c, 320, LV_PCT(100));
+    lv_obj_set_align(c, LV_ALIGN_TOP_MID);
+    lv_obj_set_style_border_width(c, 0, 0);
+    lv_obj_set_style_radius(c, 0, 0);
+    lv_obj_set_style_pad_right(c, 0, 0);
+    lv_obj_set_style_pad_left(c, 2, 0);
+    lv_obj_set_style_pad_column(c, 2, 0);
+    lv_obj_set_style_pad_row(c, 0, 0);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(c); i++) {
+        lv_obj_t *o = lv_obj_get_child(c, i);
+        if (lv_obj_check_type(o, &lv_button_class)) {
+            // another part of the library puts every icon on a new row: undo it for the two columns
+            lv_obj_remove_flag(o, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+            lv_obj_set_size(o, 28, 24);
+            rivCzIcon(o, 20, 0);
+        } else if (lv_obj_check_type(o, &lv_label_class)) {
+            lv_obj_set_size(o, 126, 25);
+            rivCzFont12(o);
+            lv_obj_set_style_text_line_space(o, -5, 0);
+            lv_label_set_long_mode(o, LV_LABEL_LONG_CLIP);
+        }
+    }
+}
+
+// the bar: five pages at the places of keys 4 to 8; channels share key 6 with the chats
+static void rivCzBar(void)
+{
+    lv_obj_t *bar = objects.button_panel;
+    if (!bar)
+        return;
+    lv_obj_set_style_min_width(bar, 320, 0);
+    lv_obj_set_style_max_width(bar, 320, 0);
+    lv_obj_set_pos(bar, 0, 170 - CZ_NAV);
+    lv_obj_set_size(bar, 320, CZ_NAV);
+    lv_obj_set_style_layout(bar, LV_LAYOUT_NONE, 0);
+    lv_obj_set_style_pad_all(bar, 0, 0);
+    lv_obj_set_style_radius(bar, 0, 0);
+    lv_obj_t *b[5] = {objects.home_button, objects.nodes_button, objects.messages_button, objects.map_button,
+                      objects.settings_button};
+    static const char *num[5] = {"4", "5", "6", "7", "8"};
+    for (int i = 0; i < 5; i++) {
+        lv_obj_set_pos(b[i], 22 + i * 56, 1);
+        lv_obj_set_size(b[i], 52, CZ_NAV - 2);
+        lv_obj_t *l = lv_label_create(b[i]);
+        lv_label_set_text_static(l, num[i]);
+        rivCzFont12(l);
+        lv_obj_set_style_text_color(l, lv_color_hex(0xFFC107), 0);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 6, 0);
+        rivCzIcon(b[i], 18, 6);
+        lv_obj_set_style_border_side(b[i], LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    // the channels button lies exactly under the chats button: focus and clicks go to the chats one
+    lv_obj_set_pos(objects.groups_button, 22 + 2 * 56, 1);
+    lv_obj_set_size(objects.groups_button, 52, CZ_NAV - 2);
+    lv_obj_add_flag(objects.groups_button, LV_OBJ_FLAG_HIDDEN);
+}
+
+static int rivCzBattFile(const char *name, char *out, int n)
+{
+    char path[96];
+    snprintf(path, sizeof(path), "/sys/class/power_supply/bq27220-0/%s", name);
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return 0;
+    int ok = fgets(out, n, f) != NULL;
+    fclose(f);
+    return ok;
+}
+
+static void rivCzBattery(lv_timer_t *)
+{
+    char cap[16], state[24];
+    if (!objects.battery_image || !objects.battery_percentage_label || !rivCzBattFile("capacity", cap, sizeof(cap)) ||
+        !rivCzBattFile("status", state, sizeof(state)))
+        return;
+    int pct = atoi(cap);
+    bool charging = strncmp(state, "Charging", 8) == 0;
+    bool low = !charging && pct <= 5;
+    const void *img = charging                       ? (const void *)&img_battery_bolt_image
+                      : strncmp(state, "Full", 4) == 0 ? (const void *)&img_battery_full_image
+                      : pct > 80                     ? (const void *)&img_battery_full_image
+                      : pct > 40                     ? (const void *)&img_battery_mid_image
+                      : pct > 15                     ? (const void *)&img_battery_low_image
+                      : low                          ? (const void *)&img_battery_empty_warn_image
+                                                     : (const void *)&img_battery_empty_image;
+    lv_obj_set_style_bg_image_src(objects.battery_image, img, (lv_style_selector_t)LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_image_recolor_opa(objects.battery_image, 255, (lv_style_selector_t)LV_PART_MAIN | LV_STATE_DEFAULT);
+    char text[8];
+    snprintf(text, sizeof(text), "%d%%", pct);
+    Themes::recolorTopLabel(objects.battery_percentage_label, low);
+    lv_label_set_text(objects.battery_percentage_label, text);
+}
+
+static void rivCzLayout(void)
+{
+    // every panel the generated screens anchor at 12 % belongs beside the old left bar: move it to the full width
+    for (uint32_t i = 0; i < lv_obj_get_child_count(objects.main_screen); i++) {
+        lv_obj_t *p = lv_obj_get_child(objects.main_screen, i);
+        int32_t x = lv_obj_get_style_x(p, LV_PART_MAIN);
+        if (!LV_COORD_IS_PCT(x) || LV_COORD_GET_PCT(x) != 12)
+            continue;
+        int32_t y = lv_obj_get_style_y(p, LV_PART_MAIN);
+        lv_obj_set_x(p, 0);
+        if (LV_COORD_IS_PCT(y) && LV_COORD_GET_PCT(y) == 10) {
+            lv_obj_set_y(p, CZ_HD);
+            lv_obj_set_size(p, 320, 170 - CZ_HD - CZ_NAV);
+        } else if (y == 0) {
+            lv_obj_set_size(p, 259, CZ_HD);
+        }
+    }
+    if (objects.battery_panel) {
+        lv_obj_set_height(objects.battery_panel, CZ_HD);
+        lv_obj_set_style_pad_all(objects.battery_panel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.battery_image && objects.battery_percentage_label) { // "100%" has to fit left of the icon
+        lv_obj_set_x(objects.battery_image, 0);
+        lv_obj_set_x(objects.battery_percentage_label, -25);
+        lv_obj_set_style_text_font(objects.battery_percentage_label, &ui_font_montserrat_12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.keyboard) { // the selected key in the same yellow as the other highlights
+        const lv_style_selector_t sel[] = {(lv_style_selector_t)LV_PART_ITEMS | LV_STATE_FOCUS_KEY,
+                                           (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_FOCUS_KEY | LV_STATE_EDITED};
+        for (int i = 0; i < 2; i++) {
+            lv_obj_set_style_bg_color(objects.keyboard, lv_color_hex(0xFFC400), sel[i]);
+            lv_obj_set_style_bg_opa(objects.keyboard, LV_OPA_COVER, sel[i]);
+        }
+    }
+    if (objects.meshtastic_label)
+        lv_obj_set_style_text_font(objects.meshtastic_label, &ui_font_montserrat_16, 0);
+
+    rivCzBar();
+    rivCzHome();
+    lv_timer_create(rivCzIconSync, 250, NULL);
+    rivCzIconSync(NULL);
+    rivCzBattery(NULL);
+    lv_timer_create(rivCzBattery, 2000, NULL); // the node reports "101" while charging, which blanks the number
+
+    if (g_node_search_bar) {
+        lv_obj_set_pos(g_node_search_bar, 0, CZ_HD);
+        lv_obj_set_size(g_node_search_bar, 320, CZ_SEARCH);
+        lv_obj_set_style_pad_all(g_node_search_bar, 1, 0);
+        for (uint32_t i = 0; i < lv_obj_get_child_count(g_node_search_bar); i++) {
+            lv_obj_t *part = lv_obj_get_child(g_node_search_bar, i);
+            lv_obj_set_height(part, CZ_SEARCH - 2);
+            if (lv_obj_check_type(part, &lv_textarea_class))
+                rivCzTextField(part);
+        }
+    }
+    lv_obj_set_x(objects.nodes_panel, 0);
+    lv_obj_set_width(objects.nodes_panel, 320);
+    lv_obj_set_y(objects.nodes_panel, CZ_HD + CZ_SEARCH);
+    lv_obj_set_height(objects.nodes_panel, 170 - CZ_HD - CZ_SEARCH - CZ_NAV);
+    lv_obj_set_style_pad_top(objects.nodes_panel, 2, 0);
+    lv_obj_set_style_pad_bottom(objects.nodes_panel, 2, 0);
+    lv_obj_set_style_pad_row(objects.nodes_panel, 2, 0);
+    rivCzNodeRow(objects.node_panel);
+
+    lv_obj_set_style_pad_top(objects.chats_panel, 3, 0);
+    lv_obj_set_style_pad_bottom(objects.chats_panel, 3, 0);
+    lv_obj_set_style_pad_row(objects.chats_panel, 3, 0);
+}
+
+// beside the message box: with real keys the on-screen keyboard button is not needed, it opens the emoji board instead
+static void rivCzEmojiOpen(void *)
+{
+    cze_open();
+}
+
+static void rivCzEmojiButton(void)
+{
+    static bool done = false;
+    lv_obj_t *b = objects.keyboard_button_0;
+    if (done || !b)
+        return;
+    done = true;
+    while (lv_obj_get_event_count(b))
+        lv_obj_remove_event(b, 0);
+    lv_obj_add_event_cb(b, [](lv_event_t *) { lv_async_call(rivCzEmojiOpen, NULL); }, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_style_bg_image_src(b, NULL, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_t *face = lv_label_create(b);
+    lv_label_set_text(face, "\xF0\x9F\x99\x82");
+    lv_obj_set_style_text_font(face, &ui_font_montserrat_14, 0);
+    lv_obj_center(face);
+}
+
+static void rivCzActive(lv_obj_t *panel, lv_obj_t *msgContainer)
+{
+    bool chat = panel == objects.messages_panel;
+    if (chat)
+        lv_obj_add_flag(objects.button_panel, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_remove_flag(objects.button_panel, LV_OBJ_FLAG_HIDDEN);
+    if (chat) {
+        const int32_t h = 170 - CZ_HD, input = 24;
+        lv_obj_set_height(objects.messages_panel, h);
+        lv_obj_set_height(objects.message_input_area, input);
+        lv_obj_set_y(objects.message_input_area, -2);
+        rivCzTextField(objects.message_input_area);
+        rivCzEmojiButton();
+        lv_textarea_set_placeholder_text(objects.message_input_area, "Type here                              Alt+V: voice");
+        if (objects.keyboard_button_0) {
+            lv_obj_set_height(objects.keyboard_button_0, input);
+            lv_obj_set_y(objects.keyboard_button_0, -2);
+        }
+        if (msgContainer) {
+            lv_obj_set_height(msgContainer, h - input - 5);
+            lv_obj_set_style_pad_row(msgContainer, 1, 0);
+        }
+    }
+    if (panel == objects.nodes_panel && g_node_search_bar)
+        lv_obj_remove_flag(g_node_search_bar, LV_OBJ_FLAG_HIDDEN);
+    if (panel == objects.map_panel && objects.navigation_panel)
+        lv_obj_set_style_translate_x(objects.navigation_panel, -44, 0); // clear of the zoom buttons
+    // other code adds its own settings buttons later, so the grid is set each time the page opens
+    if (panel == objects.controller_panel) {
+        lv_tabview_set_tab_bar_size(objects.controller_tab_view, 22);
+        lv_obj_t *tabs = lv_tabview_get_tab_bar(objects.controller_tab_view);
+        for (uint32_t i = 0; i < lv_obj_get_child_count(tabs); i++) {
+            lv_obj_t *tab = lv_obj_get_child(tabs, i);
+            lv_obj_set_style_pad_all(tab, 0, 0);
+            for (uint32_t j = 0; j < lv_obj_get_child_count(tab); j++) {
+                rivCzFont12(lv_obj_get_child(tab, j));
+                lv_obj_center(lv_obj_get_child(tab, j));
+            }
+        }
+        rivCzGrid(objects.basic_settings_user_button);
+        rivCzGrid(objects.tools_mesh_detector_button);
+    }
+    if (panel == objects.home_panel)
+        rivCzHome();
+}
+
+// the first button of a page, so that the arrows start inside the page that was just opened. Text fields are skipped:
+// with one focused, the page keys would type digits
+static lv_obj_t *rivCzFirstButton(lv_obj_t *o, lv_group_t *g)
+{
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+        return NULL;
+    if (lv_obj_check_type(o, &lv_button_class) && lv_obj_get_group(o) == g && !lv_obj_has_state(o, LV_STATE_DISABLED) &&
+        lv_obj_get_y(o) < 170 && lv_obj_get_width(o) > 40)
+        return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *r = rivCzFirstButton(lv_obj_get_child(o, i), g);
+        if (r)
+            return r;
+    }
+    return NULL;
+}
+
+static void rivCzFocusPage(void *button)
+{
+    lv_obj_t *page = button == objects.nodes_button      ? objects.nodes_panel
+                     : button == objects.messages_button ? objects.chats_panel
+                     : button == objects.groups_button   ? objects.groups_panel
+                     : button == objects.settings_button ? objects.controller_panel
+                                                         : NULL;
+    lv_group_t *g = lv_group_get_default();
+    lv_obj_t *first = page && g ? rivCzFirstButton(page, g) : NULL;
+    if (first)
+        lv_group_focus_obj(first);
+}
+
+static void rivCzClick(void *button)
+{
+    lv_obj_send_event((lv_obj_t *)button, LV_EVENT_CLICKED, NULL);
+    lv_async_call(rivCzFocusPage, button);
+}
+
+// keys 4 to 8, called by the input driver; false = the key is typed as usual
+extern "C" bool riv_cz_page(int key)
+{
+    lv_group_t *g = lv_group_get_default();
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    if ((riv_top_panel && riv_top_panel()) || riv_nav_scope(f))
+        return false; // an extras screen or a settings dialog is on top
+    if (f && (lv_obj_check_type(f, &lv_textarea_class) || lv_obj_check_type(f, &lv_keyboard_class)))
+        return false;
+    if (!objects.button_panel || lv_screen_active() != objects.main_screen || lv_obj_has_flag(objects.button_panel, LV_OBJ_FLAG_HIDDEN))
+        return false;
+    lv_obj_t *b = NULL;
+    switch (key) {
+    case 4: b = objects.home_button; break;
+    case 5: b = objects.nodes_button; break;
+    case 6: b = lv_obj_has_flag(objects.chats_panel, LV_OBJ_FLAG_HIDDEN) ? objects.messages_button : objects.groups_button; break;
+    case 7: b = objects.map_button; break;
+    case 8: b = objects.settings_button; break;
+    }
+    if (!b)
+        return false;
+    lv_async_call(rivCzClick, b);
+    return true;
+}
+
+// ---- end RIV CZ LAYOUT -------------------------------------------------------------------------------------------------------
+

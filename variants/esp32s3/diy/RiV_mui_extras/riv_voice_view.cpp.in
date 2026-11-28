@@ -1,0 +1,161 @@
+// ---- RIV VOICE (inserted into TFTView_320x240.cpp by mui_extras.py, Linux builds) --------------------------------------------
+// The screen side of voice notes. Recording, encoding and MQTT are done by voice/voice_rx.py. This code:
+//  - Alt+V in a chat starts a recording; while it runs, Enter sends and Esc throws it away (nothing is sent by itself)
+//  - shows what the voice program reports (/tmp/riv_voice/status)
+//  - sends the LoRa packets it prepares (/tmp/riv_voice/tx/*.pkt) through the node
+#if defined(ARCH_PORTDUINO)
+#include <dirent.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+// set by the view: which chat is open (false = none), and how to send a radio packet
+static bool (*rivVoiceChat)(uint32_t *to, uint8_t *ch) = NULL;
+static void (*rivVoiceRadio)(uint32_t to, uint8_t ch, uint8_t hopLimit, bool relay, const uint8_t *data, size_t len) = NULL;
+static bool rivVoiceRecording = false;
+static lv_obj_t *rivVoiceBanner = NULL;
+static lv_obj_t *rivVoiceDot = NULL;
+static uint32_t rivVoiceHideAt = 0;
+
+extern "C" void riv_voice_command(const char *command)
+{
+    mkdir("/tmp/riv_voice", 0700);
+    FILE *f = fopen("/tmp/riv_voice/command.tmp", "w");
+    if (!f)
+        return;
+    fputs(command, f);
+    fclose(f);
+    rename("/tmp/riv_voice/command.tmp", "/tmp/riv_voice/command");
+}
+
+static void rivVoiceSay(const char *text, uint32_t ms)
+{
+    if (!rivVoiceBanner) {
+        rivVoiceBanner = lv_label_create(lv_layer_top()); // one line over the header, the chat stays free
+        lv_obj_set_size(rivVoiceBanner, lv_pct(100), 20);
+        lv_obj_set_style_text_font(rivVoiceBanner, &ui_font_montserrat_12, 0);
+        lv_obj_set_style_bg_color(rivVoiceBanner, lv_color_hex(0x14161C), 0);
+        lv_obj_set_style_bg_opa(rivVoiceBanner, LV_OPA_COVER, 0);
+        lv_obj_set_style_text_color(rivVoiceBanner, lv_color_hex(0xFFC107), 0);
+        lv_obj_set_style_radius(rivVoiceBanner, 0, 0);
+        lv_obj_set_style_pad_hor(rivVoiceBanner, 6, 0);
+        lv_obj_set_style_pad_ver(rivVoiceBanner, 3, 0);
+        lv_obj_set_style_text_align(rivVoiceBanner, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_align(rivVoiceBanner, LV_ALIGN_TOP_MID, 0, 0);
+        rivVoiceDot = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(rivVoiceDot);
+        lv_obj_set_size(rivVoiceDot, 8, 8);
+        lv_obj_set_pos(rivVoiceDot, 8, 6);
+        lv_obj_set_style_radius(rivVoiceDot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(rivVoiceDot, lv_color_hex(0xFF4D4D), 0);
+        lv_obj_set_style_bg_opa(rivVoiceDot, LV_OPA_COVER, 0);
+        lv_obj_remove_flag(rivVoiceDot, LV_OBJ_FLAG_CLICKABLE);
+    }
+    // short lines stand still (in the scrolling mode they came out blank); only a text wider than the screen runs through
+    lv_label_set_long_mode(rivVoiceBanner, strlen(text) > 52 ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_CLIP);
+    lv_label_set_text(rivVoiceBanner, text);
+    lv_obj_move_foreground(rivVoiceBanner);
+    lv_obj_invalidate(rivVoiceBanner);
+    lv_obj_remove_flag(rivVoiceBanner, LV_OBJ_FLAG_HIDDEN);
+    if (!strncmp(text, "REC ", 4))
+        lv_obj_remove_flag(rivVoiceDot, LV_OBJ_FLAG_HIDDEN), lv_obj_move_foreground(rivVoiceDot);
+    else
+        lv_obj_add_flag(rivVoiceDot, LV_OBJ_FLAG_HIDDEN);
+    rivVoiceHideAt = ms ? lv_tick_get() + ms : 0;
+}
+
+// keys while the keypad is being read; true = the key is used up
+extern "C" bool riv_voice_key(uint32_t key)
+{
+    if (rivVoiceRecording) {
+        if (key == LV_KEY_ENTER) {
+            rivVoiceRecording = false;
+            riv_voice_command("send");
+            rivVoiceSay("Sending voice note...", 0);
+        } else if (key == LV_KEY_ESC) {
+            rivVoiceRecording = false;
+            riv_voice_command("cancel");
+            rivVoiceSay("Voice note deleted", 2000);
+        }
+        return true; // no typing and no navigation while recording
+    }
+    if (key != 0x16) // Alt+V
+        return false;
+    uint32_t to = UINT32_MAX;
+    uint8_t ch = 0;
+    if (!rivVoiceChat || !rivVoiceChat(&to, &ch)) {
+        rivVoiceSay("Alt+V works inside a chat", 2000);
+        return true;
+    }
+    char command[48];
+    snprintf(command, sizeof(command), "record %u %u", (unsigned)to, (unsigned)ch);
+    riv_voice_command(command);
+    rivVoiceRecording = true;
+    rivVoiceSay("Starting the microphone...", 0);
+    return true;
+}
+
+static void rivVoiceTimer(lv_timer_t *)
+{
+    static char last[160] = "";
+    static uint32_t radioAt = 0;
+    FILE *f = fopen("/tmp/riv_voice/status", "r");
+    if (f) {
+        char text[160] = "";
+        size_t n = fread(text, 1, sizeof(text) - 1, f);
+        text[n] = 0;
+        fclose(f);
+        unlink("/tmp/riv_voice/status");
+        if (n) {
+            // a status that starts with '!' ends the recording on the screen side too
+            const char *shown = text;
+            if (text[0] == '!') {
+                rivVoiceRecording = false;
+                shown = text + 1;
+            }
+            if (strcmp(shown, last) != 0 || !rivVoiceRecording) {
+                snprintf(last, sizeof(last), "%s", shown);
+                rivVoiceSay(shown, rivVoiceRecording ? 0 : 3500);
+            }
+        }
+    }
+    if (rivVoiceHideAt && (int32_t)(lv_tick_get() - rivVoiceHideAt) >= 0 && rivVoiceBanner) {
+        lv_obj_add_flag(rivVoiceBanner, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(rivVoiceDot, LV_OBJ_FLAG_HIDDEN);
+        rivVoiceHideAt = 0;
+    }
+    // one radio packet at a time, as fast as the voice program lays them down
+    if (!rivVoiceRadio || (int32_t)(lv_tick_get() - radioAt) < 0)
+        return;
+    DIR *dir = opendir("/tmp/riv_voice/tx");
+    if (!dir)
+        return;
+    char name[64] = "";
+    while (struct dirent *e = readdir(dir)) {
+        size_t len = strlen(e->d_name);
+        if (len > 4 && len < sizeof(name) && !strcmp(e->d_name + len - 4, ".pkt") && (!name[0] || strcmp(e->d_name, name) < 0))
+            strcpy(name, e->d_name);
+    }
+    closedir(dir);
+    if (!name[0])
+        return;
+    char path[96];
+    snprintf(path, sizeof(path), "/tmp/riv_voice/tx/%s", name);
+    FILE *p = fopen(path, "rb");
+    if (!p)
+        return;
+    uint32_t head[3]; // destination, channel, 1 = other radios may relay it
+    uint8_t data[233];
+    size_t len = 0;
+    if (fread(head, sizeof(head), 1, p) == 1)
+        len = fread(data, 1, sizeof(data), p);
+    fclose(p);
+    unlink(path);
+    if (len >= 19 && len <= 216 && !memcmp(data, "MVX1", 4)) {
+        rivVoiceRadio(head[0], (uint8_t)head[1], 0, head[2] != 0, data, len);
+        radioAt = lv_tick_get() + 1000;
+    }
+}
+#endif
+// ---- end RIV VOICE -----------------------------------------------------------------------------------------------------------

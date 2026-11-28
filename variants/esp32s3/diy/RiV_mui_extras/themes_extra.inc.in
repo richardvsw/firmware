@@ -1,4 +1,5 @@
 // Extra themes made from the dark palette: Red (2), OLED (3), Ocean (4), Amber (5), Purple (6).
+// Themes 7 to 13 have a palette of their own (themeNew below): Paper, Sky, Midnight, Terminal, Nord, Sakura, High contrast.
 // Saturated colours get their hue turned, neutral greys get a tint, and for OLED the dark greys go to near black.
 #include <math.h>
 
@@ -71,4 +72,86 @@ static uint32_t themeXform(uint32_t argb, int th)
     default: rr = c, gg = 0, bb = x; break;
     }
     return 0xff000000u | ((uint32_t)((rr + m) * 255.0f) << 16) | ((uint32_t)((gg + m) * 255.0f) << 8) | (uint32_t)((bb + m) * 255.0f);
+}
+
+// ---- themes 7 to 13: each role of the theme table gets its colour from a small palette ----
+struct RivPal {
+    uint32_t main, top, topText, node, nodeBorder, text, accent, btn, btnText, bubMe, bubTh, bar, homeText;
+};
+static const RivPal rivPal[] = {
+    // main,     top,      topText,  node,     nodeBorder, text,   accent,   btn,      btnText,  bubMe,    bubTh,    bar,      homeText
+    {0xF3EAD7, 0xB5532E, 0xFFF6E8, 0xFBF5E6, 0xC9B58F, 0x3B2A1E, 0xB5532E, 0xE6D8BA, 0x3B2A1E, 0xE9C9A3, 0xFBF5E6, 0xE6D8BA, 0x3B2A1E}, // 7 Paper
+    {0xE6F1FB, 0x1F6FB8, 0xFFFFFF, 0xFFFFFF, 0x9CC3E6, 0x0F2A44, 0x1F6FB8, 0xCFE3F6, 0x0F2A44, 0xBBDAF5, 0xFFFFFF, 0xCFE3F6, 0x0F2A44}, // 8 Sky
+    {0x0B1220, 0x13233F, 0x7DF3FF, 0x121C30, 0x2E4A78, 0xDCE8FF, 0x22D3EE, 0x182742, 0x7DF3FF, 0x1D3F6E, 0x121C30, 0x101A2E, 0x7DF3FF}, // 9 Midnight
+    {0x000000, 0x002A00, 0x39FF14, 0x031203, 0x1F8F0E, 0x39FF14, 0x39FF14, 0x062006, 0x39FF14, 0x0B3A0B, 0x031203, 0x021002, 0x39FF14}, // 10 Terminal
+    {0x3B4252, 0x5E81AC, 0xECEFF4, 0x434C5E, 0x6B7794, 0xECEFF4, 0x88C0D0, 0x4C566A, 0xECEFF4, 0x5E81AC, 0x434C5E, 0x434C5E, 0x8FBCBB}, // 11 Nord
+    {0xFFF0F4, 0xD6336C, 0xFFFFFF, 0xFFFFFF, 0xF0A6BE, 0x4A1B2D, 0xD6336C, 0xFBD3E0, 0x4A1B2D, 0xFAC8D8, 0xFFFFFF, 0xFBD3E0, 0x4A1B2D}, // 12 Sakura
+    {0x000000, 0xFFE600, 0x000000, 0x000000, 0xFFFFFF, 0xFFFFFF, 0xFFE600, 0x000000, 0xFFE600, 0xFFE600, 0x000000, 0x000000, 0xFFE600}, // 13 High contrast
+};
+
+static uint32_t rivLum(uint32_t c)
+{
+    return (299 * ((c >> 16) & 0xff) + 587 * ((c >> 8) & 0xff) + 114 * (c & 0xff)) / 1000;
+}
+static bool themeIsLight(int th)
+{
+    return th >= 7 && th - 7 < (int)(sizeof(rivPal) / sizeof(rivPal[0])) && rivLum(rivPal[th - 7].main) > 140;
+}
+static uint32_t rivMix(uint32_t a, uint32_t b, int pctA)
+{
+    uint32_t r = (((a >> 16) & 0xff) * pctA + ((b >> 16) & 0xff) * (100 - pctA)) / 100;
+    uint32_t g = (((a >> 8) & 0xff) * pctA + ((b >> 8) & 0xff) * (100 - pctA)) / 100;
+    uint32_t bl = ((a & 0xff) * pctA + (b & 0xff) * (100 - pctA)) / 100;
+    return (r << 16) | (g << 8) | bl;
+}
+static uint32_t rivOn(uint32_t bg) // readable text on a background
+{
+    return rivLum(bg) > 140 ? 0x111111 : 0xFFFFFF;
+}
+static uint32_t themeNew(int role, int th)
+{
+    int i = th - 7;
+    if (i < 0 || i >= (int)(sizeof(rivPal) / sizeof(rivPal[0])))
+        return themeColor[role][0];
+    const RivPal &p = rivPal[i];
+    uint32_t c;
+    switch (role) {
+    case eMainScreenStyle: c = p.main; break;
+    case eTopPanelBg: case eTopImageBg: c = p.top; break;
+    case eTopPanelText: case eTopImageRecolor: c = p.topText; break;
+    case ePositiveImageRecolor: c = p.text; break;
+    case ePanelBg: case eHomeContainerBg: case eHomeButtonBg: case eSettingsPanelBg: case eTabViewBg: case eTabButtonDefaultBg:
+    case eTabButtonActiveBg: case eAlertPanelBg: case eBtnMatrixBorderMain: case eTableHeadingBg: case eTableItemDarkBg:
+    case eSettingsButtonBorder:
+        c = p.main; break;
+    case ePanelPressedBg: c = rivMix(p.main, p.node, 50); break;
+    case ePanelText: case eNodePanelText: case eHomeButtonText: case eChannelButtonText: case eTabButtonActiveText: c = p.text; break;
+    case ePanelBorder: case eHomeContainerBorder: case eMainButtonBorder: case eBtnMatrixBorderItems: case eSpinnerIndicatorArc:
+    case eMainButtonImageRecolor: case eTabButtonPressedBg:
+        c = p.accent; break;
+    case eNodePanelBg: case eNodeButtonBg: case eChannelButtonBg: case eTableItemBg: case eSpinnerMainArc: case eTableBorder:
+    case eTableCellBorder:
+        c = p.node; break;
+    case eNodePanelBorder: case eChannelButtonBorder: case eMainButtonShadow: case eChatMessageBorder: case eNewMessageBorder:
+        c = p.nodeBorder; break;
+    case eButtonPanelBg: c = p.bar; break;
+    case eMainButtonBg: case eSettingsButtonBg: case eBtnMatrixBgItems: c = p.btn; break;
+    case eMainButtonText: case eBtnMatrixTextItems: case eBatteryPercentageText: c = p.btnText; break;
+    case eHomeContainerShadow: c = rivMix(p.accent, p.main, 50); break;
+    case eHomeContainerText: case eSettingsPanelText: case eSettingsButtonText: case eTabViewText: case eColorTextLabel:
+    case eTableHeadingText: case eTableItemText:
+        c = p.homeText; break;
+    case eHomeButtonBorder: c = rivMix(p.nodeBorder, p.main, 30); break;
+    case eHomeButtonImageRecolor: c = rivMix(p.text, p.main, 60); break;
+    case eSettingsLabelBg: c = p.node; break;
+    case eSettingsLabelBorder: case eTabButtonDefaultBorder: c = rivMix(p.nodeBorder, p.node, 50); break;
+    case eTabButtonDefaultText: c = rivMix(p.text, p.main, 60); break;
+    case eTabButtonPressedText: c = rivOn(p.accent); break;
+    case eChatMessageBg: c = p.bubMe; break;
+    case eChatMessageText: c = rivOn(p.bubMe); break;
+    case eNewMessageBg: c = p.bubTh; break;
+    case eNewMessageText: c = rivOn(p.bubTh); break;
+    default: return themeColor[role][0]; // opacities and the entries that are not colours
+    }
+    return 0xff000000u | c;
 }
