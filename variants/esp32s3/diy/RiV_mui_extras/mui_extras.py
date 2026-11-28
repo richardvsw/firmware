@@ -833,6 +833,14 @@ extern "C" uint32_t emoji_find_node_by_name(const char *shortName, const char *l
         '        }\n'
         '        bool isExpanded = (lv_obj_get_height(panel) > 60);\n'
         '        if (isExpanded) {\n'
+        '// a second press with keys or a joystick on an opened node goes to its chat: they have no long press. A finger on a\n'
+        '// touch screen still closes the node, and so does Esc (riv_nav_back, which clicks outside the input device)\n'
+        '            lv_indev_t *by = lv_indev_active();\n'
+        '            if (by && lv_indev_get_type(by) != LV_INDEV_TYPE_POINTER && nodeNum != THIS->ownNode &&\n'
+        '                (unsigned long)(panel->LV_OBJ_IDX(node_img_idx)->user_data) != eRole::unmessagable) {\n'
+        '                THIS->showMessages(nodeNum);\n'
+        '                return;\n'
+        '            }\n'
         '            lv_obj_set_height(panel, 53);\n'
         '            if (lv_obj_get_child_count(panel) > 11)\n'
         '                lv_obj_add_flag(lv_obj_get_child(panel, 11), LV_OBJ_FLAG_HIDDEN);\n'
@@ -1302,6 +1310,11 @@ def patch_key_nav(tft, UI):
         block = read(os.path.join(HERE, "riv_nav_view.cpp.in"))[0]
         edit(tft, "void TFTView_320x240::ui_set_active(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)\n{", block + "\n", "before")
     edit(tft, "    lv_obj_add_event_cb(objects.obj2__ok_button_w, ui_event_ok, LV_EVENT_CLICKED, 0);\n",
+         "    rivNodeExpanded = []() -> lv_obj_t * {\n"
+         "        if (!currentPanel || !rivNavShown(objects.nodes_panel))\n"
+         "            return NULL;\n"
+         "        return currentPanel->LV_OBJ_IDX(node_btn_idx);\n"
+         "    };\n"
          "    rivStockCancel = []() -> bool {\n"
          "        if (THIS->activeSettings == TFTView_320x240::eNone)\n"
          "            return false;\n"
@@ -1406,6 +1419,13 @@ def patch_key_nav(tft, UI):
     if "RIV VOICE (inserted" not in read(tft)[0]:
         voice = read(os.path.join(HERE, "riv_voice_view.cpp.in"))[0]
         edit(tft, "void TFTView_320x240::ui_set_active(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)\n{", voice + "\n", "before")
+    # voice notes of earlier runs come back with the saved messages (CardputerZero)
+    sig = "void TFTView_320x240::restoreMessage(const LogMessage &msg)@{@"
+    edit(tft, sig.replace("@", chr(10)),
+         "#if defined(ARCH_PORTDUINO) && defined(RIV_CZ)@    rivNotesUntil((long long)msg.time);@#endif@".replace("@", chr(10)))
+    sig = "void TFTView_320x240::notifyMessagesRestored(void)@{@    MeshtasticView::notifyMessagesRestored();@"
+    edit(tft, sig.replace("@", chr(10)),
+         "#if defined(ARCH_PORTDUINO) && defined(RIV_CZ)@    rivNotesRestored();@#endif@".replace("@", chr(10)))
     edit(tft, "    lv_obj_add_event_cb(objects.obj2__ok_button_w, ui_event_ok, LV_EVENT_CLICKED, 0);\n",
          "    rivShortDialogStart();\n"
          "#if defined(ARCH_PORTDUINO)\n"
@@ -2660,12 +2680,42 @@ if os.path.isdir(UI) and os.path.isdir(LV):
         edit(mqtt_src, "    if (!moduleConfig.mqtt.map_reporting_enabled || !moduleConfig.mqtt.map_report_settings.should_report_location ||\n        !(moduleConfig.mqtt.proxy_to_client_enabled || isConnectedDirectly()))",
              "    if (!moduleConfig.mqtt.map_reporting_enabled || !moduleConfig.mqtt.map_report_settings.should_report_location ||\n        !(EFFECTIVE_MQTT_PROXY || isConnectedDirectly()))", "replace")
 
+    # an MQTT copy of a message received before (a server that stores messages sends it after every connect) is dropped,
+    # also after a restart: no alert, no acknowledgement, not sent out on LoRa again (Linux boards, see riv_seen.cpp.in)
+    router_src = env.subst("$PROJECT_DIR/src/mesh/Router.cpp")
+    if os.path.exists(mqtt_src) and os.path.exists(router_src):
+        seen = open(os.path.join(HERE, "riv_seen.cpp.in"), encoding="utf-8").read().replace(chr(13), "")
+        head = "void Router::enqueueReceivedMessage(meshtastic_MeshPacket *p)" + chr(10) + "{" + chr(10)
+        note = ('#if defined(ARCH_PORTDUINO)' + chr(10) + '    riv_seen_note(p->from, p->id);' + chr(10) +
+                '#endif' + chr(10))
+        edit(router_src, head, note, "after")
+        edit(router_src, head, seen + chr(10), "before")
+        drop = ('#if defined(ARCH_PORTDUINO)' + chr(10) +
+                '    if (riv_seen_before(e.packet->from, e.packet->id)) {' + chr(10) +
+                '        LOG_INFO("RiV: MQTT copy of a message received before, from=0x%x id=0x%x, ignored", ' +
+                'e.packet->from, e.packet->id);' + chr(10) +
+                '        return;' + chr(10) + '    }' + chr(10) + '#endif' + chr(10) + chr(10))
+        edit(mqtt_src, "    UniquePacketPoolPacket p = packetPool.allocUniqueZeroed();" + chr(10), drop, "before")
+        # declared with the includes: the function using it sits in an unnamed namespace
+        edit(mqtt_src, '#include "NodeDB.h"' + chr(10),
+             '#if defined(ARCH_PORTDUINO)' + chr(10) +
+             'extern "C" bool riv_seen_before(uint32_t from, uint32_t id);' + chr(10) + '#endif' + chr(10), "after")
+
     # the phone-API file manifest walks the whole data folder; with the full offline tile pack in /maps that took about
     # 10 s per config request, longer than the screen waits, so the UI never finished starting. Tiles are not manifest files.
     fs_src = env.subst("$PROJECT_DIR/src/FSCommon.cpp")
     if os.path.exists(fs_src):
         edit(fs_src, "            if (levels && hasSubDirPath) {\n                collectFiles(pathBuffer, levels - 1, maxCount, filenames, wasLimited);\n",
              "            if (levels && hasSubDirPath && strcmp(pathBuffer, \"maps\") != 0 && strcmp(pathBuffer, \"/maps\") != 0) {\n                collectFiles(pathBuffer, levels - 1, maxCount, filenames, wasLimited);\n", "replace")
+
+    # fsInit() also lists every file at each start. With the tile pack in the data folder that took Linux boards well over a
+    # minute after a reboot, before the screen came up. The listing is only a log: leave the tiles out (never when deleting)
+    if os.path.exists(fs_src):
+        edit(fs_src, "        if (file.isDirectory() && !String(file.name()).endsWith(\".\")) {\n            if (levels) {\n                listDir(filepath, levels - 1, del);\n",
+             "        if (!del && file.isDirectory() && (strcmp(filepath, \"maps\") == 0 || strcmp(filepath, \"/maps\") == 0)) {\n"
+             "            file.close(); // riv: no map tiles at start\n"
+             "        } else if (file.isDirectory() && !String(file.name()).endsWith(\".\")) {\n"
+             "            if (levels) {\n                listDir(filepath, levels - 1, del);\n", "replace")
 
     # ExternalNotificationModule ringtone fix
     ext_src = env.subst("$PROJECT_DIR/src/modules/ExternalNotificationModule.cpp")

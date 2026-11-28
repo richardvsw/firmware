@@ -7,7 +7,8 @@ Format: nhanifah/Meshtastic-Android, tag fork-v29323002, feature/voice/ (same de
 
 It also records: the screen app writes commands to /tmp/riv_voice/command (record, send, cancel, play [note]) and the
 recording goes out only after "send". Every note, received or sent, is reported to the screen as a small file in
-/tmp/riv_voice/notes; the screen shows it as a bubble in its chat. Over MQTT it publishes the note itself; for LoRa it lays the radio packets into
+/tmp/riv_voice/notes; the screen shows it as a bubble in its chat. The same details are kept beside the recording
+(name.note), so the screen puts the bubbles back after a restart. Over MQTT it publishes the note itself; for LoRa it lays the radio packets into
 /tmp/riv_voice/tx and the screen app sends them.
 
 usage: voice_rx.py PREFS_DIR OUTPUT_DIR        listen
@@ -217,6 +218,8 @@ def write_wav(path, pcm):
 def prune(directory):
     for old in sorted(f for f in os.listdir(directory) if f.endswith(".wav"))[:-KEEP_FILES]:
         os.remove(os.path.join(directory, old))
+        if os.path.exists(os.path.join(directory, old[:-4] + ".note")):
+            os.remove(os.path.join(directory, old[:-4] + ".note"))
 
 
 class Collector:
@@ -297,6 +300,22 @@ class Board:
 
     def __init__(self, directory=None):
         self.directory, self.notes, self.lock = directory, {}, threading.RLock()
+        self.keep = None  # the folder of the recordings: the details stay there too
+
+    def load(self, folder):
+        """The notes kept from earlier runs, so that playing one is still reported to the screen."""
+        self.keep = folder
+        for name in os.listdir(folder) if os.path.isdir(folder) else []:
+            if name.endswith(".note") and os.path.isfile(os.path.join(folder, name[:-5] + ".wav")):
+                try:
+                    with open(os.path.join(folder, name)) as f:
+                        note = dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line)
+                except OSError:
+                    continue
+                note["playing"] = 0
+                if note.get("tone") == "busy":  # the app closed before the end was known
+                    note["tone"], note["state"] = "ok", ""
+                self.notes[name[:-5]] = note
 
     def put(self, note_id, **changes):
         with self.lock:
@@ -304,10 +323,16 @@ class Board:
             note.update(changes)
             text = "".join("%s=%s\n" % (k, note[k]) for k in sorted(note))
             write_atomic(os.path.join(self.directory or BASE_DIR + "/notes", note_id + ".note"), text.encode())
+            if self.keep and os.path.isfile(os.path.join(self.keep, note_id + ".wav")):
+                try:
+                    with open(os.path.join(self.keep, note_id + ".note"), "w") as f:
+                        f.write(text)
+                except OSError as e:
+                    log.warning("could not keep the note details: %s", e)
 
     def add(self, note_id, pcm, chan, peer, sender, out, **more):
         self.put(note_id, chan=chan, peer=peer, sender=sender, out=int(out), time=time.strftime("%H:%M"),
-                 ms=len(pcm) // 16, wave=waveform(pcm), **more)
+                 at=int(time.time()), ms=len(pcm) // 16, wave=waveform(pcm), **more)
 
     def known(self, note_id):
         return note_id in self.notes
@@ -397,7 +422,8 @@ def play(path):
 # ---- settings (written by the screen app), recording and sending ---------------------------------------------------------
 BASE_DIR = "/tmp/riv_voice"
 COMMAND, STATUS, TX_DIR = BASE_DIR + "/command", BASE_DIR + "/status", BASE_DIR + "/tx"
-SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.cfg")
+# an installed app keeps the settings outside its own folder, which an update replaces
+SETTINGS = os.environ.get("RIV_VOICE_SETTINGS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.cfg")
 DEFAULTS = {"autoplay": "1", "quality": "1300", "longest": "30", "route": "auto", "relay": "0"}
 QUALITY_ID = {"700C": 1, "1200": 2, "1300": 3, "1400": 4, "1600": 5, "2400": 6, "3200": 7}
 LORA_PAYLOAD, LORA_MAX_PACKETS, LORA_GAP = 216 - 19, 10, 4.0  # a longer note would hold the shared channel too long
@@ -574,6 +600,9 @@ class Recorder:
     def deliver(self, pcm):
         if len(pcm) < 8000:  # under half a second
             return "Too short, not sent"
+        if not any(pcm):  # a working microphone always has some noise: the sound system is stuck, not the room quiet
+            log.warning("the recording is completely silent; restarting the Cardputer's sound service or a reboot helps")
+            return "NOT sent: the microphone gave only silence"
         if not self.cfg["node"]:
             return "Not sent: the node number is unknown"
         option = settings()
@@ -717,6 +746,20 @@ def self_test(cfg, out_dir):
         got = dict(line.strip().split("=", 1) for line in f)
     assert got["state"] == "sent: LoRa" and got["ms"] == "6000" and len(got["wave"]) == 18 and got["out"] == "1", got
     print("note file ok: %s" % got["wave"])
+    folder = os.path.join(out_dir, "test-keep")
+    os.makedirs(folder, exist_ok=True)
+    write_wav(os.path.join(folder, "kept.wav"), pcm)
+    BOARD.keep = folder
+    BOARD.add("kept", pcm, 0, 0, 7, True, state="Sending 1/3", tone="busy")
+    again = Board(BOARD.directory)
+    again.load(folder)
+    assert again.known("kept") and again.notes["kept"]["tone"] == "ok" and int(again.notes["kept"]["at"]) > 0, again.notes
+    BOARD.keep = None
+    for name in os.listdir(folder):
+        os.remove(os.path.join(folder, name))
+    os.rmdir(folder)
+    os.remove(os.path.join(BOARD.directory, "kept.note"))
+    print("kept note ok: comes back after a restart")
     os.remove(os.path.join(BOARD.directory, "selftest.note"))
     os.rmdir(BOARD.directory)
     print("send test ok: 6 s -> %d bytes, %d LoRa packets (nothing sent)" % (len(frames), len(packets)))
@@ -729,6 +772,7 @@ def main():
     if "--test" in sys.argv:
         return self_test(cfg, out_dir)
     collector = Collector(out_dir, cfg)
+    BOARD.load(out_dir)
     for stale in os.listdir(SPOOL) if os.path.isdir(SPOOL) else []:
         if os.path.isfile(os.path.join(SPOOL, stale)):  # the folders in it stay (notes, tx)
             os.remove(os.path.join(SPOOL, stale))

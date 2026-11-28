@@ -3,6 +3,11 @@ import os
 
 Import("env", "projenv")
 
+# the app must not carry the build machine's folder names (a released app is public): later maps win over earlier ones
+maps = ["-ffile-prefix-map=%s=%s" % pair for pair in ((os.path.expanduser("~"), "~"), (env.subst("$PROJECT_DIR"), "."))]
+for e in [env, projenv, DefaultEnvironment()] + [lb.env for lb in env.GetLibBuilders()]:
+    e.Append(CCFLAGS=maps, ASFLAGS=maps)
+
 root = os.environ.get("CZ_SYSROOT")
 if root:
     flags = ["--sysroot=" + root]

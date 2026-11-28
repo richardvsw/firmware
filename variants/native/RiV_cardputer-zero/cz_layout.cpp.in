@@ -114,6 +114,9 @@ static void rivCzNodeOpen(lv_obj_t *p)
 }
 
 // Settings: the buttons of one tab page in two columns
+static void rivCzLongText(lv_event_t *e);
+static void rivCzTabFocus(lv_obj_t *tab);
+
 static void rivCzGrid(lv_obj_t *anyButton)
 {
     if (!anyButton)
@@ -146,9 +149,12 @@ static void rivCzGrid(lv_obj_t *anyButton)
                 continue;
             rivCzFont12(l);
             lv_obj_set_size(l, LV_PCT(100), 15);
-            lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
             lv_obj_set_style_align(l, LV_ALIGN_LEFT_MID, 0);
         }
+        lv_obj_remove_event_cb(b, rivCzLongText); // the grid is set again each time the page opens
+        lv_obj_add_event_cb(b, rivCzLongText, LV_EVENT_FOCUSED, NULL);
+        lv_obj_add_event_cb(b, rivCzLongText, LV_EVENT_DEFOCUSED, NULL);
     }
 }
 
@@ -220,6 +226,10 @@ static void rivCzBar(void)
     lv_obj_add_flag(objects.groups_button, LV_OBJ_FLAG_HIDDEN);
 }
 
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <netinet/in.h>
+
 static int rivCzBattFile(const char *name, char *out, int n)
 {
     char path[96];
@@ -256,6 +266,90 @@ static void rivCzBattery(lv_timer_t *)
     lv_label_set_text(objects.battery_percentage_label, text);
 }
 
+// Linux looks after Wi-Fi, so the node does not know its address and Home showed 0.0.0.0: ask Linux
+static void rivCzWlan(lv_timer_t *)
+{
+    if (!objects.home_wlan_label)
+        return;
+    char text[INET_ADDRSTRLEN] = "";
+    struct ifaddrs *list = NULL;
+    if (getifaddrs(&list) != 0)
+        return;
+    for (struct ifaddrs *i = list; i; i = i->ifa_next)
+        if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET && strncmp(i->ifa_name, "wlan", 4) == 0) {
+            inet_ntop(AF_INET, &((struct sockaddr_in *)i->ifa_addr)->sin_addr, text, sizeof(text));
+            break;
+        }
+    freeifaddrs(list);
+    const char *shown = text[0] ? text : "no Wi-Fi";
+    if (strcmp(lv_label_get_text(objects.home_wlan_label), shown) != 0)
+        lv_label_set_text(objects.home_wlan_label, shown);
+}
+
+// a header's icon and title start at the left edge; a title too long for the room beside the battery ends in "..."
+#define CZ_HD_TEXT 222
+
+static void rivCzHeader(lv_obj_t *p)
+{
+    lv_obj_set_size(p, 320, CZ_HD);
+    lv_obj_set_style_pad_all(p, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+    if (p == objects.top_panel) { // Home: the logo, then the name
+        if (objects.meshtastic_image) {
+            lv_obj_set_style_align(objects.meshtastic_image, LV_ALIGN_LEFT_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_pos(objects.meshtastic_image, 6, 0);
+        }
+        if (objects.meshtastic_label) {
+            lv_obj_set_style_align(objects.meshtastic_label, LV_ALIGN_LEFT_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_pos(objects.meshtastic_label, 50, 0);
+        }
+        return;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(p); i++) {
+        lv_obj_t *o = lv_obj_get_child(p, i);
+        lv_align_t at = lv_obj_get_style_align(o, LV_PART_MAIN);
+        if (at == LV_ALIGN_RIGHT_MID || at == LV_ALIGN_TOP_RIGHT) { // stays left of the battery
+            lv_obj_set_x(o, lv_obj_get_style_x(o, LV_PART_MAIN) - 61);
+        } else if (at == LV_ALIGN_LEFT_MID && lv_obj_check_type(o, &lv_label_class)) {
+            lv_obj_set_x(o, 34);
+            lv_obj_set_size(o, CZ_HD_TEXT, 17);
+            lv_label_set_long_mode(o, LV_LABEL_LONG_DOT);
+        } else if (at == LV_ALIGN_LEFT_MID) {
+            lv_obj_set_x(o, 4);
+        }
+    }
+}
+
+// the Settings and Tools tabs: the highlight is drawn as an outline, a border took the room of the word
+static void rivCzTabFocus(lv_obj_t *tab)
+{
+    const lv_style_selector_t at = (lv_style_selector_t)LV_STATE_FOCUS_KEY;
+    lv_obj_set_style_border_width(tab, 0, at);
+    lv_obj_set_style_pad_all(tab, 0, at);
+    lv_obj_set_style_outline_width(tab, 2, at);
+    lv_obj_set_style_outline_pad(tab, -2, at);
+    lv_obj_set_style_outline_color(tab, lv_color_hex(0xFFC107), at);
+    lv_obj_set_style_outline_opa(tab, LV_OPA_COVER, at);
+}
+
+// a button's text that does not fit ends in "..." and runs sideways while the button is highlighted
+static void rivCzLongText(lv_event_t *e)
+{
+    lv_obj_t *button = (lv_obj_t *)lv_event_get_current_target(e);
+    bool focused = lv_event_get_code(e) == LV_EVENT_FOCUSED;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(button); i++) {
+        lv_obj_t *l = lv_obj_get_child(button, i);
+        if (!lv_obj_check_type(l, &lv_label_class))
+            continue;
+        lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP); // gives the whole text back, the dots are written into it
+        lv_point_t size;
+        lv_text_get_size(&size, lv_label_get_text(l), lv_obj_get_style_text_font(l, LV_PART_MAIN), 0, 0, LV_COORD_MAX,
+                         LV_TEXT_FLAG_NONE);
+        bool wide = size.x > lv_obj_get_content_width(l);
+        lv_label_set_long_mode(l, wide && focused ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_DOT);
+    }
+}
+
 static void rivCzLayout(void)
 {
     // every panel the generated screens anchor at 12 % belongs beside the old left bar: move it to the full width
@@ -270,8 +364,21 @@ static void rivCzLayout(void)
             lv_obj_set_y(p, CZ_HD);
             lv_obj_set_size(p, 320, 170 - CZ_HD - CZ_NAV);
         } else if (y == 0) {
-            lv_obj_set_size(p, 259, CZ_HD);
+            rivCzHeader(p);
         }
+    }
+    if (objects.battery_panel) { // drawn over the right end of whichever header is up: no gap, no second colour
+        int32_t above = 0;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(objects.main_screen); i++) {
+            lv_obj_t *p = lv_obj_get_child(objects.main_screen, i);
+            if (p != objects.battery_panel && lv_obj_get_style_y(p, LV_PART_MAIN) == 0 &&
+                lv_obj_get_style_width(p, LV_PART_MAIN) == 320 && lv_obj_get_style_height(p, LV_PART_MAIN) == CZ_HD)
+                above = (int32_t)i;
+        }
+        if ((int32_t)lv_obj_get_index(objects.battery_panel) < above)
+            lv_obj_move_to_index(objects.battery_panel, above);
+        lv_obj_set_style_bg_opa(objects.battery_panel, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_border_width(objects.battery_panel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     }
     if (objects.battery_panel) {
         lv_obj_set_height(objects.battery_panel, CZ_HD);
@@ -298,6 +405,8 @@ static void rivCzLayout(void)
     lv_timer_create(rivCzIconSync, 250, NULL);
     rivCzIconSync(NULL);
     rivCzBattery(NULL);
+    rivCzWlan(NULL);
+    lv_timer_create(rivCzWlan, 2000, NULL);
     lv_timer_create(rivCzBattery, 2000, NULL); // the node reports "101" while charging, which blanks the number
 
     if (g_node_search_bar) {
@@ -383,6 +492,7 @@ static void rivCzActive(lv_obj_t *panel, lv_obj_t *msgContainer)
         for (uint32_t i = 0; i < lv_obj_get_child_count(tabs); i++) {
             lv_obj_t *tab = lv_obj_get_child(tabs, i);
             lv_obj_set_style_pad_all(tab, 0, 0);
+            rivCzTabFocus(tab);
             for (uint32_t j = 0; j < lv_obj_get_child_count(tab); j++) {
                 rivCzFont12(lv_obj_get_child(tab, j));
                 lv_obj_center(lv_obj_get_child(tab, j));

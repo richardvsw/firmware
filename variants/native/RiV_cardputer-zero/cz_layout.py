@@ -53,6 +53,11 @@ if os.path.exists(VIEW):
         # after the library has put every Home icon on its own row
         loop_end = "if (hc && hc->class_p == &lv_button_class) lv_obj_add_flag(hc, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);\n    }\n"
         s = swap_all(s, loop_end, loop_end + "    rivCzHome();\n", 1)
+        # wording that fits the 320x170 screen
+        s = swap_all(s, '_("Modem Preset: %s")', '_("Preset: %s")', 4)
+        s = swap_all(s, '_("Modem Preset: custom")', '_("Preset: custom")', 1)
+        s = swap_all(s, '_p("%d of %d nodes online", nodeCount)', '"%d of %d online"', 1)
+        s = swap_all(s, 'sprintf(buf, "(%d%%)", pct);', 'sprintf(buf, "%d%%", pct);', 1)
         with open(VIEW, "w", encoding="utf-8", newline=chr(10)) as f:
             f.write(s)
         print("cz_layout: patched " + VIEW)
