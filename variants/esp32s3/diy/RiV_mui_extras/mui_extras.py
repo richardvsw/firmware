@@ -1357,6 +1357,9 @@ def patch_key_nav(tft, UI):
             print("Patched clamped up/down", enc)
         elif "riv: clamped up and down" not in s_enc:
             MISSES.append("EncoderInputDriver.cpp: vertical navigation block")
+        # left and right on a row of tabs go to the tab beside it (rivTabStep, riv_nav_driver.cpp.in)
+        edit(enc, "    if (left || right)\n        joyChatEnd();\n",
+             "    if ((left || right) && rivTabStep(g, f, right)) // riv: along the tabs\n        return;\n", "after")
         # an open list: the arrows must move in it. In navigation mode the driver sent a turn, which moved the focus away
         edit(enc, "    if (lv_obj_has_class(f, &lv_dropdown_class) && lv_dropdown_is_open(f)) {\n"
                   "        data->enc_diff = (up || left) ? -1 : 1;\n",
@@ -2700,6 +2703,24 @@ if os.path.isdir(UI) and os.path.isdir(LV):
         edit(mqtt_src, '#include "NodeDB.h"' + chr(10),
              '#if defined(ARCH_PORTDUINO)' + chr(10) +
              'extern "C" bool riv_seen_before(uint32_t from, uint32_t id);' + chr(10) + '#endif' + chr(10), "after")
+
+    # the MQTT screen must not say "Saved" for settings the node then refuses: the same rules, asked first
+    if os.path.exists(mqtt_src):
+        refusal = ('extern "C" const char *riv_mqtt_refusal(bool enabled, bool proxy, bool tls, const char *address)' + chr(10) +
+                   '{' + chr(10) +
+                   '#if !MQTT_SUPPORTS_TLS' + chr(10) +
+                   '    if (enabled && !proxy && tls)' + chr(10) +
+                   '        return "TLS does not work on this device. Turn TLS off.";' + chr(10) +
+                   '#endif' + chr(10) +
+                   '    meshtastic_ModuleConfig_MQTTConfig c = {};' + chr(10) +
+                   '    c.tls_enabled = tls;' + chr(10) +
+                   '    strncpy(c.address, address, sizeof(c.address) - 1);' + chr(10) +
+                   '    const PubSubConfig parsed(c);' + chr(10) +
+                   '    if (isDefaultServer(parsed.serverAddr) &&' + chr(10) +
+                   '        !IS_ONE_OF(parsed.serverPort, PubSubConfig::defaultPort, PubSubConfig::defaultPortTls))' + chr(10) +
+                   '        return "The default server takes no port number.";' + chr(10) +
+                   '    return nullptr;' + chr(10) + '}' + chr(10) + chr(10))
+        edit(mqtt_src, "void MQTT::publishNodeInfo()" + chr(10), refusal, "before")
 
     # the phone-API file manifest walks the whole data folder; with the full offline tile pack in /maps that took about
     # 10 s per config request, longer than the screen waits, so the UI never finished starting. Tiles are not manifest files.

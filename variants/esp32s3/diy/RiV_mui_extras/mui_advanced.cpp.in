@@ -1257,12 +1257,31 @@ static void copy_text(char *dst, size_t size, lv_obj_t *ta)
 
 
 
+extern "C" const char *riv_mqtt_refusal(bool, bool, bool, const char *) __attribute__((weak));
+
+extern "C" int riv_theme_dark(void)
+{
+    return ((g_themeBg >> 16 & 0xFF) * 3 + (g_themeBg >> 8 & 0xFF) * 6 + (g_themeBg & 0xFF)) / 10 < 128;
+}
+
 static void mqtt_save_cb(lv_event_t *e)
 
 {
 
     meshtastic_ModuleConfig_MQTTConfig *c = (meshtastic_ModuleConfig_MQTTConfig *)g_mqttCfg();
 
+    if (riv_mqtt_refusal) { // asked before anything is changed: the node would drop these settings without a word
+        const char *why = riv_mqtt_refusal(lv_obj_has_state(g_swEnabled, LV_STATE_CHECKED), c->proxy_to_client_enabled,
+                                           lv_obj_has_state(g_swTls, LV_STATE_CHECKED), lv_textarea_get_text(g_taAddress));
+        if (why) {
+            hide_kb();
+            lv_label_set_text_fmt(g_mqttStatus, "NOT saved. %s", why);
+            lv_obj_set_style_text_color(g_mqttStatus, lv_color_hex(0xFF8C82), 0);
+            lv_obj_scroll_to_view(g_mqttStatus, LV_ANIM_OFF);
+            return;
+        }
+        lv_obj_remove_local_style_prop(g_mqttStatus, LV_STYLE_TEXT_COLOR, 0);
+    }
     c->enabled = lv_obj_has_state(g_swEnabled, LV_STATE_CHECKED);
 
     c->encryption_enabled = lv_obj_has_state(g_swEnc, LV_STATE_CHECKED);

@@ -52,16 +52,93 @@ static int find_code(const uint32_t *codes, uint32_t n, uint32_t code)
     return -1;
 }
 
+// DARK ARTWORK. Twemoji draws these almost black, as dark as the keys and chat bubbles of a dark theme. On Linux boards,
+// while the theme is dark, their dark grey is drawn light; the ones whose name means "black" stay black and get a light
+// rim. Only the picture changes, the text that is sent stays the same.
+#if defined(ARCH_PORTDUINO)
+extern "C" int riv_theme_dark(void) __attribute__((weak));
+
+static const uint32_t RIV_DARK[] = {0x00A9, 0x00AE, 0x2122, 0x25AA, 0x25FC, 0x25FE, 0x265F, 0x2660, 0x2663, 0x26AB, 0x2714,
+                                    0x2716, 0x2734, 0x2795, 0x2796, 0x2797, 0x27B0, 0x2B1B, 0x3030, 0x1F41C, 0x1F4A3, 0x1F4B2,
+                                    0x1F4DE, 0x1F519, 0x1F51A, 0x1F51B, 0x1F51C, 0x1F51D, 0x1F576, 0x1F577, 0x1F5A4, 0x1F7F0,
+                                    0x1FAAE};
+#define RIV_DARK_N (sizeof(RIV_DARK) / sizeof(RIV_DARK[0]))
+
+static bool riv_black_by_name(uint32_t cp)
+{
+    return cp == 0x26AB || cp == 0x2B1B || cp == 0x25FC || cp == 0x25FE || cp == 0x25AA || cp == 0x1F5A4;
+}
+
+static uint16_t riv_565(unsigned r, unsigned g, unsigned b)
+{
+    return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+}
+
+// RGB565A8: SZ x SZ colours, then SZ x SZ bytes of how solid each pixel is
+static const void *riv_readable(uint32_t cp, const lv_image_dsc_t *art)
+{
+    static lv_image_dsc_t made[RIV_DARK_N];
+    static uint8_t *pixels[RIV_DARK_N];
+    int at = find_code(RIV_DARK, RIV_DARK_N, cp);
+    if (at < 0 || (riv_theme_dark && !riv_theme_dark()))
+        return art;
+    if (!pixels[at]) {
+        uint8_t *d = (uint8_t *)malloc(SZ * SZ * 3);
+        if (!d)
+            return art;
+        memcpy(d, art->data, SZ * SZ * 3);
+        uint8_t *solid = d + SZ * SZ * 2;
+        const uint8_t *was = art->data + SZ * SZ * 2;
+        bool rim = riv_black_by_name(cp);
+        for (int y = 0; y < SZ; y++) {
+            for (int x = 0; x < SZ; x++) {
+                int p = y * SZ + x;
+                uint16_t v = (uint16_t)(d[2 * p] | (d[2 * p + 1] << 8));
+                unsigned r = (v >> 11) * 255 / 31, g = ((v >> 5) & 63) * 255 / 63, b = (v & 31) * 255 / 31;
+                uint16_t out = v;
+                if (rim) {
+                    bool edge = false;
+                    if (was[p] < 128) { // beside the shape
+                        for (int j = -1; j <= 1; j++)
+                            for (int i = -1; i <= 1; i++)
+                                if (x + i >= 0 && x + i < SZ && y + j >= 0 && y + j < SZ && was[(y + j) * SZ + x + i] >= 128)
+                                    edge = true;
+                    } else { // a shape that reaches the edge of the picture gets the rim on itself
+                        edge = x == 0 || y == 0 || x == SZ - 1 || y == SZ - 1;
+                    }
+                    if (edge) {
+                        out = riv_565(225, 225, 230);
+                        solid[p] = 255;
+                    }
+                } else {
+                    unsigned hi = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                    unsigned lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                    if (hi < 100 && hi - lo < 35) // only the dark grey; other colours stay as they are
+                        out = riv_565(235 - r / 3, 235 - g / 3, 238 - b / 3);
+                }
+                d[2 * p] = (uint8_t)out;
+                d[2 * p + 1] = (uint8_t)(out >> 8);
+            }
+        }
+        pixels[at] = d;
+        fill_dsc(&made[at], d);
+    }
+    return &made[at];
+}
+#else
+#define riv_readable(cp, art) ((const void *)(art))
+#endif
+
 static const void *emoji_path_cb(const lv_font_t *font, uint32_t unicode, uint32_t unicode_next, int32_t *offset_y, void *user_data)
 {
     *offset_y = -3;
     int i = find_code(builtin_codes, BUILTIN_N, unicode);
     if (i >= 0)
-        return &builtin_dsc[i];
+        return riv_readable(unicode, &builtin_dsc[i]);
     if (pack_n) {
         i = find_code(pack_codes, pack_n, unicode);
         if (i >= 0)
-            return &pack_dsc[i];
+            return riv_readable(unicode, &pack_dsc[i]);
     }
     return nullptr;
 }

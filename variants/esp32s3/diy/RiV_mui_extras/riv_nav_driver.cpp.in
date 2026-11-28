@@ -133,3 +133,21 @@ static void rivFollowFocus(void)
     if (f && rivShown(f) && !lv_obj_check_type(f, &lv_keyboard_class) && rivScrollBox(f))
         lv_obj_scroll_to_view_recursive(f, LV_ANIM_OFF);
 }
+
+// A ROW OF TABS. Left and right move along the tabs and stop at the first and last one. The nearest-button search never
+// reached a tab that was not selected yet: it was not in the group, and the highlight jumped into the page instead
+static bool rivTabStep(lv_group_t *g, lv_obj_t *f, bool right)
+{
+    lv_obj_t *bar = f ? lv_obj_get_parent(f) : NULL;
+    lv_obj_t *view = bar ? lv_obj_get_parent(bar) : NULL;
+    if (!view || !lv_obj_check_type(view, &lv_tabview_class) || bar != lv_tabview_get_tab_bar(view))
+        return false;
+    int32_t at = lv_obj_get_index(f) + (right ? 1 : -1);
+    if (at >= 0 && at < (int32_t)lv_obj_get_child_count(bar)) {
+        lv_obj_t *tab = lv_obj_get_child(bar, at);
+        if (lv_obj_get_group(tab) != g)
+            lv_group_add_obj(g, tab);
+        lv_group_focus_obj(tab);
+    }
+    return true;
+}

@@ -111,6 +111,9 @@ static int32_t g_myLat = 0, g_myLon = 0, g_myAlt = 0;
 struct RadarNode {
     uint32_t nodeNum;
     char name[24];
+#ifdef RIV_CZ
+    char longName[40];
+#endif
     int32_t lat;
     int32_t lon;
     int32_t alt;
@@ -182,6 +185,9 @@ extern "C" void emoji_tools_record_pos(uint32_t nodeNum, int32_t lat, int32_t lo
     }
     if (g_radarCount < RIV_RADAR_MAX) {
         RadarNode &rn = g_radarNodes[g_radarCount++];
+#ifdef RIV_CZ
+        rn.longName[0] = 0;
+#endif
         rn.nodeNum = nodeNum;
         snprintf(rn.name, sizeof(rn.name), "!%08x", (unsigned)nodeNum);
         rn.lat = lat;
@@ -202,11 +208,18 @@ extern "C" void emoji_tools_record_node(uint32_t nodeNum, const char *shortName,
                 snprintf(g_radarNodes[i].name, sizeof(g_radarNodes[i].name), "%s", shortName);
             }
             if (lastHeard) g_radarNodes[i].lastHeard = lastHeard;
+#ifdef RIV_CZ
+            if (longName && longName[0])
+                snprintf(g_radarNodes[i].longName, sizeof(g_radarNodes[i].longName), "%s", longName);
+#endif
             return;
         }
     }
     if (g_radarCount < RIV_RADAR_MAX) {
         RadarNode &rn = g_radarNodes[g_radarCount++];
+#ifdef RIV_CZ
+        rn.longName[0] = 0;
+#endif
         rn.nodeNum = nodeNum;
         if (shortName && shortName[0])
             snprintf(rn.name, sizeof(rn.name), "%s", shortName);
@@ -218,6 +231,9 @@ extern "C" void emoji_tools_record_node(uint32_t nodeNum, const char *shortName,
         rn.rssi = -120;
         rn.snr = 0.0f;
         rn.lastHeard = lastHeard;
+#ifdef RIV_CZ
+        snprintf(rn.longName, sizeof(rn.longName), "%s", longName ? longName : "");
+#endif
     }
 }
 
@@ -248,8 +264,10 @@ extern "C" void emoji_tools_record_signal(uint32_t nodeNum, int32_t rssi, float 
     if (!nodeNum) return;
     for (int i = 0; i < g_radarCount; i++) {
         if (g_radarNodes[i].nodeNum == nodeNum) {
-            g_radarNodes[i].rssi = rssi;
-            g_radarNodes[i].snr = snr;
+            if (rssi != 0) { // 0: it came over MQTT, there is no radio signal to show
+                g_radarNodes[i].rssi = rssi;
+                g_radarNodes[i].snr = snr;
+            }
             g_radarNodes[i].lastHeard = (uint32_t)time(nullptr);
             return;
         }
@@ -1657,8 +1675,220 @@ static void radar_sort(void)
     }
 }
 
+#ifdef RIV_CZ
+// ---- the radar on 320x170: a picker, four lines about the node and the Ping button, all on one screen. The picker opens a
+// list of its own (six nodes at a time, newest first, with how long ago each was heard)
+static lv_obj_t *g_czrName, *g_czrCount, *g_czrId, *g_czrAge, *g_czrWhere, *g_czrSignal, *g_czrDetail, *g_czrPing;
+static lv_obj_t *g_czrBar[5];
+
+static const char *czr_name(const RadarNode &rn)
+{
+    return rn.longName[0] ? rn.longName : rn.name;
+}
+
+static void czr_age(uint32_t heard, char *out, size_t size)
+{
+    uint32_t now = (uint32_t)time(nullptr);
+    uint32_t age = (heard && now > heard) ? now - heard : 0;
+    if (!heard)
+        snprintf(out, size, "-");
+    else if (age < 60)
+        snprintf(out, size, "%d s", (int)age);
+    else if (age < 3600)
+        snprintf(out, size, "%d min", (int)(age / 60));
+    else if (age < 172800)
+        snprintf(out, size, "%d h", (int)(age / 3600));
+    else
+        snprintf(out, size, "%d days", (int)(age / 86400));
+}
+
+static void czr_fill(void)
+{
+    if (!g_czrName)
+        return;
+    bool any = g_radarCount > 0 && g_radarSelectedIdx >= 0 && g_radarSelectedIdx < g_radarCount;
+    char buf[64], age[16];
+    int level = 0;
+    if (!any) {
+        lv_label_set_text(g_czrName, "No nodes discovered yet");
+        lv_label_set_text(g_czrCount, "");
+        lv_label_set_text(g_czrId, "");
+        lv_label_set_text(g_czrAge, "");
+        lv_label_set_text(g_czrWhere, "");
+        lv_label_set_text(g_czrSignal, "");
+        lv_label_set_text(g_czrDetail, "");
+    } else {
+        RadarNode &rn = g_radarNodes[g_radarSelectedIdx];
+        lv_label_set_text(g_czrName, czr_name(rn));
+        lv_label_set_text_fmt(g_czrCount, "%d of %d", g_radarSelectedIdx + 1, g_radarCount);
+        lv_label_set_text_fmt(g_czrId, "!%08x", (unsigned)rn.nodeNum);
+        czr_age(rn.lastHeard, age, sizeof(age));
+        snprintf(buf, sizeof(buf), rn.lastHeard ? "heard %s ago" : "not heard yet", age);
+        lv_label_set_text(g_czrAge, buf);
+        if (rn.lat == 0 && rn.lon == 0) {
+            lv_label_set_text(g_czrWhere, "No GPS position from node");
+        } else if (g_myLat == 0 && g_myLon == 0) {
+            lv_label_set_text(g_czrWhere, "Waiting for your GPS position");
+        } else {
+            float km = 0.0f, degrees = 0.0f;
+            const char *card = "N";
+            calc_dist_bearing(g_myLat, g_myLon, rn.lat, rn.lon, km, degrees, card);
+            if (km < 1.0f)
+                snprintf(buf, sizeof(buf), "%d m %s (%03d\xC2\xB0)", (int)(km * 1000.0f), card, (int)degrees);
+            else
+                snprintf(buf, sizeof(buf), "%.2f km %s (%03d\xC2\xB0)", km, card, (int)degrees);
+            lv_label_set_text(g_czrWhere, buf);
+        }
+        if (rn.rssi == -120) {
+            lv_label_set_text(g_czrSignal, "No direct signal yet");
+            lv_label_set_text(g_czrDetail, "only nodes heard directly have one");
+        } else {
+            level = rn.rssi > -80 ? 5 : rn.rssi > -95 ? 4 : rn.rssi > -105 ? 3 : rn.rssi > -115 ? 2 : 1;
+            static const char *const WORD[6] = {"", "Marginal", "Weak", "Fair", "Good", "Excellent"};
+            lv_label_set_text_fmt(g_czrSignal, "Signal: %s", WORD[level]);
+            snprintf(buf, sizeof(buf), "%d dBm   SNR %+.1f dB", (int)rn.rssi, rn.snr);
+            lv_label_set_text(g_czrDetail, buf);
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        lv_obj_set_style_bg_color(g_czrBar[i], lv_color_hex(i < level ? 0x4ade80 : 0x64646a), 0);
+        if (level)
+            lv_obj_remove_flag(g_czrBar[i], LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(g_czrBar[i], LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static lv_obj_t *czr_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, lv_align_t align, int x, int y)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_obj_align(l, align, x, y);
+    return l;
+}
+
+static lv_obj_t *czr_button(lv_obj_t *parent, int height, uint32_t color)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_size(b, lv_pct(100), height);
+    lv_obj_set_style_bg_color(b, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    return b;
+}
+
+static void czr_open_list(lv_event_t *e)
+{
+    if (g_radarCount == 0)
+        return;
+    lv_obj_t *body = nullptr;
+    lv_obj_t *root = create_subscreen("Node Radar", &body);
+    if (!root || !body)
+        return;
+    lv_obj_set_style_pad_row(body, 1, 0);
+    for (int i = 0; i < g_radarCount; i++) {
+        lv_obj_t *row = czr_button(body, 22, g_tItemBg);
+        lv_obj_t *name = czr_label(row, &ui_font_montserrat_12, 0xFFFFFF, LV_ALIGN_LEFT_MID, 8, 0);
+        lv_label_set_text(name, czr_name(g_radarNodes[i]));
+        lv_obj_set_width(name, 220);
+        lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+        lv_obj_set_height(name, 15);
+        char age[16];
+        czr_age(g_radarNodes[i].lastHeard, age, sizeof(age));
+        lv_label_set_text(czr_label(row, &ui_font_montserrat_12, 0xA5A5AA, LV_ALIGN_RIGHT_MID, -8, 0), age);
+        lv_obj_set_user_data(row, root);
+        lv_obj_add_event_cb(
+            row,
+            [](lv_event_t *ev) {
+                g_radarSelectedIdx = (int)(intptr_t)lv_event_get_user_data(ev);
+                lv_obj_t *list = (lv_obj_t *)lv_obj_get_user_data((lv_obj_t *)lv_event_get_current_target(ev));
+                if (g_czrPing)
+                    lv_label_set_text(g_czrPing, "Ping node (traceroute)");
+                czr_fill();
+                lv_obj_delete_async(list);
+            },
+            LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    }
+}
+
+static void czr_ping(lv_event_t *e)
+{
+    if (g_radarCount == 0 || g_radarSelectedIdx < 0 || g_radarSelectedIdx >= g_radarCount)
+        return;
+    emoji_trigger_traceroute(g_radarNodes[g_radarSelectedIdx].nodeNum, 0);
+    if (g_czrPing)
+        lv_label_set_text(g_czrPing, "Traceroute request sent");
+}
+
+static void czr_open(void)
+{
+    lv_obj_t *body = nullptr;
+    lv_obj_t *root = create_subscreen("Node Radar", &body);
+    if (!root || !body)
+        return;
+    radar_sort();
+    g_radarSelectedIdx = 0;
+    lv_obj_set_style_pad_row(body, 4, 0);
+    lv_obj_remove_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *pick = czr_button(body, 28, 0xFAFAFA);
+    lv_obj_add_event_cb(pick, czr_open_list, LV_EVENT_CLICKED, nullptr);
+    g_czrName = czr_label(pick, &ui_font_montserrat_14, 0x191919, LV_ALIGN_LEFT_MID, 8, 0);
+    lv_obj_set_width(g_czrName, 214);
+    lv_label_set_long_mode(g_czrName, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(g_czrName, 17);
+    g_czrCount = czr_label(pick, &ui_font_montserrat_12, 0x6E6E73, LV_ALIGN_RIGHT_MID, -26, 0);
+    lv_label_set_text(czr_label(pick, &lv_font_montserrat_16, 0x6E6E73, LV_ALIGN_RIGHT_MID, -7, 0), LV_SYMBOL_DOWN);
+
+    lv_obj_t *card = lv_obj_create(body);
+    lv_obj_remove_style_all(card);
+    lv_obj_set_size(card, lv_pct(100), 76);
+    lv_obj_set_style_bg_color(card, lv_color_hex(g_tItemBg), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, 6, 0);
+    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    g_czrId = czr_label(card, &ui_font_montserrat_12, g_tAccent, LV_ALIGN_TOP_LEFT, 8, 3);
+    g_czrAge = czr_label(card, &ui_font_montserrat_12, 0xA5A5AA, LV_ALIGN_TOP_RIGHT, -8, 3);
+    g_czrWhere = czr_label(card, &ui_font_montserrat_14, 0xFFFFFF, LV_ALIGN_TOP_LEFT, 8, 20);
+    g_czrSignal = czr_label(card, &ui_font_montserrat_14, 0x4ade80, LV_ALIGN_TOP_LEFT, 8, 39);
+    g_czrDetail = czr_label(card, &ui_font_montserrat_12, 0xA5A5AA, LV_ALIGN_TOP_LEFT, 8, 58);
+    for (int i = 0; i < 5; i++) {
+        g_czrBar[i] = lv_obj_create(card);
+        lv_obj_remove_style_all(g_czrBar[i]);
+        lv_obj_set_size(g_czrBar[i], 13, 3 * (i + 1));
+        lv_obj_set_style_bg_opa(g_czrBar[i], LV_OPA_COVER, 0);
+        lv_obj_set_pos(g_czrBar[i], 211 + i * 18, 54 - 3 * (i + 1));
+    }
+
+    lv_obj_t *ping = czr_button(body, 28, g_tBtnBg);
+    lv_obj_add_event_cb(ping, czr_ping, LV_EVENT_CLICKED, nullptr);
+    g_czrPing = czr_label(ping, &ui_font_montserrat_12, 0xFFFFFF, LV_ALIGN_CENTER, 0, 0);
+    lv_label_set_text(g_czrPing, "Ping node (traceroute)");
+
+    czr_fill();
+    lv_timer_t *tick = lv_timer_create([](lv_timer_t *) { czr_fill(); }, 2000, nullptr);
+    lv_obj_add_event_cb(
+        root,
+        [](lv_event_t *ev) {
+            lv_timer_delete((lv_timer_t *)lv_event_get_user_data(ev));
+            g_czrName = g_czrPing = nullptr;
+        },
+        LV_EVENT_DELETE, tick);
+}
+#endif
+
 static void open_node_radar_screen(lv_event_t *e)
 {
+#ifdef RIV_CZ
+    if (riv_kb_lock) {
+        czr_open();
+        return;
+    }
+#endif
     lv_obj_t *body = nullptr;
     lv_obj_t *root = create_subscreen("Node Radar", &body);
     if (!root || !body) return;
