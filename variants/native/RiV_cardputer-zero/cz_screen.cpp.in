@@ -1,0 +1,74 @@
+// ---- CardputerZero screen timeout: appended to FBDriver.cpp by cz_input.py ------------------------------------------------
+#include <stdio.h>
+#include <stdlib.h>
+
+#define CZ_BACKLIGHT "/sys/class/backlight/backlight/brightness"
+
+static int czLit = 80; // what the backlight was set to before it was switched off
+static bool czDarkNow = false;
+
+static void czBacklight(int value)
+{
+    FILE *f = fopen(CZ_BACKLIGHT, "w");
+    if (!f)
+        return;
+    fprintf(f, "%d\n", value);
+    fclose(f);
+}
+
+static int czBacklightNow(void)
+{
+    int value = 0;
+    FILE *f = fopen(CZ_BACKLIGHT, "r");
+    if (f) {
+        if (fscanf(f, "%d", &value) != 1)
+            value = 0;
+        fclose(f);
+    }
+    return value;
+}
+
+// quitting with the screen off must not leave the launcher on a black screen
+static void czBacklightRestore(void)
+{
+    if (czDarkNow)
+        czBacklight(czLit);
+}
+
+// the key reader asks: the key that wakes the screen does nothing else
+extern "C" int cz_screen_dark(void)
+{
+    return czDarkNow;
+}
+
+void FBDriver::setScreenTimeout(uint16_t timeout)
+{
+    timeoutSec = timeout;
+    forceWakeup();
+}
+
+void FBDriver::forceWakeup(void)
+{
+    if (display)
+        lv_display_trigger_activity(display);
+}
+
+void FBDriver::task_handler(void)
+{
+    DisplayDriver::task_handler();
+    bool off = display && timeoutSec && lv_display_get_inactive_time(display) >= (uint32_t)timeoutSec * 1000;
+    if (off == dark)
+        return;
+    if (off) {
+        static bool hooked = false;
+        if (!hooked) {
+            hooked = true;
+            atexit(czBacklightRestore);
+        }
+        int now = czBacklightNow();
+        if (now > 0)
+            czLit = now;
+    }
+    dark = czDarkNow = off;
+    czBacklight(off ? 0 : czLit);
+}

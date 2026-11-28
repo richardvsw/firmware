@@ -151,6 +151,8 @@ static bool czBoardKey(uint16_t code)
     return true;
 }
 
+extern "C" __attribute__((weak)) int cz_screen_dark(void); // cz_screen.cpp.in
+
 // one pass over the pending events, stops after an arrow so no step is lost
 static void dkPoll(uint32_t now)
 {
@@ -178,10 +180,13 @@ static void dkPoll(uint32_t now)
         }
         if (!down)
             continue;
+        bool wasDark = cz_screen_dark && cz_screen_dark();
         lv_display_trigger_activity(NULL);
         if (riv_wake_request)
             riv_wake_request();
         emoji_joy_count++;
+        if (wasDark) // this key only switches the screen back on
+            continue;
         if (czBoardKey(ev.code))
             continue;
         ev.code = czBareArrow(ev.code);

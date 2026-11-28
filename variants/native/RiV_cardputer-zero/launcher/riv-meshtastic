@@ -19,3 +19,6 @@ if [ -f voice/voice_rx.py ]; then
     trap 'exit 143' INT TERM HUP
 fi
 LD_LIBRARY_PATH=lib ./meshtasticd -c config.yaml -d data > run.log 2>&1
+status=$?
+echo 80 > /sys/class/backlight/backlight/brightness
+exit $status

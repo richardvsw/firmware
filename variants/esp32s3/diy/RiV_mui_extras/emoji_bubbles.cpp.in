@@ -601,6 +601,15 @@ static void close_popup(void)
     }
 }
 
+// Esc closes the message menu (riv_nav_back)
+extern "C" bool emoji_menu_back(void)
+{
+    if (!g_backdrop)
+        return false;
+    close_popup();
+    return true;
+}
+
 static void backdrop_cb(lv_event_t *e)
 {
     if (lv_event_get_target(e) == lv_event_get_current_target(e))
@@ -947,55 +956,137 @@ static void longpress_cb(lv_event_t *e)
         emoji_joy_screen_open(g_backdrop);
 }
 
-// joystick: the message list is scrolled with up and down, the bubble nearest to the middle is outlined and OK opens its menu
-// (a bot message with commands runs them like a tap). chat == nullptr only clears the outline.
-extern "C" bool emoji_joy_chat_pick(lv_obj_t *chat, bool open)
+// joystick and arrow keys: up and down move the highlight from message to message (a long one is scrolled through
+// first), OK opens the highlighted one: a voice note plays or stops, a text message shows its menu (a bot message with
+// commands runs them like a tap)
+extern "C" __attribute__((weak)) bool riv_note_is(lv_obj_t *o);
+extern "C" __attribute__((weak)) void riv_chat_hint(const char *text);
+
+static lv_obj_t *g_picked = nullptr;
+
+static bool pick_is_message(lv_obj_t *o)
 {
-    static lv_obj_t *s_hi = nullptr;
-    if (s_hi && lv_obj_is_valid(s_hi))
-        lv_obj_set_style_outline_width(s_hi, 0, 0);
-    s_hi = nullptr;
+    if (!o || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) || !lv_obj_check_type(o, &lv_obj_class))
+        return false;
+    void *mark = lv_obj_get_user_data(o);
+    return mark != (void *)MARK_CHIP && mark != (void *)MARK_QUOTE && lv_obj_get_height(o) >= 20;
+}
+
+// the message after (step 1) or before (step -1) child number "from"
+static lv_obj_t *pick_next(lv_obj_t *chat, int32_t from, int step)
+{
+    for (int32_t i = from + step; i >= 0 && i < (int32_t)lv_obj_get_child_count(chat); i += step)
+        if (pick_is_message(lv_obj_get_child(chat, i)))
+            return lv_obj_get_child(chat, i);
+    return nullptr;
+}
+
+static void pick_mark(lv_obj_t *o)
+{
+    if (g_picked && lv_obj_is_valid(g_picked))
+        lv_obj_set_style_outline_width(g_picked, 0, 0);
+    g_picked = o;
+    if (o) {
+        lv_obj_set_style_outline_width(o, 2, 0);
+        lv_obj_set_style_outline_color(o, lv_color_hex(0xFFD54A), 0);
+        lv_obj_set_style_outline_pad(o, 1, 0);
+    }
+    if (riv_chat_hint)
+        riv_chat_hint(!o ? nullptr : (riv_note_is && riv_note_is(o)) ? "Enter: play / stop" : "Enter: menu    Esc: type");
+}
+
+// brings the message into view; of one that is taller than the list the end nearest to where the highlight came from
+static void pick_show(lv_obj_t *chat, lv_obj_t *o, int dir)
+{
+    lv_area_t view, a;
+    lv_obj_update_layout(chat);
+    lv_obj_get_coords(chat, &view);
+    lv_obj_get_coords(o, &a);
+    int32_t dy = 0;
+    if (lv_area_get_height(&a) > lv_area_get_height(&view))
+        dy = dir < 0 ? view.y2 - a.y2 : view.y1 - a.y1;
+    else if (a.y1 < view.y1)
+        dy = view.y1 - a.y1 + 3;
+    else if (a.y2 > view.y2)
+        dy = view.y2 - a.y2 - 3;
+    if (dy > 0 && dy > lv_obj_get_scroll_top(chat))
+        dy = lv_obj_get_scroll_top(chat);
+    if (dy < 0 && -dy > lv_obj_get_scroll_bottom(chat))
+        dy = -lv_obj_get_scroll_bottom(chat);
+    if (dy)
+        lv_obj_scroll_by(chat, 0, dy, LV_ANIM_OFF);
+}
+
+// dir -1 up, 1 down. false = nothing is highlighted any more (down from the newest message, or an empty chat)
+extern "C" bool emoji_joy_chat_step(lv_obj_t *chat, int dir)
+{
     if (!chat)
         return false;
-    lv_area_t ca;
-    lv_obj_get_coords(chat, &ca);
-    int mid = (ca.y1 + ca.y2) / 2;
-    BubbleRef *best = nullptr;
-    int bestD = 100000;
-    for (int i = 0; i < 24; i++) {
-        BubbleRef &b = g_bubbles[i];
-        if (!b.id || !b.panel || !b.label || !lv_obj_is_valid(b.panel) || !lv_obj_is_valid(b.label) ||
-            lv_obj_get_parent(b.panel) != chat)
-            continue;
-        lv_area_t a;
-        lv_obj_get_coords(b.panel, &a);
-        int d = (a.y1 + a.y2) / 2 - mid;
-        if (d < 0)
-            d = -d;
-        if (d < bestD) {
-            bestD = d;
-            best = &b;
-        }
+    if (!g_picked || !lv_obj_is_valid(g_picked) || lv_obj_get_parent(g_picked) != chat) {
+        lv_obj_t *last = dir < 0 ? pick_next(chat, (int32_t)lv_obj_get_child_count(chat), -1) : nullptr;
+        pick_mark(last);
+        if (last)
+            pick_show(chat, last, dir);
+        return last != nullptr;
     }
-    if (!best)
-        return false;
-    if (!open) {
-        s_hi = best->panel;
-        lv_obj_set_style_outline_width(s_hi, 2, 0);
-        lv_obj_set_style_outline_color(s_hi, lv_color_hex(0xFFD54A), 0);
-        lv_obj_set_style_outline_pad(s_hi, 1, 0);
+    lv_area_t view, a;
+    lv_obj_get_coords(chat, &view);
+    lv_obj_get_coords(g_picked, &a);
+    int32_t hidden = dir < 0 ? view.y1 - a.y1 : a.y2 - view.y2; // the part of this message still to be read that way
+    if (hidden > 2) {
+        int32_t step = hidden + 3 < 48 ? hidden + 3 : 48;
+        lv_obj_scroll_by(chat, 0, dir < 0 ? step : -step, LV_ANIM_OFF);
         return true;
     }
+    lv_obj_t *to = pick_next(chat, lv_obj_get_index(g_picked), dir);
+    if (to) {
+        pick_mark(to);
+        pick_show(chat, to, dir);
+        return true;
+    }
+    if (dir < 0) { // the oldest one: show what is above it, the highlight stays
+        int32_t top = lv_obj_get_scroll_top(chat);
+        if (top > 0)
+            lv_obj_scroll_by(chat, 0, top < 48 ? top : 48, LV_ANIM_OFF);
+        return true;
+    }
+    pick_mark(nullptr);
+    lv_obj_scroll_by(chat, 0, -lv_obj_get_scroll_bottom(chat), LV_ANIM_OFF);
+    return false;
+}
+
+// open = OK on the highlighted message. chat == nullptr only removes the highlight.
+extern "C" bool emoji_joy_chat_pick(lv_obj_t *chat, bool open)
+{
+    if (!chat) {
+        pick_mark(nullptr);
+        return false;
+    }
+    lv_obj_t *o = g_picked && lv_obj_is_valid(g_picked) && lv_obj_get_parent(g_picked) == chat ? g_picked : nullptr;
+    if (!o || !open)
+        return o != nullptr;
+    if (riv_note_is && riv_note_is(o)) {
+        lv_obj_send_event(o, LV_EVENT_CLICKED, nullptr);
+        return true;
+    }
+    lv_obj_t *label = nullptr;
+    for (int i = 0; i < 24; i++) {
+        BubbleRef &b = g_bubbles[i];
+        if (b.id && b.panel == o && b.label && lv_obj_is_valid(b.label))
+            label = b.label;
+    }
+    if (!label)
+        return false; // no menu for this message
     bool cmds = false;
     if (emoji_bot_container(chat) && (!emoji_meshbot_cmd_enabled || emoji_meshbot_cmd_enabled())) {
-        const char *t = lv_label_get_text(best->label);
+        const char *t = lv_label_get_text(label);
         for (; t && *t; t++)
             if (*t == '!' && isalnum((unsigned char)t[1])) {
                 cmds = true;
                 break;
             }
     }
-    lv_obj_send_event(best->label, cmds ? LV_EVENT_CLICKED : LV_EVENT_LONG_PRESSED, nullptr);
+    lv_obj_send_event(label, cmds ? LV_EVENT_CLICKED : LV_EVENT_LONG_PRESSED, nullptr);
     return true;
 }
 
