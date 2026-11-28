@@ -54,6 +54,12 @@ if os.path.exists(VIEW):
         loop_end = "if (hc && hc->class_p == &lv_button_class) lv_obj_add_flag(hc, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);\n    }\n"
         s = swap_all(s, loop_end, loop_end + "    rivCzHome();\n", 1)
         # wording that fits the 320x170 screen
+        # the Reboot menu sits on the startup screen, which this display never draws: it is shown over the page instead
+        s = swap_all(s, 'lv_screen_load_anim(objects.boot_screen, LV_SCR_LOAD_ANIM_FADE_IN, 1000, 0, false);',
+                     'rivCzRebootMenu();', 1)
+        # Home shows the Linux system's address (rivCzWlan); the node's own network status has none and wrote 0.0.0.0
+        s = swap_all(s, '                lv_label_set_text(objects.home_wlan_label, buf);',
+                     '                (void)buf; // rivCzWlan writes this label', 1)
         s = swap_all(s, '_("Modem Preset: %s")', '_("Preset: %s")', 4)
         s = swap_all(s, '_("Modem Preset: custom")', '_("Preset: custom")', 1)
         s = swap_all(s, '_p("%d of %d nodes online", nodeCount)', '"%d of %d online"', 1)

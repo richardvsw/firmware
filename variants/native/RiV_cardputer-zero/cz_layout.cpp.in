@@ -228,6 +228,10 @@ static void rivCzBar(void)
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <linux/wireless.h> // after sys/socket.h: the network name in use
 #include <netinet/in.h>
 
 static int rivCzBattFile(const char *name, char *out, int n)
@@ -267,8 +271,43 @@ static void rivCzBattery(lv_timer_t *)
 }
 
 // Linux looks after Wi-Fi, so the node does not know its address and Home showed 0.0.0.0: ask Linux
+// Reboot / Shutdown / Cancel: the stock panel, moved to the layer above the page and given a background. Cancel and Esc
+// load the main screen (it is there already) and hide the panel again
+static void rivCzRebootMenu(void)
+{
+    if (lv_obj_get_parent(objects.reboot_panel) != lv_layer_top()) {
+        lv_obj_set_parent(objects.reboot_panel, lv_layer_top());
+        lv_obj_set_style_bg_color(objects.reboot_panel, lv_color_hex(0x303030), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_bg_opa(objects.reboot_panel, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+}
+
+// the Wi-Fi belongs to the Linux system: the button names the network in use, not the one in the node's own settings
+static void rivCzSsid(void)
+{
+    if (!objects.basic_settings_wifi_label)
+        return;
+    char name[IW_ESSID_MAX_SIZE + 1] = "";
+    int s = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s >= 0) {
+        struct iwreq ask;
+        memset(&ask, 0, sizeof(ask));
+        strncpy(ask.ifr_name, "wlan0", sizeof(ask.ifr_name) - 1);
+        ask.u.essid.pointer = name;
+        ask.u.essid.length = IW_ESSID_MAX_SIZE;
+        if (ioctl(s, SIOCGIWESSID, &ask) != 0)
+            name[0] = 0;
+        close(s);
+    }
+    char shown[IW_ESSID_MAX_SIZE + 12];
+    snprintf(shown, sizeof(shown), "WiFi: %s", name[0] ? name : "off");
+    if (strcmp(lv_label_get_text(objects.basic_settings_wifi_label), shown) != 0)
+        lv_label_set_text(objects.basic_settings_wifi_label, shown);
+}
+
 static void rivCzWlan(lv_timer_t *)
 {
+    rivCzSsid();
     if (!objects.home_wlan_label)
         return;
     char text[INET_ADDRSTRLEN] = "";

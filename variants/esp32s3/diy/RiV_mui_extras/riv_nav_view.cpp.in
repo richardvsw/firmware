@@ -103,9 +103,11 @@ static void rivShortDialogStart(void)
 // the built-in dialog that holds this object, or NULL
 extern "C" lv_obj_t *riv_nav_scope(lv_obj_t *o)
 {
-    lv_obj_t *list[16];
+    lv_obj_t *list[17];
     int n = 0;
     rivNavDialogs(list, &n);
+    if (objects.reboot_panel && lv_obj_get_parent(objects.reboot_panel) == lv_layer_top())
+        list[n++] = objects.reboot_panel; // shown over the page: the arrows stay in it
     for (; o; o = lv_obj_get_parent(o))
         for (int i = 0; i < n; i++)
             if (list[i] == o)
@@ -151,6 +153,12 @@ extern "C" __attribute__((weak)) bool emoji_menu_back(void);
 
 extern "C" bool riv_nav_back(void)
 {
+    // the Reboot menu where it is shown over the page (CardputerZero): Esc is its Cancel
+    if (objects.reboot_panel && lv_obj_get_parent(objects.reboot_panel) == lv_layer_top() &&
+        !lv_obj_has_flag(objects.reboot_panel, LV_OBJ_FLAG_HIDDEN)) {
+        lv_async_call(rivNavClick, objects.cancel_reboot_button);
+        return true;
+    }
     if (emoji_menu_back && emoji_menu_back())
         return true;
     lv_group_t *g = lv_group_get_default();
