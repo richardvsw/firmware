@@ -22,7 +22,9 @@ extern SdFs SDFs;
 
 static uint8_t *read_file(const char *path, uint32_t *size_out)
 {
-    // Try POSIX filesystem first (e.g. Linux mount points on DAP / SBC)
+#ifdef ARCH_PORTDUINO
+    // Try POSIX filesystem first (Linux mount points on the portduino builds, DAP / SBC). Only there: on the ESP32 nothing is mounted, and a failing
+    // fopen still allocates a FILE and its lock, which aborted the board (lock_init_generic) when the heap was low during start
     const char *prefixes[] = {"/mnt/sd_0", "/usr/data/mnt/sd_0", "/sdcard", ""};
     for (int i = 0; i < 4; i++) {
         char full[128];
@@ -44,6 +46,7 @@ static uint8_t *read_file(const char *path, uint32_t *size_out)
             fclose(f);
         }
     }
+#endif
 #ifdef HAS_SDCARD
     ISpiLock::Guard bus; // the SD card shares its SPI bus with the screen and the radio
     FsFile f = SDFs.open(path, O_RDONLY);

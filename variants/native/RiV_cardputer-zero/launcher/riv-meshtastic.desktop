@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Meshtastic
+Comment=Meshtastic node and UI
+Exec=/usr/share/APPLaunch/bin/riv-meshtastic
+Terminal=false
+Sysplause=true
+Icon=share/images/riv-meshtastic.png
+Categories=Utility;
+StartupNotify=false

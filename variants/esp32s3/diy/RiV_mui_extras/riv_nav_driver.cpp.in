@@ -1,0 +1,127 @@
+// riv: UP AND DOWN BY POSITION. Stays inside the open dialog, stops at the ends, and only picks things that are shown.
+extern "C" __attribute__((weak)) lv_obj_t *riv_nav_scope(lv_obj_t *o);
+extern "C" __attribute__((weak)) lv_obj_t *riv_top_panel(void);
+
+// not hidden and not inside something hidden (it may be scrolled out of view)
+static bool rivShown(lv_obj_t *o)
+{
+    for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p))
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN))
+            return false;
+    return lv_obj_get_width(o) > 1 && lv_obj_get_height(o) > 1;
+}
+
+static bool rivInside(lv_obj_t *o, lv_obj_t *box)
+{
+    for (; o; o = lv_obj_get_parent(o))
+        if (o == box)
+            return true;
+    return false;
+}
+
+// the list that scrolls around an object
+static lv_obj_t *rivScrollBox(lv_obj_t *o)
+{
+    for (lv_obj_t *p = lv_obj_get_parent(o); p && lv_obj_get_parent(p); p = lv_obj_get_parent(p))
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_top(p) > 0 || lv_obj_get_scroll_bottom(p) > 0))
+            return p;
+    return NULL;
+}
+
+// pass 0 looks in the same list (rows scrolled out of view count), pass 1 outside it (only what is on screen: the Back button,
+// the tabs). NULL = this is the end, the highlight stays where it is
+static lv_obj_t *rivVertical(lv_group_t *g, lv_obj_t *f, bool down)
+{
+    lv_obj_t *dialog = riv_nav_scope ? riv_nav_scope(f) : NULL;
+    lv_obj_t *list = rivScrollBox(f);
+    lv_area_t fa;
+    lv_obj_get_coords(f, &fa);
+    int fx = (fa.x1 + fa.x2) / 2, fy = (fa.y1 + fa.y2) / 2;
+    for (int pass = list ? 0 : 1; pass < 2; pass++) {
+        lv_obj_t *best = NULL;
+        long bestScore = LONG_MAX;
+        uint32_t n = lv_group_get_obj_count(g);
+        for (uint32_t i = 0; i < n; i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (!o || o == f || lv_obj_has_state(o, LV_STATE_DISABLED) || !rivShown(o) || rivInside(f, o) || rivInside(o, f))
+                continue;
+            if (dialog && !rivInside(o, dialog))
+                continue;
+            bool same = list && rivInside(o, list);
+            if (pass == 0 ? !same : (same || !lv_obj_is_visible(o)))
+                continue;
+            lv_area_t a;
+            lv_obj_get_coords(o, &a);
+            int ox = (a.x1 + a.x2) / 2, oy = (a.y1 + a.y2) / 2;
+            int along = down ? oy - fy : fy - oy;
+            if (along <= 6)
+                continue;
+            bool overlap = a.x1 <= fa.x2 && a.x2 >= fa.x1;
+            long score = (overlap ? 0 : 100000L) + along * 10L + abs(ox - fx);
+            if (score < bestScore) {
+                bestScore = score;
+                best = o;
+            }
+        }
+        if (best)
+            return best;
+    }
+    return NULL;
+}
+
+// PAGE SCROLLING. The arrows move between buttons; text and pictures between or around them could never be reached on a
+// short screen. When there is no further button inside the page, the arrow scrolls the page instead, up to its end.
+static bool rivCanScroll(lv_obj_t *o, bool down)
+{
+    return o && lv_obj_get_parent(o) && lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) &&
+           (down ? lv_obj_get_scroll_bottom(o) : lv_obj_get_scroll_top(o)) > 0;
+}
+
+// the first thing inside a screen that can still scroll this way (screens with nothing to select)
+static lv_obj_t *rivScrollInside(lv_obj_t *o, bool down)
+{
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+        return NULL;
+    if (rivCanScroll(o, down))
+        return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *r = rivScrollInside(lv_obj_get_child(o, i), down);
+        if (r)
+            return r;
+    }
+    return NULL;
+}
+
+// next = the button the arrow would move to, or NULL. true = the page was scrolled and the focus stays
+static bool rivScrollPage(lv_obj_t *f, lv_obj_t *next, bool down)
+{
+    lv_obj_t *box = NULL;
+    for (lv_obj_t *p = lv_obj_get_parent(f); p && !box; p = lv_obj_get_parent(p))
+        if (rivCanScroll(p, down))
+            box = p;
+    if (!box) {
+        lv_obj_t *top = riv_top_panel ? riv_top_panel() : NULL;
+        if (top)
+            box = rivScrollInside(top, down);
+    }
+    if (!box || (next && rivInside(next, box))) // a further button in the same page: move to it, that scrolls too
+        return false;
+    int32_t left = down ? lv_obj_get_scroll_bottom(box) : lv_obj_get_scroll_top(box);
+    int32_t step = left < 44 ? left : 44;
+    lv_obj_scroll_by(box, 0, down ? -step : step, LV_ANIM_OFF);
+    return true;
+}
+
+// THE LIST FOLLOWS THE HIGHLIGHT. Not every button asks LVGL to be scrolled into view (the first rows of the settings page
+// do not), so the highlight walked off the screen. Called before each key read, it covers arrows, Tab and every other way
+static void rivFollowFocus(void)
+{
+    static lv_obj_t *last = NULL;
+    lv_group_t *g = lv_group_get_default();
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    if (f == last)
+        return;
+    last = f;
+    if (f && rivShown(f) && !lv_obj_check_type(f, &lv_keyboard_class) && rivScrollBox(f))
+        lv_obj_scroll_to_view_recursive(f, LV_ANIM_OFF);
+}

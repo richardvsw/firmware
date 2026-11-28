@@ -883,7 +883,8 @@ static void image_load(void)
 
 // while the screensaver is up the controls of the screens below leave the input group, so a joystick or encoder press cannot
 // activate something that is hidden behind it
-static lv_obj_t *g_heldObjs[200];
+#include <vector>
+static std::vector<lv_obj_t *> g_heldObjs;
 static int g_heldN = 0;
 static lv_obj_t *g_heldFocus = nullptr;
 static void group_hold(void)
@@ -893,10 +894,12 @@ static void group_hold(void)
         return;
     g_heldFocus = lv_group_get_focused(g);
     uint32_t n = lv_group_get_obj_count(g);
-    if (n > 200)
-        n = 200;
+    g_heldObjs.clear();
     for (uint32_t i = 0; i < n; i++)
-        g_heldObjs[g_heldN++] = lv_group_get_obj_by_index(g, i);
+        {
+        g_heldObjs.push_back(lv_group_get_obj_by_index(g, i));
+        g_heldN++;
+    }
     for (int i = 0; i < g_heldN; i++)
         lv_group_remove_obj(g_heldObjs[i]);
 }

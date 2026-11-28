@@ -1,0 +1,202 @@
+// ---- RIV KEY NAV (inserted into TFTView_320x240.cpp by mui_extras.py) --------------------------------------------------------
+// Esc = back, without saving. Also tells the joystick drivers which dialog the highlight has to stay in.
+extern "C" lv_obj_t *riv_top_panel(void) __attribute__((weak)); // mui_advanced.cpp: the extras screen on top, or NULL
+extern "C" lv_obj_t *riv_panel_back(lv_obj_t *root) __attribute__((weak));
+
+static bool (*rivStockCancel)(void) = NULL; // set by the view: cancels an open built-in settings dialog
+
+static bool rivNavShown(lv_obj_t *o)
+{
+    for (; o; o = lv_obj_get_parent(o))
+        if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+            return false;
+    return true;
+}
+
+static void rivNavDialogs(lv_obj_t **list, int *count)
+{
+    lv_obj_t *all[] = {objects.settings_username_panel,       objects.settings_device_role_panel,
+                       objects.settings_region_panel,         objects.settings_modem_preset_panel,
+                       objects.settings_channel_panel,        objects.settings_modify_channel_panel,
+                       objects.settings_wifi_panel,           objects.settings_language_panel,
+                       objects.settings_screen_timeout_panel, objects.settings_screen_lock_panel,
+                       objects.settings_theme_panel,          objects.settings_brightness_panel,
+                       objects.settings_input_control_panel,  objects.settings_alert_buzzer_panel,
+                       objects.settings_backup_restore_panel, objects.settings_reset_panel};
+    int n = 0;
+    for (lv_obj_t *o : all)
+        list[n++] = o;
+    *count = n;
+}
+
+// Screens under 200 px high: the built-in dialogs were drawn for 240, their OK / Cancel row covered the setting. Each one
+// is laid out the first time it is shown: under the header, as high as the screen allows, a low button row, scrolling.
+static lv_obj_t *rivNavFindBack(lv_obj_t *o);
+
+static void rivShortDialog(lv_obj_t *d)
+{
+    lv_obj_t *parent = lv_obj_get_parent(d);
+    lv_area_t pa;
+    lv_obj_get_coords(parent, &pa);
+    int sh = lv_display_get_vertical_resolution(lv_display_get_default());
+    lv_obj_set_style_align(d, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_pos(d, 0, 21 - pa.y1);
+    lv_obj_set_height(d, sh - 22);
+    lv_obj_set_style_pad_all(d, 3, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_flag(d, LV_OBJ_FLAG_SCROLLABLE);
+    // generated layout: dialog > wrapper (50 px) > button panel (50 px, 8 px on top) > OK and Cancel, sized by their padding.
+    // Start at the Cancel button: no padding above or below, 28 px buttons with the text in the middle
+    lv_obj_t *cancel = rivNavFindBack(d);
+    if (cancel) {
+        lv_obj_t *row = lv_obj_get_parent(cancel);
+        for (uint32_t k = 0; k < lv_obj_get_child_count(row); k++) {
+            lv_obj_t *button = lv_obj_get_child(row, k);
+            if (!lv_obj_check_type(button, &lv_button_class))
+                continue;
+            lv_obj_set_height(button, 28);
+            lv_obj_set_y(button, 0);
+            lv_obj_set_style_pad_top(button, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_bottom(button, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+            if (lv_obj_get_child_count(button) > 0) {
+                lv_obj_t *label = lv_obj_get_child(button, 0);
+                lv_obj_set_style_align(label, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                lv_obj_set_pos(label, 0, 0);
+            }
+        }
+        for (lv_obj_t *w = row; w && w != d; w = lv_obj_get_parent(w)) {
+            lv_obj_set_height(w, 32);
+            lv_obj_set_y(w, 0);
+            lv_obj_set_style_pad_top(w, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_bottom(w, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_remove_flag(w, LV_OBJ_FLAG_SCROLLABLE);
+        }
+    }
+    lv_obj_move_foreground(d);
+}
+
+static void rivShortDialogTimer(lv_timer_t *)
+{
+    lv_obj_t *list[17];
+    static bool done[17];
+    int n = 0;
+    rivNavDialogs(list, &n);
+    list[n++] = objects.settings_reboot_panel;
+    for (int i = 0; i < n; i++)
+        if (!done[i] && list[i] && rivNavShown(list[i])) {
+            done[i] = true;
+            lv_obj_update_layout(list[i]);
+            rivShortDialog(list[i]);
+        }
+}
+
+static void rivShortDialogStart(void)
+{
+#ifdef RIV_CZ // the short pop-up layout was made and checked on the CardputerZero only
+    if (lv_display_get_vertical_resolution(lv_display_get_default()) < 200)
+        lv_timer_create(rivShortDialogTimer, 60, NULL);
+#else
+    (void)rivShortDialogTimer;
+#endif
+}
+
+// the built-in dialog that holds this object, or NULL
+extern "C" lv_obj_t *riv_nav_scope(lv_obj_t *o)
+{
+    lv_obj_t *list[16];
+    int n = 0;
+    rivNavDialogs(list, &n);
+    for (; o; o = lv_obj_get_parent(o))
+        for (int i = 0; i < n; i++)
+            if (list[i] == o)
+                return o;
+    return NULL;
+}
+
+static void rivNavClick(void *button)
+{
+    if (button && lv_obj_is_valid((lv_obj_t *)button))
+        lv_obj_send_event((lv_obj_t *)button, LV_EVENT_CLICKED, NULL);
+}
+
+// the first button inside an object whose text reads like "back", "cancel" or "close"
+static lv_obj_t *rivNavFindBack(lv_obj_t *o)
+{
+    // hidden parts are skipped, but not a hidden button: keyboard boards hide Back and Esc still has to press it
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) && !lv_obj_check_type(o, &lv_button_class))
+        return NULL;
+    if (lv_obj_check_type(o, &lv_button_class)) {
+        for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+            lv_obj_t *l = lv_obj_get_child(o, i);
+            if (!lv_obj_check_type(l, &lv_label_class))
+                continue;
+            const char *t = lv_label_get_text(l);
+            if (strstr(t, "Back") || strstr(t, "Cancel") || strstr(t, "Close") || strstr(t, LV_SYMBOL_CLOSE) ||
+                strstr(t, LV_SYMBOL_LEFT))
+                return o;
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *r = rivNavFindBack(lv_obj_get_child(o, i));
+        if (r)
+            return r;
+    }
+    return NULL;
+}
+
+// Esc: close what is on top. false = nothing to close, the key goes to the focused widget as usual
+extern "C" __attribute__((weak)) void riv_hide_keyboard(void);
+
+extern "C" bool riv_nav_back(void)
+{
+    lv_group_t *g = lv_group_get_default();
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    if (f && lv_obj_check_type(f, &lv_dropdown_class) && lv_dropdown_is_open(f)) {
+        lv_dropdown_close(f);
+        lv_group_set_editing(g, false);
+        return true;
+    }
+    if (objects.msg_popup_panel && rivNavShown(objects.msg_popup_panel)) {
+        lv_obj_add_flag(objects.msg_popup_panel, LV_OBJ_FLAG_HIDDEN);
+        return true;
+    }
+    if (objects.keyboard && rivNavShown(objects.keyboard)) {
+        if (riv_hide_keyboard) {
+            riv_hide_keyboard(); // also moves the messages back
+            return true;
+        }
+        lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_t *ta = lv_keyboard_get_textarea(objects.keyboard);
+        if (ta && rivNavShown(ta))
+            lv_group_focus_obj(ta);
+        return true;
+    }
+    lv_obj_t *top = riv_top_panel ? riv_top_panel() : NULL;
+    if (top && rivNavShown(top)) {
+        lv_obj_t *back = riv_panel_back ? riv_panel_back(top) : NULL;
+        if (!back)
+            back = rivNavFindBack(top);
+        if (!back)
+            return false;
+        lv_async_call(rivNavClick, back);
+        return true;
+    }
+    if (rivStockCancel && rivStockCancel())
+        return true;
+    if (objects.settings_reboot_panel && rivNavShown(objects.settings_reboot_panel)) {
+        lv_obj_add_flag(objects.settings_reboot_panel, LV_OBJ_FLAG_HIDDEN); // closes without restarting anything
+        return true;
+    }
+    if (lv_screen_active() != objects.main_screen)
+        return false;
+    if (objects.messages_panel && rivNavShown(objects.messages_panel)) {
+        lv_async_call(rivNavClick, objects.messages_button);
+        return true;
+    }
+    // from a main page back to Home
+    if (objects.home_panel && !rivNavShown(objects.home_panel)) {
+        lv_async_call(rivNavClick, objects.home_button);
+        return true;
+    }
+    return false;
+}
+// ---- end RIV KEY NAV ---------------------------------------------------------------------------------------------------------
