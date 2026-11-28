@@ -88,6 +88,14 @@ static struct EmojiColorBoot {
     }
 } emoji_color_boot;
 
+// Linux builds with the full set carry the whole SD pack inside the program (mui_extras.py writes the file): there is
+// room for it, and every emoji with a colour picture shows in colour. ESP32 boards leave it on the SD card
+#if defined(ARCH_PORTDUINO) && __has_include("emoji_color_pack.inc")
+#include "emoji_color_pack.inc"
+#define RIV_COLOR_PACK_BUILTIN 1
+#endif
+extern "C" bool emoji_color_load_pack(const uint8_t *buf, uint32_t size);
+
 extern "C" void emoji_color_init(void)
 {
     if (color_ready)
@@ -101,6 +109,9 @@ extern "C" void emoji_color_init(void)
     tmp.fallback = &ui_emoji_font;
     ui_emoji_color_font = tmp;
     color_ready = true;
+#ifdef RIV_COLOR_PACK_BUILTIN
+    emoji_color_load_pack(color_pack_data, sizeof(color_pack_data));
+#endif
 }
 
 // Pack layout: "EMJ1", count u16, size u8, pad u8, count x (code u32, offset u32), then the 18x18 RGB565A8 blocks

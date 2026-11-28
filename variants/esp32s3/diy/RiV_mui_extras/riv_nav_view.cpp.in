@@ -146,8 +146,12 @@ static lv_obj_t *rivNavFindBack(lv_obj_t *o)
 // Esc: close what is on top. false = nothing to close, the key goes to the focused widget as usual
 extern "C" __attribute__((weak)) void riv_hide_keyboard(void);
 
+extern "C" __attribute__((weak)) bool emoji_menu_back(void);
+
 extern "C" bool riv_nav_back(void)
 {
+    if (emoji_menu_back && emoji_menu_back())
+        return true;
     lv_group_t *g = lv_group_get_default();
     lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
     if (f && lv_obj_check_type(f, &lv_dropdown_class) && lv_dropdown_is_open(f)) {

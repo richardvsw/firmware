@@ -1353,6 +1353,43 @@ def patch_key_nav(tft, UI):
              "        lv_group_send_data(g, key);\n", "replace")
         if "static lv_obj_t *rivVertical(" not in read(enc)[0]:
             edit(enc, "static void joyNavigate(", read(os.path.join(HERE, "riv_nav_driver.cpp.in"))[0] + "\n", "before")
+        # arrows in a chat move the highlight from message to message; OK opens it and Esc returns to typing, also from
+        # a keyboard (the Deck and CardputerZero keys do not go through the joystick button)
+        if "rivChatKey" not in read(enc)[0]:
+            found = "    const int32_t step = 48;@    int32_t top = lv_obj_get_scroll_top(chat);@"
+            edit(enc, found.replace("@", chr(10)),
+                 ("    if (emoji_joy_chat_step) {@"
+                  "        if (!up && !(down && joyChatScrolling))@"
+                  "            return false;@"
+                  "        joyChatScrolling = emoji_joy_chat_step(chat, up ? -1 : 1);@"
+                  "        return true;@"
+                  "    }@").replace("@", chr(10)), "before")
+            edit(enc, "static bool joyChatNavigate(",
+                 'extern "C" __attribute__((weak)) bool emoji_joy_chat_step(lv_obj_t *chat, int dir);' + chr(10), "before")
+            code = ("// OK and Esc while a message is highlighted; any other key goes on to the message box@"
+                    "static bool rivChatKey(uint32_t key)@"
+                    "{@"
+                    "    if (!joyChatScrolling)@"
+                    "        return false;@"
+                    "    lv_obj_t *chat = joyMessagesPanel && lv_obj_is_visible(joyMessagesPanel) ? joyFindChat() : NULL;@"
+                    "    bool used = chat && (key == LV_KEY_ENTER || key == LV_KEY_ESC);@"
+                    "    if (chat && key == LV_KEY_ENTER && emoji_joy_chat_pick && emoji_joy_chat_pick(chat, true)) {@"
+                    "        lv_group_t *g = lv_group_get_default();@"
+                    "        lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;@"
+                    "        if (f && f == joyMessageInput)@"
+                    "            return true; // a voice note: the highlight stays, OK again stops it@"
+                    "    }@"
+                    "    joyChatEnd();@"
+                    "    return used;@"
+                    "}@@").replace("@", chr(10))
+            edit(enc, "static bool joyChatNavigate(", code, "before")
+            edit(enc, "static void dkKeypadRead(", "static bool rivChatKey(uint32_t key);" + chr(10), "before")
+            edit(enc, "        if (c == LV_KEY_ESC && riv_nav_back && riv_nav_back()) { // riv: Esc = back@".replace("@", chr(10)),
+                 ("        if (rivChatKey(c)) {@"
+                  "            data->state = LV_INDEV_STATE_RELEASED;@"
+                  "            data->key = cur;@"
+                  "            return;@"
+                  "        }@").replace("@", chr(10)), "before")
         # the list follows the highlight (rivFollowFocus, riv_nav_driver.cpp.in)
         if "rivFollowFocus();" not in read(enc)[0]:
             sig = "static void dkKeypadRead(lv_indev_t *indev, lv_indev_data_t *data)\n{\n"
@@ -1396,6 +1433,40 @@ def patch_key_nav(tft, UI):
          "        uint8_t hops = relay ? THIS->db.config.lora.hop_limit : 0;\n"
          "        THIS->controller->rivSendVoice(to, ch, hops, pkc, bytes, len);\n"
          "    };\n"
+         "#ifdef RIV_CZ\n"
+         "    rivNoteInput = []() -> lv_obj_t * { return objects.message_input_area; };\n"
+         "    rivNoteChat = [](int chan, uint32_t peer, uint32_t sender, char *tag, size_t tagSize, char *name,\n"
+         "                     size_t nameSize) -> lv_obj_t * {\n"
+         "        lv_obj_t *list = NULL;\n"
+         "        if (peer) {\n"
+         "            if (!THIS->nodes.count(peer))\n"
+         "                return NULL;\n"
+         "            list = THIS->messages[peer];\n"
+         "            if (!list) {\n"
+         "                list = THIS->newMessageContainer(peer, 0, (uint8_t)(unsigned long)THIS->nodes[peer]->user_data);\n"
+         "                lv_obj_add_flag(list, LV_OBJ_FLAG_HIDDEN);\n"
+         "            }\n"
+         "            list->user_data = (void *)peer;\n"
+         "        } else {\n"
+         "            if (chan < 0 || chan >= (int)c_max_channels)\n"
+         "                return NULL;\n"
+         "            list = THIS->channelGroup[chan];\n"
+         "            if (!list) {\n"
+         "                list = THIS->newMessageContainer(0, UINT32_MAX, (uint8_t)chan);\n"
+         "                lv_obj_add_flag(list, LV_OBJ_FLAG_HIDDEN);\n"
+         "            }\n"
+         "            list->user_data = (void *)(uint32_t)chan;\n"
+         "        }\n"
+         "        snprintf(tag, tagSize, \"%04x\", (unsigned)(sender & 0xffff));\n"
+         "        snprintf(name, nameSize, \"!%08x\", (unsigned)sender);\n"
+         "        auto it = THIS->nodes.find(sender);\n"
+         "        if (it != THIS->nodes.end()) {\n"
+         "            snprintf(tag, tagSize, \"%.4s\", (const char *)&it->second->LV_OBJ_IDX(node_lbs_idx)->user_data);\n"
+         "            snprintf(name, nameSize, \"%s\", lv_label_get_text(it->second->LV_OBJ_IDX(node_lbl_idx)));\n"
+         "        }\n"
+         "        return list;\n"
+         "    };\n"
+         "#endif\n"
          "    lv_timer_create(rivVoiceTimer, 200, NULL);\n"
          "#endif\n", "before")
     if os.path.exists(enc) and "riv: Esc = back" in read(enc)[0] and "riv: voice keys" not in read(enc)[0]:
@@ -1679,6 +1750,12 @@ def main():
         copy("emoji_font%s.c.in" % full, dst, "emoji_font.c")
         copy("emoji_sd.cpp.in", dst)
         copy("emoji_color.cpp.in", dst)
+        if full:  # used by Linux builds only (see emoji_color.cpp.in), the compiler of the other boards skips it
+            with open(os.path.join(HERE, "emoji_color.bin"), "rb") as fh:
+                pack = fh.read()
+            rows = [",".join(str(b) for b in pack[i:i + 40]) + "," for i in range(0, len(pack), 40)]
+            write(os.path.join(dst, "emoji_color_pack.inc"),
+                  "alignas(4) static const uint8_t color_pack_data[] = {\n" + "\n".join(rows) + "\n};\n", False)
         inc, _ = read(os.path.join(HERE, "emoji_color_builtin%s.inc" % full))
         write(os.path.join(dst, "emoji_color_builtin.inc"), inc.replace("static const uint8_t builtin_data[]", "alignas(4) static const uint8_t builtin_data[]"), False)
         patch_fonts()

@@ -51,3 +51,29 @@ if os.path.exists(FB):
         write_if_changed(FB, f.replace(old, "    // CardputerZero: the keyboard is opened by the input driver, no discovery\n"))
 else:
     print("cz_input: FBDriver.cpp not there yet, build again after the libraries are installed")
+
+# SCREEN TIMEOUT. The framebuffer driver ignored the setting: nothing ever switched the screen off. It now turns the Linux
+# backlight off after the idle time and back on with the next key or a new message. Runs on a clean library copy.
+FBH = os.path.join(env.subst("$PROJECT_DIR/.pio/libdeps/${PIOENV}/meshtastic-device-ui"), "include", "graphics", "driver",
+                   "FBDriver.h")
+if os.path.exists(FB) and os.path.exists(FBH):
+    h = read(FBH)
+    if "CardputerZero: screen timeout" not in h:
+        h = swap(h, "    virtual ~FBDriver() {}\n",
+                 "    virtual ~FBDriver() {}\n\n"
+                 "    // CardputerZero: screen timeout through the Linux backlight\n"
+                 "    void task_handler(void) override;\n"
+                 "    uint16_t getScreenTimeout() override { return timeoutSec; }\n"
+                 "    void setScreenTimeout(uint16_t timeout) override;\n"
+                 "    bool isPowersaving() override { return dark; }\n"
+                 "    void forceWakeup(void) override;\n"
+                 "    void wakeForMessage(void) override { forceWakeup(); }\n")
+        h = swap(h, "    const lv_display_rotation_t rotation;\n",
+                 "    const lv_display_rotation_t rotation;\n    uint16_t timeoutSec = 0;\n    bool dark = false;\n")
+        write_if_changed(FBH, h)
+    f = read(FB)
+    if "cz_screen_dark" not in f:
+        code = read(os.path.join(HERE, "cz_screen.cpp.in"))
+        end = f.rindex("#endif")
+        write_if_changed(FB, f[:end] + code + "\n" + f[end:])
+

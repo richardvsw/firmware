@@ -5,8 +5,9 @@ Runs next to meshtasticd while the app is open. It has its own MQTT connection w
 node number taken from the node's saved settings. It never publishes and never uses meshtasticd's TCP API.
 Format: nhanifah/Meshtastic-Android, tag fork-v29323002, feature/voice/ (same decoder as the meshBot test listener).
 
-It also records: the screen app writes commands to /tmp/riv_voice/command (record, send, cancel, play) and the
-recording goes out only after "send". Over MQTT it publishes the note itself; for LoRa it lays the radio packets into
+It also records: the screen app writes commands to /tmp/riv_voice/command (record, send, cancel, play [note]) and the
+recording goes out only after "send". Every note, received or sent, is reported to the screen as a small file in
+/tmp/riv_voice/notes; the screen shows it as a bubble in its chat. Over MQTT it publishes the note itself; for LoRa it lays the radio packets into
 /tmp/riv_voice/tx and the screen app sends them.
 
 usage: voice_rx.py PREFS_DIR OUTPUT_DIR        listen
@@ -88,7 +89,10 @@ def load_settings(prefs):
     preset_name = PRESETS.get(first(lora, 2, 0), "LongFast")
     channels = []
     for number, value in fields(read("channels.proto")):
-        if number != 1 or not first(value, 3, 0):  # role 0 = disabled
+        if number != 1:
+            continue
+        if not first(value, 3, 0):  # role 0 = disabled; it keeps its place, the list is indexed by slot number
+            channels.append(("", b"", 0))
             continue
         settings = first(value, 2)
         channels.append((first(settings, 3).decode(errors="replace") or preset_name,
@@ -202,9 +206,23 @@ def decode(codec, frames):
         lib.codec2_destroy(state)
 
 
+def write_wav(path, pcm):
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(pcm)
+
+
+def prune(directory):
+    for old in sorted(f for f in os.listdir(directory) if f.endswith(".wav"))[:-KEEP_FILES]:
+        os.remove(os.path.join(directory, old))
+
+
 class Collector:
-    def __init__(self, out_dir):
+    def __init__(self, out_dir, cfg=None):
         self.out, self.lock, self.pending, self.done = out_dir, threading.Lock(), {}, {}
+        self.cfg = cfg
         os.makedirs(out_dir, exist_ok=True)
 
     def _finish(self, key, note):
@@ -262,17 +280,107 @@ class Collector:
             return None  # sent again by the broker
         pcm = decode(codec, frames)
         path = os.path.join(self.out, time.strftime("%Y%m%d-%H%M%S") + tail)
-        with wave.open(path, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(8000)
-            w.writeframes(pcm)
+        write_wav(path, pcm)
         log.info("voice note on %s from !%08x, %.1f s", label, origin, len(pcm) / 16000)
-        for old in sorted(f for f in os.listdir(self.out) if f.endswith(".wav"))[:-KEEP_FILES]:
-            os.remove(os.path.join(self.out, old))
+        prune(self.out)
+        if self.cfg:
+            chan, peer = chat_of(self.cfg, label, origin)
+            BOARD.add(os.path.basename(path)[:-4], pcm, chan, peer, origin, False)
         if settings()["autoplay"] == "1":
-            play(path)
+            PLAYER.start(path)
         return path
+
+
+class Board:
+    """What the screen knows about each note. A note file is written whole on every change; the screen reads and
+    removes it."""
+
+    def __init__(self, directory=None):
+        self.directory, self.notes, self.lock = directory, {}, threading.RLock()
+
+    def put(self, note_id, **changes):
+        with self.lock:
+            note = self.notes.setdefault(note_id, {"playing": 0, "state": "", "tone": "ok"})
+            note.update(changes)
+            text = "".join("%s=%s\n" % (k, note[k]) for k in sorted(note))
+            write_atomic(os.path.join(self.directory or BASE_DIR + "/notes", note_id + ".note"), text.encode())
+
+    def add(self, note_id, pcm, chan, peer, sender, out, **more):
+        self.put(note_id, chan=chan, peer=peer, sender=sender, out=int(out), time=time.strftime("%H:%M"),
+                 ms=len(pcm) // 16, wave=waveform(pcm), **more)
+
+    def known(self, note_id):
+        return note_id in self.notes
+
+
+def waveform(pcm, bars=18):
+    """18 digits 0-9: how loud each part of the note is."""
+    count = len(pcm) // 2
+    samples = struct.unpack("<%dh" % count, pcm[:count * 2])
+    step = max(count // bars, 1)
+    peaks = [max((abs(v) for v in samples[i * step:(i + 1) * step]), default=0) for i in range(bars)]
+    top = max(peaks) or 1
+    return "".join(str(min(9, p * 9 // top)) for p in peaks)
+
+
+class Player:
+    def __init__(self, board):
+        self.board, self.lock, self.proc, self.note = board, threading.Lock(), None, None
+
+    def stop(self):
+        with self.lock:
+            proc, note, self.proc, self.note = self.proc, self.note, None, None
+        if proc and proc.poll() is None:
+            proc.kill()
+        if note and self.board.known(note):
+            self.board.put(note, playing=0)
+
+    def start(self, path):
+        self.stop()
+        note = os.path.basename(path)[:-4]
+        for command in (["pw-play", path], ["aplay", "-q", path]):
+            try:
+                proc = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                continue
+            with self.lock:
+                self.proc, self.note = proc, note
+            if self.board.known(note):
+                self.board.put(note, playing=1)
+            threading.Thread(target=self.wait, args=(proc,), daemon=True).start()
+            return True
+        log.warning("could not play %s", os.path.basename(path))
+        return False
+
+    def wait(self, proc):
+        try:
+            proc.wait(timeout=300)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        with self.lock:
+            mine = self.proc is proc
+        if mine:
+            self.stop()
+
+    def toggle(self, path):
+        if self.note == os.path.basename(path)[:-4]:
+            self.stop()
+        else:
+            self.start(path)
+
+
+BOARD = Board()
+PLAYER = Player(BOARD)
+
+
+def chat_of(cfg, label, origin):
+    """(channel slot, other node) of the chat a received note belongs to; -1 and the sender for a direct one."""
+    if label == "dm":
+        return -1, origin
+    slot = next((i for i, c in enumerate(cfg["channels"]) if c[2] and c[0] == label), None)
+    if slot is None and label.startswith("channel"):
+        slot = int(label[7:])
+    return (slot if slot is not None else 0), 0
 
 
 def play(path):
@@ -362,8 +470,9 @@ def mqtt_target(cfg, to, channel):
 
 
 class Recorder:
-    def __init__(self, cfg, mqtt_client):
+    def __init__(self, cfg, mqtt_client, out_dir=None):
         self.cfg, self.client = cfg, mqtt_client  # mqtt_client: a function that returns the client or None
+        self.out, self.note = out_dir, None
         self.proc = None
         self.path = BASE_DIR + "/recording.wav"
         self.to = self.channel = 0
@@ -433,15 +542,34 @@ class Recorder:
             return
         self.stop()
         self.proc = None
+        self.note = None
         try:
             message = self.deliver(self.read_pcm())
         except Exception as e:
             log.warning("voice send failed: %s", e)
             message = "Voice note NOT sent: %s" % e
+            self.mark("Not sent", "bad")
         finally:
             if os.path.exists(self.path):
                 os.remove(self.path)
         say(message, True)
+
+    def keep(self, pcm, origin, stream):
+        """The own note stays as a file too, with its bubble."""
+        if not self.out:
+            return
+        name = time.strftime("%Y%m%d-%H%M%S") + "_out_%08x_%08x" % (origin, stream)
+        write_wav(os.path.join(self.out, name + ".wav"), pcm)
+        prune(self.out)
+        broadcast = self.to == 0xFFFFFFFF
+        self.note = name
+        BOARD.add(name, pcm, self.channel if broadcast else -1, 0 if broadcast else self.to, origin, True,
+                  state="Sending...", tone="busy")
+
+    def mark(self, state, tone, note=None):
+        note = note or self.note
+        if note and BOARD.known(note):
+            BOARD.put(note, state=state, tone=tone)
 
     def deliver(self, pcm):
         if len(pcm) < 8000:  # under half a second
@@ -452,6 +580,7 @@ class Recorder:
         codec = QUALITY_ID.get(option["quality"], 3)
         frames = encode(codec, pcm)
         origin, stream = self.cfg["node"], struct.unpack(">I", os.urandom(4))[0]
+        self.keep(pcm, origin, stream)
         route = option["route"]
         client = self.client()
         online = client is not None and client.is_connected()
@@ -463,25 +592,32 @@ class Recorder:
             info = client.publish(topic, nonce + AESGCM(key).encrypt(nonce, plain, topic.encode()), qos=1, retain=False)
             info.wait_for_publish(timeout=10)
             if info.is_published():
+                self.mark("sent: MQTT", "ok")
                 return "Voice note sent over MQTT"
             if route == "mqtt":
+                self.mark("Not sent: no reply", "bad")
                 return "NOT sent: the MQTT server did not confirm"
         elif route == "mqtt":
+            self.mark("Not sent: no MQTT", "bad")
             return "NOT sent: MQTT is not connected"
         packets = lora_packets(codec, origin, stream, frames)
         if len(packets) > LORA_MAX_PACKETS:
+            self.mark("Not sent: too long", "bad")
             return "NOT sent: too long for LoRa (%d packets, at most %d)" % (len(packets), LORA_MAX_PACKETS)
-        threading.Thread(target=self.feed_radio, args=(packets, option["relay"] == "1"), daemon=True).start()
+        self.mark("Sending 0/%d" % len(packets), "busy")
+        threading.Thread(target=self.feed_radio, args=(packets, option["relay"] == "1", self.note), daemon=True).start()
         return "Sending %d LoRa packets, about %d s" % (len(packets), len(packets) * LORA_GAP)
 
-    def feed_radio(self, packets, relay):
+    def feed_radio(self, packets, relay, note=None):
         head = struct.pack("<III", self.to, self.channel, int(relay))
         stamp = int(time.time())
         for n, packet in enumerate(packets):
             if n:
                 time.sleep(LORA_GAP)
             write_atomic("%s/%d-%03d.pkt" % (TX_DIR, stamp, n), head + packet)
+            self.mark("Sending %d/%d" % (n + 1, len(packets)), "busy", note)
         time.sleep(1.5)
+        self.mark("sent: LoRa", "ok", note)
         say("Voice note handed to the radio (%d packets)" % len(packets))
 
 
@@ -501,7 +637,7 @@ def play_last(out_dir):
         say("No voice note yet")
         return
     say("Playing the last voice note")
-    threading.Thread(target=play, args=(os.path.join(out_dir, notes[-1]),), daemon=True).start()
+    PLAYER.start(os.path.join(out_dir, notes[-1]))
 
 
 def run_command(words, recorder, out_dir):
@@ -513,12 +649,19 @@ def run_command(words, recorder, out_dir):
         recorder.send()
     elif words[0] == "cancel":
         recorder.cancel()
+    elif words[0] == "play" and len(words) == 2:  # Enter on a bubble: play it, or stop it when it is playing
+        path = os.path.join(out_dir, os.path.basename(words[1]) + ".wav")
+        if os.path.isfile(path):
+            PLAYER.toggle(path)
+        else:
+            say("That voice note is no longer saved")
     elif words[0] == "play":
         play_last(out_dir)
 
 
 def self_test(cfg, out_dir):
     """Encode a tone, wrap it like the app does, decrypt, reassemble, decode and play it. No network."""
+    BOARD.directory = os.path.join(out_dir, "test-notes")  # not where the screen looks
     topics = topic_map(cfg, cfg["node"] or 1)
     topic, (label, key) = next(iter(topics.items()))
     lib = codec2()
@@ -567,6 +710,15 @@ def self_test(cfg, out_dir):
     topic2, key2 = mqtt_target(cfg, 0xFFFFFFFF, 0)
     assert topic2 in topics and key2 == topics[topic2][1], "MQTT topic or key differs from the receiving side"
     assert mqtt_target(cfg, 0x01020304, 0)[0].endswith("/d/!01020304")
+    assert chat_of(cfg, "dm", 7) == (-1, 7) and chat_of(cfg, cfg["channels"][0][0], 7) == (0, 0), "wrong chat for a note"
+    BOARD.add("selftest", pcm, 0, 0, 7, True, state="Sending 1/3", tone="busy")
+    BOARD.put("selftest", state="sent: LoRa", tone="ok")
+    with open(os.path.join(BOARD.directory, "selftest.note")) as f:
+        got = dict(line.strip().split("=", 1) for line in f)
+    assert got["state"] == "sent: LoRa" and got["ms"] == "6000" and len(got["wave"]) == 18 and got["out"] == "1", got
+    print("note file ok: %s" % got["wave"])
+    os.remove(os.path.join(BOARD.directory, "selftest.note"))
+    os.rmdir(BOARD.directory)
     print("send test ok: 6 s -> %d bytes, %d LoRa packets (nothing sent)" % (len(frames), len(packets)))
 
 
@@ -576,9 +728,10 @@ def main():
     cfg = load_settings(prefs)
     if "--test" in sys.argv:
         return self_test(cfg, out_dir)
-    collector = Collector(out_dir)
+    collector = Collector(out_dir, cfg)
     for stale in os.listdir(SPOOL) if os.path.isdir(SPOOL) else []:
-        os.remove(os.path.join(SPOOL, stale))
+        if os.path.isfile(os.path.join(SPOOL, stale)):  # the folders in it stay (notes, tx)
+            os.remove(os.path.join(SPOOL, stale))
 
     def play_later(ready):  # a long note must not stall the radio or the network
         threading.Thread(target=collector.save_and_play, args=ready, daemon=True).start()
@@ -589,7 +742,9 @@ def main():
     except Exception as e:
         log.warning("no MQTT voice (%s); LoRa voice still works", e)
     log.info("listening for LoRa voice notes")
-    recorder = Recorder(cfg, lambda: client)
+    recorder = Recorder(cfg, lambda: client, out_dir)
+    for leftover in os.listdir(BASE_DIR + "/notes") if os.path.isdir(BASE_DIR + "/notes") else []:
+        os.remove(os.path.join(BASE_DIR, "notes", leftover))
     for leftover in (COMMAND, STATUS):
         if os.path.exists(leftover):
             os.remove(leftover)

@@ -104,8 +104,16 @@ static bool rivScrollPage(lv_obj_t *f, lv_obj_t *next, bool down)
         if (top)
             box = rivScrollInside(top, down);
     }
-    if (!box || (next && rivInside(next, box))) // a further button in the same page: move to it, that scrolls too
+    if (!box)
         return false;
+    if (next && rivInside(next, box)) { // a further button in the same page: move to it, that scrolls too
+        lv_area_t view, to;
+        lv_obj_get_coords(box, &view);
+        lv_obj_get_coords(next, &to);
+        int32_t gap = down ? to.y1 - view.y2 : view.y1 - to.y2;
+        if (gap <= 24) // not when more than a line of text or a picture lies between: scroll through that first
+            return false;
+    }
     int32_t left = down ? lv_obj_get_scroll_bottom(box) : lv_obj_get_scroll_top(box);
     int32_t step = left < 44 ? left : 44;
     lv_obj_scroll_by(box, 0, down ? -step : step, LV_ANIM_OFF);
