@@ -99,8 +99,11 @@ extern "C" bool riv_voice_key(uint32_t key)
 #ifdef RIV_CZ
 // ---- voice notes in the chat (CardputerZero) ---------------------------------------------------------------------------
 // voice_rx.py reports every note in /tmp/riv_voice/notes. Each one is a bubble in its chat: Up and Down select it,
-// Enter plays or stops it. The bubbles last as long as the app runs.
+// Enter plays or stops it. Notes with a saved recording come back after a restart.
+#include <algorithm>
+#include <climits>
 #include <map>
+#include <vector>
 #include <string>
 
 struct RivNote {
@@ -235,7 +238,8 @@ static RivNote *rivNoteMake(const char *id, lv_obj_t *list, bool out, const char
     return n;
 }
 
-static void rivNoteRead(const char *path, const char *id)
+// saved = details kept beside a recording of an earlier run: the file stays, nothing wakes or scrolls
+static void rivNoteRead(const char *path, const char *id, bool saved = false)
 {
     FILE *f = fopen(path, "r");
     if (!f)
@@ -251,7 +255,13 @@ static void rivNoteRead(const char *path, const char *id)
         }
     }
     fclose(f);
-    unlink(path);
+    if (!saved)
+        unlink(path);
+    if (saved) {
+        v["playing"] = "0";
+        if (v["tone"] == "busy")
+            v["tone"] = "ok", v["state"] = "";
+    }
     auto it = rivNotes.find(id);
     RivNote *n = it == rivNotes.end() ? NULL : it->second;
     if (n && !n->box)
@@ -267,9 +277,9 @@ static void rivNoteRead(const char *path, const char *id)
             return;
         n = rivNoteMake(id, list, out, out ? "" : tag, out ? "You" : name, v["time"].c_str(), v["wave"].c_str());
         n->ms = (uint32_t)atol(v["ms"].c_str());
-        if (!out)
+        if (!out && !saved)
             lv_display_trigger_activity(NULL); // a new note wakes the screen like a message
-        if (!lv_obj_has_flag(list, LV_OBJ_FLAG_HIDDEN)) {
+        if (!saved && !lv_obj_has_flag(list, LV_OBJ_FLAG_HIDDEN)) {
             lv_obj_update_layout(list);
             lv_obj_scroll_to_view(n->box, LV_ANIM_OFF);
         }
@@ -283,6 +293,52 @@ static void rivNoteRead(const char *path, const char *id)
     lv_obj_set_style_text_color(n->state, lv_color_hex(tone == "busy" ? 0xFFC400 : tone == "bad" ? 0xFF6B6B : 0xAAB0B8),
                                 LV_PART_MAIN);
     rivNoteDraw(n);
+}
+
+// the kept notes, oldest first. They go into the chats while the saved messages are read back, each before the first
+// message that is newer; live reports wait until that is done, so nothing lands in front of the history
+static std::vector<std::pair<long long, std::string>> rivSaved;
+static size_t rivSavedNext = 0;
+static bool rivSavedListed = false, rivHistoryDone = false;
+
+static void rivNotesUntil(long long when)
+{
+    if (!rivSavedListed) {
+        rivSavedListed = true;
+        DIR *dir = opendir("voice/notes");
+        if (dir) {
+            while (struct dirent *e = readdir(dir)) {
+                size_t len = strlen(e->d_name);
+                if (len <= 5 || len > 85 || strcmp(e->d_name + len - 5, ".note"))
+                    continue;
+                char path[128], line[128];
+                snprintf(path, sizeof(path), "voice/notes/%s", e->d_name);
+                FILE *f = fopen(path, "r");
+                if (!f)
+                    continue;
+                long long at = 0;
+                while (fgets(line, sizeof(line), f))
+                    if (!strncmp(line, "at=", 3))
+                        at = atoll(line + 3);
+                fclose(f);
+                rivSaved.push_back({at, std::string(e->d_name, len - 5)});
+            }
+            closedir(dir);
+        }
+        std::sort(rivSaved.begin(), rivSaved.end());
+    }
+    while (rivSavedNext < rivSaved.size() && rivSaved[rivSavedNext].first <= when) {
+        const std::string &id = rivSaved[rivSavedNext++].second;
+        char path[128];
+        snprintf(path, sizeof(path), "voice/notes/%s.note", id.c_str());
+        rivNoteRead(path, id.c_str(), true);
+    }
+}
+
+static void rivNotesRestored(void)
+{
+    rivNotesUntil(LLONG_MAX);
+    rivHistoryDone = true;
 }
 
 extern "C" bool riv_note_is(lv_obj_t *o)
@@ -310,6 +366,11 @@ extern "C" void riv_chat_hint(const char *text)
 
 static void rivNotePoll(void)
 {
+    static uint32_t first = 0;
+    if (!first)
+        first = lv_tick_get() | 1;
+    if (!rivHistoryDone && lv_tick_elaps(first) < 60000) // never wait for good, should the history not report its end
+        return;
     DIR *dir = opendir("/tmp/riv_voice/notes");
     if (dir) {
         char found[8][96];

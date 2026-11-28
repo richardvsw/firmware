@@ -4,6 +4,7 @@ extern "C" lv_obj_t *riv_top_panel(void) __attribute__((weak)); // mui_advanced.
 extern "C" lv_obj_t *riv_panel_back(lv_obj_t *root) __attribute__((weak));
 
 static bool (*rivStockCancel)(void) = NULL; // set by the view: cancels an open built-in settings dialog
+static lv_obj_t *(*rivNodeExpanded)(void) = NULL; // set by the view: the button of the node that is opened
 
 static bool rivNavShown(lv_obj_t *o)
 {
@@ -186,6 +187,13 @@ extern "C" bool riv_nav_back(void)
     }
     if (rivStockCancel && rivStockCancel())
         return true;
+    if (rivNodeExpanded) { // Esc closes an opened node before it leaves the list
+        lv_obj_t *node = rivNodeExpanded();
+        if (node) {
+            lv_async_call(rivNavClick, node);
+            return true;
+        }
+    }
     if (objects.settings_reboot_panel && rivNavShown(objects.settings_reboot_panel)) {
         lv_obj_add_flag(objects.settings_reboot_panel, LV_OBJ_FLAG_HIDDEN); // closes without restarting anything
         return true;

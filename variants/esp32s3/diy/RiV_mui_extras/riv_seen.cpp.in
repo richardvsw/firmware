@@ -1,0 +1,87 @@
+
+#if defined(ARCH_PORTDUINO)
+// ---- messages already received, remembered across restarts -------------------------------------------------------------
+// An MQTT server that stores messages ("retain") sends the last one of each topic again after every connect. The
+// firmware forgets what it has seen when it stops, so such a copy alerted, was acknowledged and went out on LoRa once
+// more. Sender and id of everything received are kept in a small file; an MQTT copy of one of them is dropped.
+// Copies within RIV_SEEN_GRACE of the first one, in the same run, are left to the firmware: a sender that missed our
+// acknowledgement sends again and must be answered. (Linux boards only: this would wear out a microcontroller's flash.)
+#include <deque>
+#include <mutex>
+#include <stdio.h>
+#include <unordered_map>
+
+#define RIV_SEEN_FILE "data/riv_seen.bin" // 8 bytes each: sender, id
+#define RIV_SEEN_MAX 20000
+#define RIV_SEEN_GRACE 300000u // ms
+
+static std::mutex rivSeenLock;
+static std::unordered_map<uint64_t, uint32_t> rivSeen; // when first seen in this run (ms), 0: in an earlier run
+static std::deque<uint64_t> rivSeenOrder;
+static FILE *rivSeenOut;
+
+static void rivSeenAdd(uint64_t key, uint32_t at)
+{
+    if (!rivSeen.emplace(key, at).second)
+        return;
+    rivSeenOrder.push_back(key);
+    while (rivSeenOrder.size() > RIV_SEEN_MAX) {
+        rivSeen.erase(rivSeenOrder.front());
+        rivSeenOrder.pop_front();
+    }
+}
+
+static void rivSeenLoad(void)
+{
+    static bool loaded = false;
+    if (loaded)
+        return;
+    loaded = true;
+    size_t records = 0;
+    if (FILE *f = fopen(RIV_SEEN_FILE, "rb")) {
+        uint64_t key;
+        while (fread(&key, sizeof(key), 1, f) == 1) { // a record cut short by a power cut is left out
+            rivSeenAdd(key, 0);
+            records++;
+        }
+        fclose(f);
+    }
+    if (records > 2 * RIV_SEEN_MAX) { // write only the newest ones back
+        if (FILE *f = fopen(RIV_SEEN_FILE ".new", "wb")) {
+            for (uint64_t key : rivSeenOrder)
+                fwrite(&key, sizeof(key), 1, f);
+            if (fclose(f) == 0)
+                rename(RIV_SEEN_FILE ".new", RIV_SEEN_FILE);
+        }
+    }
+    rivSeenOut = fopen(RIV_SEEN_FILE, "ab");
+    LOG_INFO("RiV: %u received messages remembered", (unsigned)rivSeenOrder.size());
+}
+
+extern "C" void riv_seen_note(uint32_t from, uint32_t id)
+{
+    if (!from || !id)
+        return;
+    std::lock_guard<std::mutex> hold(rivSeenLock);
+    rivSeenLoad();
+    uint64_t key = ((uint64_t)from << 32) | id;
+    if (rivSeen.count(key))
+        return;
+    uint32_t now = millis();
+    rivSeenAdd(key, now ? now : 1);
+    if (rivSeenOut) {
+        fwrite(&key, sizeof(key), 1, rivSeenOut);
+        fflush(rivSeenOut);
+    }
+}
+
+extern "C" bool riv_seen_before(uint32_t from, uint32_t id)
+{
+    if (!from || !id)
+        return false;
+    std::lock_guard<std::mutex> hold(rivSeenLock);
+    rivSeenLoad();
+    auto found = rivSeen.find(((uint64_t)from << 32) | id);
+    return found != rivSeen.end() && (found->second == 0 || millis() - found->second > RIV_SEEN_GRACE);
+}
+#endif

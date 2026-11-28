@@ -9055,6 +9055,8 @@ static lv_obj_t *g_voiceRow[5];
 static bool riv_voice_present(void)
 {
     FILE *f = fopen("voice/voice_rx.py", "r");
+    if (!f)
+        f = fopen("app/voice/voice_rx.py", "r"); // an installed copy
     if (f)
         fclose(f);
     return f != nullptr;
@@ -9135,6 +9137,356 @@ static void riv_voice_rows(lv_obj_t *content)
 }
 #endif
 
+#if defined(ARCH_PORTDUINO) && defined(RIV_CZ)
+// App update, for a copy put in place by the installer: update.sh beside the program does the downloading, checking
+// and switching; this screen only starts it and shows the "key=value" lines it prints.
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <unistd.h>
+
+enum { UP_IDLE, UP_CHECKING, UP_CURRENT, UP_AVAILABLE, UP_APPLYING, UP_DONE, UP_FAILED };
+enum { UP_DO_NONE, UP_DO_CHECK, UP_DO_APPLY, UP_DO_ROLLBACK, UP_DO_LEAVE, UP_DO_CLOSE_APP };
+
+static char g_upDir[512]; // the app's folder; empty when it was not installed by the installer
+static lv_obj_t *g_upRow, *g_upPanel, *g_upLine[3], *g_upBar, *g_upRun, *g_upButton[2], *g_upFoot;
+static int g_upState = UP_IDLE, g_upCommand = UP_DO_CHECK, g_upDo[2];
+static bool g_upWentBack;
+static FILE *g_upPipe;
+static char g_upOut[2048];
+static size_t g_upLen;
+static char g_upNew[40], g_upSize[16], g_upNotes[160], g_upMessage[200];
+static lv_timer_t *g_upTimer;
+static unsigned g_upTick;
+
+static bool riv_up_present(void)
+{
+    char exe[500];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n <= 0)
+        return false;
+    exe[n] = 0;
+    char *slash = strrchr(exe, '/');
+    if (!slash || strchr(exe, '\''))
+        return false;
+    *slash = 0;
+    char path[540];
+    snprintf(path, sizeof(path), "%s/update.sh", exe);
+    if (access(path, R_OK) != 0)
+        return false;
+    snprintf(g_upDir, sizeof(g_upDir), "%s", exe);
+    return true;
+}
+
+// "value" of "key=value" in lines of text; empty when it is not there
+static void riv_up_value(const char *text, const char *key, char *out, size_t size)
+{
+    out[0] = 0;
+    size_t len = strlen(key);
+    for (const char *p = text; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : nullptr) {
+        if (!strncmp(p, key, len) && p[len] == '=') {
+            size_t i = 0;
+            for (p += len + 1; *p && *p != '\n' && i + 1 < size; p++)
+                out[i++] = *p;
+            out[i] = 0;
+            return;
+        }
+    }
+}
+
+// a build number is the UTC time YYYYMMDDHHMM; shown in the time of this place
+static void riv_up_date(const char *build, bool withTime, char *out, size_t size)
+{
+    struct tm utc = {};
+    if (sscanf(build, "%4d%2d%2d%2d%2d", &utc.tm_year, &utc.tm_mon, &utc.tm_mday, &utc.tm_hour, &utc.tm_min) != 5) {
+        snprintf(out, size, "unknown");
+        return;
+    }
+    utc.tm_year -= 1900;
+    utc.tm_mon -= 1;
+    time_t at = timegm(&utc);
+    struct tm here;
+    localtime_r(&at, &here);
+    strftime(out, size, withTime ? "%-d %b %Y, %H:%M" : "%-d %b %Y", &here);
+}
+
+static void riv_up_installed(char *out, size_t size)
+{
+    char path[540], text[256] = "", build[16] = "";
+    snprintf(path, sizeof(path), "%s/VERSION", g_upDir);
+    if (FILE *f = fopen(path, "r")) {
+        size_t n = fread(text, 1, sizeof(text) - 1, f);
+        text[n] = 0;
+        fclose(f);
+    }
+    riv_up_value(text, "build", build, sizeof(build));
+    char date[40];
+    riv_up_date(build, true, date, sizeof(date));
+    snprintf(out, size, "Installed: %s", date);
+}
+
+static bool riv_up_has_previous(void)
+{
+    char path[540];
+    snprintf(path, sizeof(path), "%s.prev/update.sh", g_upDir);
+    return access(path, R_OK) == 0;
+}
+
+static void riv_up_line(int i, const char *text, uint32_t color)
+{
+    lv_label_set_text(g_upLine[i], text ? text : "");
+    lv_obj_set_style_text_color(g_upLine[i], lv_color_hex(color), 0);
+    if (text)
+        lv_obj_remove_flag(g_upLine[i], LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(g_upLine[i], LV_OBJ_FLAG_HIDDEN);
+}
+
+static void riv_up_button(int i, const char *text, int action)
+{
+    g_upDo[i] = action;
+    if (!text) {
+        lv_obj_add_flag(g_upButton[i], LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_label_set_text(lv_obj_get_child(g_upButton[i], 0), text);
+    lv_obj_remove_flag(g_upButton[i], LV_OBJ_FLAG_HIDDEN);
+}
+
+static void riv_up_show(void)
+{
+    const uint32_t WHITE = 0xEEEEEE, GREEN = 0x67EA94, GREY = 0xA5A5AA, CYAN = 0xAFF4F6, RED = 0xFF8C82;
+    char installed[64], text[200];
+    riv_up_installed(installed, sizeof(installed));
+
+    if (g_upRow) { // the row in System: "New" once a check has found one
+        lv_obj_t *v = lv_obj_get_child(g_upRow, 1);
+        lv_label_set_text(v, g_upState == UP_AVAILABLE ? "New" : ">");
+        lv_obj_set_style_text_color(v, lv_color_hex(g_upState == UP_AVAILABLE ? GREEN : GREY), 0);
+    }
+    if (!g_upPanel)
+        return;
+    for (int i = 0; i < 3; i++)
+        riv_up_line(i, nullptr, WHITE);
+    lv_obj_add_flag(g_upBar, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(g_upFoot, LV_OBJ_FLAG_HIDDEN);
+
+    switch (g_upState) {
+    case UP_IDLE:
+    case UP_CURRENT:
+        riv_up_line(0, installed, WHITE);
+        if (g_upState == UP_CURRENT)
+            riv_up_line(1, "You have the latest version.", GREEN);
+        riv_up_button(0, "Check for update", UP_DO_CHECK);
+        riv_up_button(1, riv_up_has_previous() ? "Go back to previous version" : nullptr, UP_DO_ROLLBACK);
+        break;
+    case UP_CHECKING:
+        riv_up_line(0, installed, WHITE);
+        riv_up_line(1, "Checking...", WHITE);
+        lv_obj_remove_flag(g_upBar, LV_OBJ_FLAG_HIDDEN);
+        riv_up_button(0, nullptr, UP_DO_NONE);
+        riv_up_button(1, nullptr, UP_DO_NONE);
+        break;
+    case UP_AVAILABLE:
+        riv_up_line(0, installed, WHITE);
+        snprintf(text, sizeof(text), "New: %s  -  %ld MB", g_upNew, (atol(g_upSize) + 500000) / 1000000);
+        riv_up_line(1, text, GREEN);
+        if (g_upNotes[0])
+            riv_up_line(2, g_upNotes, CYAN);
+        riv_up_button(0, "Update now", UP_DO_APPLY);
+        riv_up_button(1, "Not now", UP_DO_LEAVE);
+        break;
+    case UP_APPLYING:
+        riv_up_line(0, g_upCommand == UP_DO_ROLLBACK ? "Going back..." : "Downloading and checking...", WHITE);
+        lv_obj_remove_flag(g_upBar, LV_OBJ_FLAG_HIDDEN);
+        if (g_upCommand == UP_DO_APPLY) {
+            riv_up_line(1, "About a minute on Wi-Fi.", GREY);
+            riv_up_line(2, "You can keep using chats: press Esc.", GREY);
+        }
+        riv_up_button(0, nullptr, UP_DO_NONE);
+        riv_up_button(1, nullptr, UP_DO_NONE);
+        break;
+    case UP_DONE:
+        if (g_upWentBack)
+            snprintf(text, sizeof(text), "Back to the previous version.");
+        else
+            snprintf(text, sizeof(text), "Updated to %s.", g_upNew);
+        riv_up_line(0, text, GREEN);
+        riv_up_line(1, "Settings and chats are kept.", GREY);
+        riv_up_button(0, "Close app now", UP_DO_CLOSE_APP);
+        riv_up_button(1, "Later", UP_DO_LEAVE);
+        lv_obj_remove_flag(g_upFoot, LV_OBJ_FLAG_HIDDEN);
+        break;
+    case UP_FAILED:
+        riv_up_line(0, installed, WHITE);
+        riv_up_line(1, g_upMessage, RED);
+        riv_up_line(2, "Nothing was changed. Try again later.", GREY);
+        riv_up_button(0, "Try again", g_upCommand);
+        riv_up_button(1, nullptr, UP_DO_NONE);
+        break;
+    }
+
+    // each new state starts with the highlight on its first button
+    lv_group_t *g = lv_group_get_default();
+    if (g && g_panelDepth > 0 && g_panelStack[g_panelDepth - 1] == g_upPanel &&
+        !lv_obj_has_flag(g_upButton[0], LV_OBJ_FLAG_HIDDEN))
+        lv_group_focus_obj(g_upButton[0]);
+}
+
+// the script's own words, made short enough for the screen
+static const char *riv_up_reason(const char *message)
+{
+    if (strstr(message, "could not be verified"))
+        return "Could not verify the download.";
+    if (strstr(message, "could not reach"))
+        return "No connection to the update server.";
+    if (strstr(message, "download stopped"))
+        return "The download stopped.";
+    if (strstr(message, "does not match"))
+        return "The download is damaged.";
+    return message[0] ? message : "The update did not run.";
+}
+
+static void riv_up_finished(void)
+{
+    char status[16], message[200], build[16];
+    riv_up_value(g_upOut, "status", status, sizeof(status));
+    riv_up_value(g_upOut, "message", message, sizeof(message));
+    riv_up_value(g_upOut, "latest", build, sizeof(build));
+    if (build[0]) {
+        riv_up_date(build, false, g_upNew, sizeof(g_upNew));
+        riv_up_value(g_upOut, "size", g_upSize, sizeof(g_upSize));
+        riv_up_value(g_upOut, "notes", g_upNotes, sizeof(g_upNotes));
+    }
+    fprintf(stderr, "app update: %s (%s)\n", status[0] ? status : "no answer", message);
+    if (!strcmp(status, "available")) {
+        g_upState = UP_AVAILABLE;
+    } else if (!strcmp(status, "uptodate")) {
+        g_upState = UP_CURRENT;
+    } else if (!strcmp(status, "updated")) {
+        g_upWentBack = g_upCommand == UP_DO_ROLLBACK;
+        g_upState = UP_DONE;
+    } else {
+        snprintf(g_upMessage, sizeof(g_upMessage), "%s", riv_up_reason(message));
+        g_upState = UP_FAILED;
+    }
+}
+
+// runs while the script does: moves the bar and collects what it prints, without ever waiting for it
+static void riv_up_poll(lv_timer_t *t)
+{
+    g_upTick++;
+    if (g_upRun)
+        lv_obj_set_x(g_upRun, (int)(g_upTick * 7 % 280) - 70);
+    if (!g_upPipe)
+        return;
+    for (;;) {
+        char drop[256];
+        bool full = g_upLen + 1 >= sizeof(g_upOut);
+        ssize_t n = read(fileno(g_upPipe), full ? drop : g_upOut + g_upLen, full ? sizeof(drop) : sizeof(g_upOut) - 1 - g_upLen);
+        if (n > 0) {
+            if (!full)
+                g_upLen += (size_t)n;
+            continue;
+        }
+        if (n < 0 && (errno == EAGAIN || errno == EINTR))
+            return; // still working
+        break;      // the script has finished
+    }
+    g_upOut[g_upLen] = 0;
+    pclose(g_upPipe);
+    g_upPipe = nullptr;
+    lv_timer_delete(g_upTimer);
+    g_upTimer = nullptr;
+    riv_up_finished();
+    riv_up_show();
+}
+
+static void riv_up_start(int command)
+{
+    if (g_upPipe)
+        return;
+    const char *word = command == UP_DO_CHECK ? "check" : (command == UP_DO_APPLY ? "apply" : "rollback");
+    char line[640];
+    snprintf(line, sizeof(line), "bash '%s/update.sh' %s 2>/dev/null", g_upDir, word);
+    g_upCommand = command;
+    g_upLen = 0;
+    g_upPipe = popen(line, "r");
+    if (!g_upPipe) {
+        snprintf(g_upMessage, sizeof(g_upMessage), "The update did not run.");
+        g_upState = UP_FAILED;
+    } else {
+        fcntl(fileno(g_upPipe), F_SETFL, fcntl(fileno(g_upPipe), F_GETFL) | O_NONBLOCK);
+        g_upState = command == UP_DO_CHECK ? UP_CHECKING : UP_APPLYING;
+        g_upTimer = lv_timer_create(riv_up_poll, 60, nullptr);
+    }
+    riv_up_show();
+}
+
+static void riv_up_click_cb(lv_event_t *e)
+{
+    int action = g_upDo[(int)(intptr_t)lv_event_get_user_data(e)];
+    if (action == UP_DO_CHECK || action == UP_DO_APPLY || action == UP_DO_ROLLBACK) {
+        riv_up_start(action);
+    } else if (action == UP_DO_LEAVE) {
+        close_panel(g_upPanel);
+    } else if (action == UP_DO_CLOSE_APP) {
+        raise(SIGTERM); // the same way out as holding Esc
+    }
+}
+
+static void riv_up_back_cb(lv_event_t *e)
+{
+    close_panel(g_upPanel);
+}
+
+static void riv_up_open_cb(lv_event_t *e)
+{
+    riv_up_show();
+    open_panel(g_upPanel);
+    riv_up_show(); // puts the highlight on the first button
+}
+
+static void riv_up_build(lv_obj_t *systemContent)
+{
+    g_upRow = make_row(systemContent, "App update", riv_up_open_cb, RIV_ROW_OPEN);
+
+    lv_obj_t *content;
+    g_upPanel = make_panel("App update", riv_up_back_cb, &content);
+    lv_obj_set_style_pad_row(content, 3, 0);
+    for (int i = 0; i < 3; i++) {
+        g_upLine[i] = lv_label_create(content);
+        lv_obj_set_width(g_upLine[i], LV_PCT(93));
+        lv_label_set_long_mode(g_upLine[i], LV_LABEL_LONG_WRAP);
+    }
+    g_upBar = lv_obj_create(content);
+    lv_obj_remove_style_all(g_upBar);
+    lv_obj_set_size(g_upBar, LV_PCT(93), 9);
+    lv_obj_set_style_radius(g_upBar, 5, 0);
+    lv_obj_set_style_bg_color(g_upBar, lv_color_hex(0x4B4B50), 0);
+    lv_obj_set_style_bg_opa(g_upBar, LV_OPA_COVER, 0);
+    lv_obj_set_style_clip_corner(g_upBar, true, 0);
+    lv_obj_remove_flag(g_upBar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_move_to_index(g_upBar, 1); // under the first line
+    g_upRun = lv_obj_create(g_upBar);
+    lv_obj_remove_style_all(g_upRun);
+    lv_obj_set_size(g_upRun, 70, 9);
+    lv_obj_set_style_radius(g_upRun, 5, 0);
+    lv_obj_set_style_bg_color(g_upRun, lv_color_hex(0x67EA94), 0);
+    lv_obj_set_style_bg_opa(g_upRun, LV_OPA_COVER, 0);
+    for (int i = 0; i < 2; i++) {
+        g_upButton[i] = make_row_base(content, "", nullptr);
+        lv_obj_add_event_cb(g_upButton[i], riv_up_click_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    }
+    g_upFoot = lv_label_create(content);
+    lv_obj_set_width(g_upFoot, LV_PCT(93));
+    lv_label_set_text(g_upFoot, "Open Meshtastic again to use it.");
+    lv_obj_set_style_text_color(g_upFoot, lv_color_hex(0xA5A5AA), 0);
+    lv_obj_set_style_text_font(g_upFoot, &ui_font_montserrat_12, 0);
+    riv_up_show();
+}
+#endif
+
 #ifdef RIV_CZ // the grouped Advanced menu is the CardputerZero layout
 static void build_adv_panel(void)
 {
@@ -9194,6 +9546,10 @@ static void build_adv_panel(void)
     if (g_loraCfg && g_extCfg)
         make_row(c[3], "Notification output", nt_open_cb, RIV_ROW_OPEN);
 
+#if defined(ARCH_PORTDUINO)
+    if (riv_up_present())
+        riv_up_build(c[4]);
+#endif
     if (g_nodesFn)
         make_row(c[4], "Nodes", nd_open_cb, RIV_ROW_OPEN);
     g_loggerLabel = make_row(c[4], "SD chat log", logger_cb, RIV_ROW_SWITCH);
