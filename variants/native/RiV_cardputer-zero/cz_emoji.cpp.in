@@ -367,7 +367,8 @@ static void cze_open(void)
             cze_cell[i] = cze_box(cze_panel, ROW_X[r] + (col * 63) / 2, 56 + r * 27, 30, 26, 0x424242);
             key[0] = (char)(CZE_KEYS[i] - 'a' + 'A');
             cze_key[i] = cze_label(cze_cell[i], key, &ui_font_montserrat_12, 0xFFC400, LV_ALIGN_TOP_LEFT, 1, -3);
-            cze_face[i] = cze_label(cze_cell[i], "", &ui_font_montserrat_14, 0xFFFFFF, LV_ALIGN_CENTER, 4, 2);
+            cze_face[i] = cze_label(cze_cell[i], "", &ui_font_montserrat_14, 0xFFFFFF, LV_ALIGN_BOTTOM_RIGHT, 1, 1);
+            lv_obj_move_foreground(cze_key[i]);
         }
     }
     for (int i = 0; i < 10; i++) { // quick replies: two columns, keys Q to P

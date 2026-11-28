@@ -122,6 +122,9 @@ static void rivCzGrid(lv_obj_t *anyButton)
     lv_obj_set_style_layout(page, LV_LAYOUT_FLEX, 0);
     lv_obj_set_style_flex_flow(page, LV_FLEX_FLOW_ROW_WRAP, 0);
     lv_obj_set_style_flex_main_place(page, LV_FLEX_ALIGN_START, 0);
+    // the rows start at the top: centred rows that do not fit reach above the page, where no scrolling gets to them
+    lv_obj_set_style_flex_track_place(page, LV_FLEX_ALIGN_START, 0);
+    lv_obj_set_style_flex_cross_place(page, LV_FLEX_ALIGN_START, 0);
     lv_obj_set_style_pad_top(page, 3, 0);
     lv_obj_set_style_pad_bottom(page, 3, 0);
     lv_obj_set_style_pad_left(page, 4, 0);
