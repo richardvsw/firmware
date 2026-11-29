@@ -167,8 +167,11 @@ do_rollback() {
 check_device() {
     [ "$(id -u)" != 0 ] || fail "run this as your normal user, not with sudo (it asks for sudo when needed)"
     [ "$(uname -m)" = aarch64 ] || fail "this app is for the Cardputer Zero (64-bit ARM), this system is $(uname -m)"
-    . /etc/os-release
-    [ "$VERSION_CODENAME" = trixie ] || fail "this app is built for Debian 13 (trixie), this system is ${PRETTY_NAME:-unknown}"
+    # read in subshells: os-release has a NAME of its own, which must not replace ours
+    local codename system
+    codename=$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")
+    system=$(. /etc/os-release && printf '%s' "$PRETTY_NAME")
+    [ "$codename" = trixie ] || fail "this app is built for Debian 13 (trixie), this system is ${system:-unknown}"
     [ -e /dev/fb0 ] || fail "no screen found (/dev/fb0)"
     [ -e /dev/spidev0.1 ] || say "warning: the LoRa radio is not visible (/dev/spidev0.1): check that SPI is on and the cap is fitted"
     local g
