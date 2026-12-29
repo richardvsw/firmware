@@ -606,7 +606,8 @@ void MeshService::sendRoutingErrorResponse(meshtastic_Routing_Error error, const
 
     // Use the routing module to send the error response
     if (routingModule) {
-        routingModule->sendAckNak(error, mp->from, mp->id, mp->channel);
+        // The phone's from is unvalidated here, so address our own node rather than whatever it claims
+        routingModule->sendAckNak(error, nodeDB->getNodeNum(), mp->id, mp->channel);
     } else {
         LOG_ERROR("Can't send routing error response: no routing module");
     }
@@ -691,6 +692,12 @@ int MeshService::onGPSChanged(const meshtastic::GPSStatus *newStatus)
 bool MeshService::isToPhoneQueueEmpty()
 {
     return toPhoneQueue.isEmpty();
+}
+
+bool MeshService::hasToPhoneRoomForTelemetry()
+{
+    // The last free slot stays for mesh traffic, for queues no larger than the cap (Portduino's MaxMessageQueue)
+    return toPhoneQueue.numUsed() < TOPHONE_TELEMETRY_MAX_QUEUED && toPhoneQueue.numFree() > 1;
 }
 
 uint32_t MeshService::GetTimeSinceMeshPacket(const meshtastic_MeshPacket *mp)
