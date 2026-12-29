@@ -4,10 +4,12 @@
 // ║  Path: variants/esp32s3/diy/RiV_meshnode_s3/variant.h            ║
 // ╚══════════════════════════════════════════════════════════════╝
 
-// ── No GPS ───────────────────────────────────────────────────────
+// ── GPS: none, unless the env gives the pins (4in joystick: -D GPS_RX_PIN=21 -D GPS_TX_PIN=47) ──
+#ifndef GPS_RX_PIN
+#undef HAS_GPS
 #define HAS_GPS 0
-#undef GPS_RX_PIN
 #undef GPS_TX_PIN
+#endif
 
 // ╔══════════════════════════════════════════════════════════════╗
 // ║                    RADIO — RFM95W (SX1276)                   ║

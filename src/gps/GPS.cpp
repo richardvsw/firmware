@@ -2134,6 +2134,9 @@ std::unique_ptr<GPS> GPS::createGps()
     auto new_gps = std::unique_ptr<GPS>(new GPS());
     new_gps->rx_gpio = _rx_gpio;
     new_gps->tx_gpio = _tx_gpio;
+#if defined(GPS_RX_ONLY)
+    new_gps->gnssModel = GNSS_MODEL_GENERIC_NMEA; // only the module's TX is wired, nothing answers a probe
+#endif
 #ifdef ARCH_PORTDUINO
     // Skip chip-specific probing for gpsd - it's a generic NMEA stream.
     if (!portduino_config.gpsd_host.empty())

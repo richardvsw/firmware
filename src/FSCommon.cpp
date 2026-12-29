@@ -230,7 +230,7 @@ void collectFiles(const char *dirname, uint8_t levels, size_t maxCount, std::vec
             bool hasSubDirPath = copyFilePath(pathBuffer, sizeof(pathBuffer), subDirPath, wasLimited);
             file.close();
 
-            if (levels && hasSubDirPath) {
+            if (levels && hasSubDirPath && strcmp(pathBuffer, "maps") != 0 && strcmp(pathBuffer, "/maps") != 0) {
                 collectFiles(pathBuffer, levels - 1, maxCount, filenames, wasLimited);
             } else if (wasLimited) {
                 *wasLimited = true;
@@ -338,7 +338,9 @@ void listDir(const char *dirname, uint8_t levels, bool del)
 #else
         const char *filepath = file.name();
 #endif
-        if (file.isDirectory() && !String(file.name()).endsWith(".")) {
+        if (!del && file.isDirectory() && (strcmp(filepath, "maps") == 0 || strcmp(filepath, "/maps") == 0)) {
+            file.close(); // riv: no map tiles at start
+        } else if (file.isDirectory() && !String(file.name()).endsWith(".")) {
             if (levels) {
                 listDir(filepath, levels - 1, del);
                 if (del) {

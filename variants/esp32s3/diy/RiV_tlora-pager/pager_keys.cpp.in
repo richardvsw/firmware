@@ -1,0 +1,265 @@
+// ---- RiV LoRa Pager: scroll wheel and TCA8418 keyboard ------------------------------------------------------------------------
+// The library's pager keyboard reader is empty and it does not read the wheel. In Meshtastic UI mode the firmware does not
+// read either of them (InputBroker is off for them), so this driver owns both. Key table: src/input/TLoraPagerKeyboard.cpp.
+#include "RotaryEncoder.h"
+
+#define PG_KB_ADDR 0x34
+#define PG_WHEEL_A 40
+#define PG_WHEEL_B 41
+#define PG_KB_BL 46
+#define PG_KEY_ENTER 19
+#define PG_KEY_SYM 20 // the orange key
+#define PG_KEY_CAP 28
+#define PG_KEY_BACK 29 // the back arrow
+#define PG_KEY_SPACE 30
+#define PG_KEYS 31
+#define PG_STICKY_MS 1500 // a tapped orange or CAP key counts for the next key this long
+
+static const char PG_PLAIN[PG_KEYS] = {'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'a', 's', 'd', 'f', 'g', 'h',
+                                       'j', 'k', 'l', 0,   0,   'z', 'x', 'c', 'v', 'b', 'n', 'm', 0,   0,   ' '};
+static const char PG_SYM[PG_KEYS] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '/', '+',  '-', '=', ':',
+                                     '\'', '"', '@', 0,  0,   '_', '$', ';', '?', '!', ',', '.', 0,    0,   0};
+
+static bool dkReady = false;
+
+// typed keys wait here for the keypad input device
+static uint32_t dkQ[32];
+static uint8_t dkQHead = 0, dkQTail = 0;
+static void dkPush(uint32_t c)
+{
+    uint8_t n = (dkQHead + 1) & 31;
+    if (n == dkQTail)
+        return;
+    dkQ[dkQHead] = c;
+    dkQHead = n;
+}
+
+extern "C" uint32_t emoji_joy_count;
+extern "C" void riv_wake_request(void) __attribute__((weak));
+// pager_layout.cpp.in: keys 4 to 8 (R T Y U I) change the page; false = type the key as usual
+extern "C" bool riv_pager_page(int key) __attribute__((weak));
+
+static uint8_t dkNavEvent = 0; // 1 wheel back, 2 wheel forward
+
+// wheel: the same decoder library the firmware uses, run on every pin change
+static RotaryEncoder *pgEncoder = NULL;
+static volatile int pgSteps = 0;
+static void pgWheelIsr(void)
+{
+    RotaryEncoder::Direction d = pgEncoder->process();
+    if (d == RotaryEncoder::DIRECTION_CW) {
+        if (pgSteps < 8)
+            pgSteps = pgSteps + 1;
+    } else if (d == RotaryEncoder::DIRECTION_CCW) {
+        if (pgSteps > -8)
+            pgSteps = pgSteps - 1;
+    }
+}
+
+static bool pgKbWrite(uint8_t reg, uint8_t value)
+{
+    Wire.beginTransmission(PG_KB_ADDR);
+    Wire.write(reg);
+    Wire.write(value);
+    return Wire.endTransmission() == 0;
+}
+
+static uint8_t pgKbRead(uint8_t reg)
+{
+    Wire.beginTransmission(PG_KB_ADDR);
+    Wire.write(reg);
+    if (Wire.endTransmission(false) != 0 || Wire.requestFrom((uint8_t)PG_KB_ADDR, (uint8_t)1) != 1)
+        return 0;
+    return Wire.read();
+}
+
+static uint8_t pgBlStep = 0;
+static void pgBacklightNext(void)
+{
+    static const uint8_t level[3] = {0, 40, 127};
+    pgBlStep = (pgBlStep + 1) % 3;
+    ledcWrite(PG_KB_BL, level[pgBlStep]);
+}
+
+static void pgOpen(void)
+{
+    // the same register setup as TCA8418KeyboardBase::reset(), 4 rows by 10 columns
+    for (uint8_t r = 0x23; r <= 0x25; r++)
+        pgKbWrite(r, 0x00); // pins are inputs
+    for (uint8_t r = 0x20; r <= 0x22; r++)
+        pgKbWrite(r, 0xFF); // key events
+    for (uint8_t r = 0x26; r <= 0x28; r++)
+        pgKbWrite(r, 0x00);
+    for (uint8_t r = 0x1A; r <= 0x1C; r++)
+        pgKbWrite(r, 0xFF);
+    bool ok = pgKbWrite(0x1D, 0x0F) && pgKbWrite(0x1E, 0xFF) && pgKbWrite(0x1F, 0x03);
+    for (uint8_t r = 0x29; r <= 0x2B; r++)
+        pgKbWrite(r, 0x00); // debounce on
+    for (int i = 0; i < 16 && pgKbRead(0x04); i++) // drop old events
+        ;
+    for (uint8_t r = 0x11; r <= 0x13; r++)
+        pgKbRead(r);
+    pgKbWrite(0x02, 0x03);
+    if (!ok)
+        ILOG_ERROR("pager keyboard does not answer");
+
+    ledcAttach(PG_KB_BL, 1000, 8);
+    ledcWrite(PG_KB_BL, 0);
+
+    pgEncoder = new RotaryEncoder(PG_WHEEL_A, PG_WHEEL_B);
+    attachInterrupt(PG_WHEEL_A, pgWheelIsr, CHANGE);
+    attachInterrupt(PG_WHEEL_B, pgWheelIsr, CHANGE);
+    dkReady = true;
+}
+
+// the orange key and CAP work held down, or tapped before the key
+struct PgMod {
+    bool held, used, sticky;
+    uint32_t t;
+};
+static PgMod pgSym, pgCap;
+static bool pgCapsLock = false;
+
+static bool pgModOn(PgMod &m, uint32_t now)
+{
+    return m.held || (m.sticky && now - m.t < PG_STICKY_MS);
+}
+
+static void pgModUsed(PgMod &m)
+{
+    if (m.held)
+        m.used = true;
+    m.sticky = false;
+}
+
+static lv_obj_t *pgFocused(void)
+{
+    lv_group_t *g = lv_group_get_default();
+    return g ? lv_group_get_focused(g) : NULL;
+}
+
+static bool pgTyping(void)
+{
+    lv_obj_t *f = pgFocused();
+    return f && (lv_obj_check_type(f, &lv_textarea_class) || lv_obj_check_type(f, &lv_keyboard_class)) && lv_obj_is_visible(f);
+}
+
+// true while the back arrow still has something to erase
+static bool pgCanErase(void)
+{
+    if (!pgTyping())
+        return false;
+    lv_obj_t *f = pgFocused();
+    return lv_obj_check_type(f, &lv_keyboard_class) || lv_textarea_get_text(f)[0] != 0;
+}
+
+static uint32_t pgBackSince = 0, pgBackRepeat = 0; // 0 = the back arrow is not erasing
+
+static void pgKey(uint8_t key, bool down, uint32_t now)
+{
+    if (key == PG_KEY_SYM || key == PG_KEY_CAP) {
+        PgMod &m = key == PG_KEY_SYM ? pgSym : pgCap;
+        if (down) {
+            m.held = true;
+            m.used = false;
+        } else {
+            m.held = false;
+            if (!m.used) {
+                if (key == PG_KEY_CAP && m.sticky && now - m.t < 500) { // two taps: caps lock on or off
+                    pgCapsLock = !pgCapsLock;
+                    m.sticky = false;
+                } else {
+                    m.sticky = !m.sticky;
+                    m.t = now;
+                }
+            }
+        }
+        return;
+    }
+    if (!down) {
+        if (key == PG_KEY_BACK)
+            pgBackSince = 0;
+        return;
+    }
+    bool sym = pgModOn(pgSym, now), cap = pgModOn(pgCap, now);
+    if (sym)
+        pgModUsed(pgSym);
+    if (cap)
+        pgModUsed(pgCap);
+
+    if (key == PG_KEY_BACK) {
+        if (sym)
+            dkPush(LV_KEY_ESC);
+        else if (pgCanErase()) {
+            dkPush(LV_KEY_BACKSPACE);
+            pgBackSince = now;
+            pgBackRepeat = 0;
+        } else
+            dkPush(LV_KEY_ESC); // back is handled by riv_nav_back (RiV_mui_extras)
+    } else if (key == PG_KEY_ENTER) {
+        dkPush(sym ? LV_KEY_NEXT : LV_KEY_ENTER);
+    } else if (key == PG_KEY_SPACE && sym) {
+        pgBacklightNext();
+    } else {
+        char c = sym ? PG_SYM[key] : PG_PLAIN[key];
+        if (!c)
+            return;
+        // R T Y U I carry 4 to 8 and sit under the tab bar
+        if (!sym && !cap && !pgTyping() && riv_pager_page) {
+            static const char tabs[] = "rtyui";
+            const char *at = strchr(tabs, c);
+            if (at && riv_pager_page(4 + (int)(at - tabs)))
+                return;
+        }
+        if (!sym && c >= 'a' && c <= 'z' && (cap != pgCapsLock))
+            c = c - 'a' + 'A';
+        dkPush((uint32_t)(uint8_t)c);
+    }
+}
+
+static void pgActivity(void)
+{
+    lv_display_trigger_activity(NULL);
+    if (riv_wake_request)
+        riv_wake_request();
+}
+
+// one pass, about every 10 ms
+static void dkPoll(uint32_t now)
+{
+    for (int n = 0; n < 10 && (pgKbRead(0x03) & 0x0F); n++) {
+        uint8_t event = pgKbRead(0x04);
+        int index = (event & 0x7F) - 1;
+        if (index < 0 || index >= PG_KEYS)
+            continue;
+        if (event & 0x80) {
+            pgActivity();
+            emoji_joy_count++;
+        }
+        pgKey((uint8_t)index, (event & 0x80) != 0, now);
+    }
+    // a held back arrow keeps erasing, and stops when the text is gone: it never leaves the page by itself
+    if (pgBackSince && now - pgBackSince >= 400 && now - pgBackRepeat >= 60) {
+        pgBackRepeat = now;
+        if (pgCanErase())
+            dkPush(LV_KEY_BACKSPACE);
+    }
+    // one wheel click at a time, so that quick turns are not merged
+    static uint32_t lastStep = 0;
+    if (pgSteps && now - lastStep >= 40) {
+        lastStep = now;
+        pgActivity();
+        noInterrupts();
+        int dir = pgSteps > 0 ? 1 : -1;
+        pgSteps = pgSteps - dir;
+        interrupts();
+        dkNavEvent = dir > 0 ? 2 : 1;
+    }
+}
+
+// 0 no lock, 1 caps lock (the on-screen badge in emoji_compose.cpp.in)
+extern "C" int riv_kb_lock(void)
+{
+    return pgCapsLock ? 1 : 0;
+}
+

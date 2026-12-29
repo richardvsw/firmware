@@ -17,6 +17,10 @@
 #include "NodeDB.h"
 #include "PacketHistory.h"
 #include "PhoneAPI.h"
+extern "C" bool emoji_effective_mqtt_proxy(bool, bool) __attribute__((weak));
+#if HAS_WIFI && !defined(ARCH_PORTDUINO)
+#include <WiFi.h>
+#endif
 #include "PowerFSM.h"
 #include "RadioInterface.h"
 #include "Router.h"
@@ -486,19 +490,25 @@ bool PhoneAPI::handleToRadio(const uint8_t *buf, size_t bufLength)
 #endif
             break;
 #if !MESHTASTIC_EXCLUDE_MQTT
-        case meshtastic_ToRadio_mqttClientProxyMessage_tag:
+        case meshtastic_ToRadio_mqttClientProxyMessage_tag: {
             LOG_TRACE("Got MqttClientProxy message");
             if (state != STATE_SEND_PACKETS) {
                 LOG_WARN("Ignore MqttClientProxy msg during config handshake");
                 break;
             }
-            if (mqtt && moduleConfig.mqtt.proxy_to_client_enabled && moduleConfig.mqtt.enabled &&
+            #if HAS_WIFI && !defined(ARCH_PORTDUINO)
+            bool netConnected = (WiFi.getMode() != WIFI_OFF && WiFi.isConnected());
+#else
+            bool netConnected = false;
+#endif
+            if (mqtt && (emoji_effective_mqtt_proxy ? emoji_effective_mqtt_proxy(moduleConfig.mqtt.proxy_to_client_enabled, netConnected) : moduleConfig.mqtt.proxy_to_client_enabled) && moduleConfig.mqtt.enabled &&
                 (channels.anyMqttEnabled() || moduleConfig.mqtt.map_reporting_enabled)) {
                 mqtt->onClientProxyReceive(toRadioScratch.mqttClientProxyMessage);
             } else {
                 LOG_WARN("MqttClientProxy received but proxy disabled, no up/downlink channels, or map reporting off");
             }
             break;
+        }
 #endif
         case meshtastic_ToRadio_heartbeat_tag:
             // nonce==1 is a special "nodeinfo ping" trigger: force a fresh

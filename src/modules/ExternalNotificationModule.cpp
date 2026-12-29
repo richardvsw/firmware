@@ -112,7 +112,7 @@ static void rtttlTask(void *pvParameters)
         rtttl_unlock();
 
         if (playing) {
-            vTaskDelay(pdMS_TO_TICKS(10));
+            vTaskDelay(pdMS_TO_TICKS(1));
         } else {
             vTaskDelay(pdMS_TO_TICKS(100));
         }
@@ -666,7 +666,7 @@ AdminMessageHandleResult ExternalNotificationModule::handleAdminMessageForModule
 
     case meshtastic_AdminMessage_set_ringtone_message_tag:
         LOG_INFO("Client setting ringtone");
-        this->handleSetRingtone(request->set_canned_message_module_messages);
+        this->handleSetRingtone(request->set_ringtone_message);
         result = AdminMessageHandleResult::HANDLED;
         break;
 #endif
